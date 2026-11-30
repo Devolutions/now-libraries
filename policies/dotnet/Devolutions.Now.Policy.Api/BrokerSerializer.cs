@@ -38,9 +38,9 @@ public static class BrokerSerializer
     public static T? DeserializeStrict<T>(string json)
     {
         PolicyJsonInput.RejectDuplicatePropertyNames(json, BrokerStrictSerializerContext.Default.Options);
-        if (typeof(T) == typeof(GrantExecutionResponse))
+        if (typeof(T) == typeof(BypassExecutionResponse))
         {
-            GrantResponseValidator.Validate(json);
+            BypassResponseValidator.Validate(json);
         }
 
         var value = JsonSerializer.Deserialize(json, StrictTypeInfo<T>());
@@ -107,7 +107,7 @@ public static class BrokerSerializer
             || typeof(T) == typeof(PolicyReplacementResponse)
             || typeof(T) == typeof(EvaluationResponse)
             || typeof(T) == typeof(ExecutionResponse)
-            || typeof(T) == typeof(GrantExecutionResponse)
+            || typeof(T) == typeof(BypassExecutionResponse)
             || typeof(T) == typeof(StatusResponse)
             || typeof(T) == typeof(CancelResponse)
             || typeof(T) == typeof(ErrorResponse)
@@ -132,7 +132,7 @@ public static class BrokerSerializer
         typeof(T) == typeof(PolicyReplacementResponse) ? Cast<T>(BrokerPolicyStrictSerializerContext.Default.PolicyReplacementResponse) :
         typeof(T) == typeof(EvaluationResponse) ? Cast<T>(BrokerStrictSerializerContext.Default.EvaluationResponse) :
         typeof(T) == typeof(ExecutionResponse) ? Cast<T>(BrokerStrictSerializerContext.Default.ExecutionResponse) :
-        typeof(T) == typeof(GrantExecutionResponse) ? Cast<T>(BrokerStrictSerializerContext.Default.GrantExecutionResponse) :
+        typeof(T) == typeof(BypassExecutionResponse) ? Cast<T>(BrokerStrictSerializerContext.Default.BypassExecutionResponse) :
         typeof(T) == typeof(StatusResponse) ? Cast<T>(BrokerStrictSerializerContext.Default.StatusResponse) :
         typeof(T) == typeof(CancelResponse) ? Cast<T>(BrokerStrictSerializerContext.Default.CancelResponse) :
         typeof(T) == typeof(ErrorResponse) ? Cast<T>(BrokerErrorStrictSerializerContext.Default.ErrorResponse) :
@@ -347,9 +347,9 @@ public static class BrokerSerializer
             BrokerSerializerContext.Default.EvaluationResponse));
         options.Converters.Add(new DuplicatePropertyNameRejectingConverter<ExecutionResponse>(
             BrokerSerializerContext.Default.ExecutionResponse));
-        options.Converters.Add(new GrantExecutionResponseConverter());
-        options.Converters.Add(new DuplicatePropertyNameRejectingConverter<GrantAuthorization>(
-            BrokerSerializerContext.Default.GrantAuthorization));
+        options.Converters.Add(new BypassExecutionResponseConverter());
+        options.Converters.Add(new DuplicatePropertyNameRejectingConverter<BypassAuthorization>(
+            BrokerSerializerContext.Default.BypassAuthorization));
         options.Converters.Add(new DuplicatePropertyNameRejectingConverter<ServerContext>(
             BrokerSerializerContext.Default.ServerContext));
         options.Converters.Add(new DuplicatePropertyNameRejectingConverter<RequestSummary>(
@@ -447,7 +447,7 @@ public static class BrokerSerializer
 [JsonSerializable(typeof(CapabilitiesResponse))]
 [JsonSerializable(typeof(EvaluationResponse))]
 [JsonSerializable(typeof(ExecutionResponse))]
-[JsonSerializable(typeof(GrantExecutionResponse))]
+[JsonSerializable(typeof(BypassExecutionResponse))]
 [JsonSerializable(typeof(StatusResponse))]
 [JsonSerializable(typeof(CancelResponse))]
 [JsonSerializable(typeof(JsonNode))]
@@ -467,7 +467,7 @@ internal sealed partial class BrokerSerializerContext : JsonSerializerContext;
 [JsonSerializable(typeof(CapabilitiesResponse))]
 [JsonSerializable(typeof(EvaluationResponse))]
 [JsonSerializable(typeof(ExecutionResponse))]
-[JsonSerializable(typeof(GrantExecutionResponse))]
+[JsonSerializable(typeof(BypassExecutionResponse))]
 [JsonSerializable(typeof(StatusResponse))]
 [JsonSerializable(typeof(CancelResponse))]
 [JsonSerializable(typeof(JsonNode))]

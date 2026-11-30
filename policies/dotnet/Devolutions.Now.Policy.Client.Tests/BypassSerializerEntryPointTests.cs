@@ -7,8 +7,8 @@ using Xunit;
 
 namespace Devolutions.Now.Policy.Client.Tests;
 
-/// <summary>Grant responses are validated identically by both deserialization helpers and by serialization.</summary>
-public sealed class GrantSerializerEntryPointTests
+/// <summary>Bypass responses are validated identically by both deserialization helpers and by serialization.</summary>
+public sealed class BypassSerializerEntryPointTests
 {
     private const string Valid = """
         {"ResponseKind":"GrantExecutionResponse","ResponseVersion":"1.0",
@@ -39,16 +39,16 @@ public sealed class GrantSerializerEntryPointTests
     [Fact]
     public void Both_deserializers_accept_a_valid_response()
     {
-        Assert.Equal(GrantAuthorizationKind.RemoteGrant, BrokerSerializer.Deserialize<GrantExecutionResponse>(Valid)!.Authorization.Kind);
-        Assert.Equal("op-1", BrokerSerializer.DeserializeStrict<GrantExecutionResponse>(Valid)!.Operation.OperationId);
+        Assert.Equal(BypassAuthorizationKind.BypassToken, BrokerSerializer.Deserialize<BypassExecutionResponse>(Valid)!.Authorization.Kind);
+        Assert.Equal("op-1", BrokerSerializer.DeserializeStrict<BypassExecutionResponse>(Valid)!.Operation.OperationId);
     }
 
     [Theory]
     [MemberData(nameof(Malformed))]
     public void Both_deserializers_reject_malformed_responses(string json)
     {
-        Assert.Throws<JsonException>(() => BrokerSerializer.Deserialize<GrantExecutionResponse>(json));
-        Assert.Throws<JsonException>(() => BrokerSerializer.DeserializeStrict<GrantExecutionResponse>(json));
+        Assert.Throws<JsonException>(() => BrokerSerializer.Deserialize<BypassExecutionResponse>(json));
+        Assert.Throws<JsonException>(() => BrokerSerializer.DeserializeStrict<BypassExecutionResponse>(json));
     }
 
     // oracle: contract Devolutions/devolutions-gateway@e0e75f634940:crates/agent-channel-proto/CONTRACT.package-management.md §broker-grant-response
@@ -56,15 +56,15 @@ public sealed class GrantSerializerEntryPointTests
     [MemberData(nameof(Malformed))]
     public void Public_options_reject_malformed_responses(string json)
     {
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GrantExecutionResponse>(json, BrokerSerializer.Options));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GrantExecutionResponse>(json, BrokerSerializer.PrettyOptions));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<BypassExecutionResponse>(json, BrokerSerializer.Options));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<BypassExecutionResponse>(json, BrokerSerializer.PrettyOptions));
     }
 
     // oracle: contract Devolutions/devolutions-gateway@e0e75f634940:crates/agent-channel-proto/CONTRACT.package-management.md §broker-grant-response
     [Fact]
     public void Public_options_reject_an_invalid_response_on_serialization()
     {
-        var response = JsonSerializer.Deserialize<GrantExecutionResponse>(Valid, BrokerSerializer.Options)!;
+        var response = JsonSerializer.Deserialize<BypassExecutionResponse>(Valid, BrokerSerializer.Options)!;
         response.Request.PackageId = "foo;bar";
         Assert.Throws<JsonException>(() => JsonSerializer.Serialize(response, BrokerSerializer.Options));
         Assert.Throws<JsonException>(() => JsonSerializer.Serialize(response, BrokerSerializer.PrettyOptions));
@@ -74,22 +74,22 @@ public sealed class GrantSerializerEntryPointTests
     [Fact]
     public void Null_is_rejected_by_every_entry_point()
     {
-        Assert.Throws<JsonException>(() => BrokerSerializer.Deserialize<GrantExecutionResponse>("null"));
-        Assert.Throws<JsonException>(() => BrokerSerializer.DeserializeStrict<GrantExecutionResponse>("null"));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GrantExecutionResponse>("null", BrokerSerializer.Options));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GrantExecutionResponse>("null", BrokerSerializer.PrettyOptions));
-        Assert.Throws<ArgumentNullException>(() => BrokerSerializer.Serialize<GrantExecutionResponse>(null!));
-        Assert.Throws<ArgumentNullException>(() => JsonSerializer.Serialize<GrantExecutionResponse?>(null, BrokerSerializer.Options));
-        Assert.Throws<ArgumentNullException>(() => JsonSerializer.Serialize<GrantExecutionResponse?>(null, BrokerSerializer.PrettyOptions));
+        Assert.Throws<JsonException>(() => BrokerSerializer.Deserialize<BypassExecutionResponse>("null"));
+        Assert.Throws<JsonException>(() => BrokerSerializer.DeserializeStrict<BypassExecutionResponse>("null"));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<BypassExecutionResponse>("null", BrokerSerializer.Options));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<BypassExecutionResponse>("null", BrokerSerializer.PrettyOptions));
+        Assert.Throws<ArgumentNullException>(() => BrokerSerializer.Serialize<BypassExecutionResponse>(null!));
+        Assert.Throws<ArgumentNullException>(() => JsonSerializer.Serialize<BypassExecutionResponse?>(null, BrokerSerializer.Options));
+        Assert.Throws<ArgumentNullException>(() => JsonSerializer.Serialize<BypassExecutionResponse?>(null, BrokerSerializer.PrettyOptions));
     }
 
     [Fact]
     public void Serialize_rejects_a_response_that_breaks_the_contract()
     {
-        var response = BrokerSerializer.Deserialize<GrantExecutionResponse>(Valid)!;
+        var response = BrokerSerializer.Deserialize<BypassExecutionResponse>(Valid)!;
         response.CompletedAt = response.CompletedAt.ToOffset(TimeSpan.FromHours(9));
         Assert.Throws<JsonException>(() => BrokerSerializer.Serialize(response));
-        Assert.Throws<JsonException>(() => BrokerSerializer.Serialize(new GrantExecutionResponse()));
+        Assert.Throws<JsonException>(() => BrokerSerializer.Serialize(new BypassExecutionResponse()));
     }
 
     [Fact]

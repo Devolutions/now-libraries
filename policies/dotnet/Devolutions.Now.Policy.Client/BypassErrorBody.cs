@@ -5,11 +5,11 @@ using Devolutions.Now.Policy.Api;
 namespace Devolutions.Now.Policy.Client;
 
 /// <summary>
-/// Strict check of an untrusted <c>ErrorResponse</c> body returned by the grant route. The shape
-/// is the grant-route error contract: no unknown members, and neither <c>Validation</c> nor
+/// Strict check of an untrusted <c>ErrorResponse</c> body returned by the bypass route. The shape
+/// is the bypass-route error contract: no unknown members, and neither <c>Validation</c> nor
 /// <c>Management</c>, even as null. The body is never copied into a message.
 /// </summary>
-internal static class GrantErrorBody
+internal static class BypassErrorBody
 {
     private static readonly string[] s_required = ["ResponseKind", "ResponseVersion", "Server", "Code", "Message"];
     private static readonly string[] s_optional = ["Details"];
