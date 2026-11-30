@@ -102,7 +102,8 @@ A request to an endpoint with a request body ([§endpoints](#endpoints)) is `Uns
 The broker ignores `Content-Type` on a request to an endpoint without a request body.
 Every response defined here has the media type `application/json` and the HTTP status that [§errors](#errors) gives its error code, or 200 when it is not an error response.
 The broker may close a connection without a response when the request header is not complete 5 seconds after the connection opened, or when the exchange is not complete 30 seconds after it opened.
-While the broker serves other connections, it may have no pipe instance listening, so that opening the pipe fails with `ERROR_PIPE_BUSY`; the client may then wait for an instance with `WaitNamedPipe`.
+While the broker serves other connections, it may have no pipe instance listening, so that opening the pipe fails with `ERROR_PIPE_BUSY`, or it may answer a request with `BrokerBusy` ([§errors](#errors)).
+In either case the client may send the request again, after waiting for an instance with `WaitNamedPipe` when opening the pipe failed.
 
 <a id="endpoints"></a>
 ### Endpoints
@@ -153,6 +154,7 @@ This table is the closed set of error codes.
 
 | Code                    | HTTP status | The request                                                                                        |
 | ----------------------- | ----------- | -------------------------------------------------------------------------------------------------- |
+| `BrokerBusy`            | 503         | arrives while the broker serves as many connections as it allows, which is implementation-defined  |
 | `UnknownEndpoint`       | 404         | has a method and path that match no endpoint ([§endpoints](#endpoints))                            |
 | `UnsupportedMediaType`  | 415         | has no `application/json` content type ([§transport](#transport))                                  |
 | `Unauthenticated`       | 401         | comes from a client process the broker does not authenticate ([§authentication](#authentication)) |
@@ -173,17 +175,19 @@ This table is the closed set of error codes.
 
 When several outcomes apply to a request, the earliest in this list is the response; this fixes which outcome wins, not the order in which the broker runs its checks:
 
-1. `UnknownEndpoint`;
-2. `UnsupportedMediaType`;
-3. `Unauthenticated`;
-4. `AdministratorRequired`;
-5. `RequestTooLarge`;
-6. `BadRequest`;
-7. the outcomes of the endpoint's own section, in the order that section gives.
+1. `BrokerBusy`;
+2. `UnknownEndpoint`;
+3. `UnsupportedMediaType`;
+4. `Unauthenticated`;
+5. `AdministratorRequired`;
+6. `RequestTooLarge`;
+7. `BadRequest`;
+8. the outcomes of the endpoint's own section, in the order that section gives.
 
-For outcomes 1 to 4 the broker sends the response without waiting for any byte of the body, so an unauthenticated client cannot make it read one.
+For outcomes 1 to 5 the broker sends the response without waiting for any byte of the body, so an unauthenticated client cannot make it read one.
 A client that fails to send its body still reads the response.
-`InternalError` may replace an outcome of item 7.
+For a request that is `BrokerBusy`, the broker starts and changes nothing, and the client may send the request again; the response says nothing about any other request.
+`InternalError` may replace an outcome of item 8.
 A response is one this contract does not allow when its body is not a JSON object, lacks a member its table makes present, has a member whose value is outside its domain, or has an HTTP status other than the one its `Code` gives, or other than 200 for a response that is not an error response.
 A client that receives `InternalError`, no response, or a response this contract does not allow treats the outcome of its request as unknown; [§execute](#execute) and [§replacement](#replacement) state how a client recovers from an unknown outcome.
 
@@ -305,7 +309,7 @@ A rule object has the member `Id`, the rule's id, and the member `Reason`, the r
 
 An evaluation request is a package request ([§package-request](#package-request)), and a `RequestId` in it is `BadRequest`.
 The broker evaluates it against its accepted policy at its current time, starts nothing and changes nothing.
-Its outcomes, in the order of [§errors](#errors) item 7, are:
+Its outcomes, in the order of [§errors](#errors) item 8, are:
 
 1. `PolicyUnavailable`, when the broker holds no accepted policy;
 2. `NotRunnable`, when the decision's `Outcome` is `Allow` and [§not-runnable](#not-runnable) applies;
@@ -338,7 +342,7 @@ An execution request is a package request ([§package-request](#package-request)
 | ----------- | -------- | ------------------------------------------------------------------------ |
 | `RequestId` | yes      | an identifier the owner chooses, new for each operation it wants started |
 
-Its outcomes, in the order of [§errors](#errors) item 7, are:
+Its outcomes, in the order of [§errors](#errors) item 8, are:
 
 1. `RequestIdConflict`, when the broker holds an operation started for an execution request of the same owner with the same `RequestId`, and the two package requests are not equal ([§equal-requests](#equal-requests));
 2. the replayed execution response, when the broker holds such an operation and the package requests are equal;
@@ -359,6 +363,7 @@ The execution response has these members.
 
 When `Decision.Outcome` is `Allow`, the broker starts one operation for the request before writing the response, and the operation's owner is the request's owner.
 An execution request that starts no operation, whatever its outcome, leaves its `RequestId` unused.
+`BrokerBusy` is such an outcome, and since the broker reads none of the body, it does not tell whether an earlier request with the same `RequestId` started an operation.
 A replayed execution response has the `Decision`, `Policy`, `EvaluatedAt`, `OperationId` and `EventPipe` of the response to the request that started the operation, and the operation's current `Status`; the broker evaluates nothing and starts nothing for it.
 When several execution requests of one owner with one `RequestId` arrive together, the broker starts at most one operation for them, and every response to them that carries an `OperationId` carries that operation's.
 A client that does not know the outcome of an execution request sends the same request again with the same `RequestId`, and gets the operation that request started, if any, without starting a second one, for as long as the broker holds the operation ([§operations](#operations)).
@@ -564,7 +569,7 @@ A policy replacement request is an object with these members.
 | `Document`           | yes      | a string, the text of a policy document, as in [§validation](#validation) |
 
 The current store token is the store token of the policy file as it is when the broker decides the request, or when it writes the file for a request it writes.
-Its outcomes, in the order of [§errors](#errors) item 7, are:
+Its outcomes, in the order of [§errors](#errors) item 8, are:
 
 1. `StaleStoreToken`, when `ExpectedStoreToken` is not the current store token;
 2. `PolicyNotWritable`, when the current state has a `ReadOnlyReason`;
