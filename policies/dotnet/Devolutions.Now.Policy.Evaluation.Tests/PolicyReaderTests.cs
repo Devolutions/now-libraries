@@ -10,7 +10,7 @@ public sealed class PolicyReaderTests
         {"PolicyFormatVersion": "2.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 7, "PublishedAt": "2026-01-01T00:00:00Z"}, "TrustedSources": [], "Rules": []}
         """;
 
-    // oracle: contract §metadata and §validity-window; the public properties report what the document says.
+    // oracle: contract policies/CONTRACT.policy.md §metadata and §validity-window; the public properties report what the document says.
     [Fact]
     public void ValidDocumentExposesItsMetadataAndWindow()
     {
@@ -35,7 +35,7 @@ public sealed class PolicyReaderTests
         Assert.True(result.Policy.AuditMode);
     }
 
-    // oracle: contract §document-keys and §audit-mode; an absent window is open and an absent Enforcement means audit mode is off.
+    // oracle: contract policies/CONTRACT.policy.md §document-keys and §audit-mode; an absent window is open and an absent Enforcement means audit mode is off.
     [Fact]
     public void AbsentOptionalKeysLeaveTheWindowOpenAndAuditModeOff()
     {
@@ -48,7 +48,7 @@ public sealed class PolicyReaderTests
         Assert.False(result.Policy.AuditMode);
     }
 
-    // oracle: contract §errors, "A document with exactly one defect reports exactly that error", with the pointer of the member.
+    // oracle: contract policies/CONTRACT.policy.md §errors, "A document with exactly one defect reports exactly that error", with the pointer of the member.
     [Fact]
     public void InvalidDocumentReportsErrorsAndNoPolicy()
     {
@@ -59,7 +59,7 @@ public sealed class PolicyReaderTests
         Assert.Equal([new ValidationError(ErrorCode.WrongType, "/Metadata")], result.Errors);
     }
 
-    // oracle: contract §metadata; Description and SupportUrl are optional text, reported as written.
+    // oracle: contract policies/CONTRACT.policy.md §metadata; Description and SupportUrl are optional text, reported as written.
     [Fact]
     public void DescriptionAndSupportUrlAreExposedWhenPresent()
     {
@@ -76,7 +76,7 @@ public sealed class PolicyReaderTests
         Assert.Equal("https://support.example.com/help", policy.SupportUrl);
     }
 
-    // oracle: contract §metadata; an empty Description is valid and is not the same as an absent one.
+    // oracle: contract policies/CONTRACT.policy.md §metadata; an empty Description is valid and is not the same as an absent one.
     [Fact]
     public void EmptyDescriptionIsKeptAndAbsentOnesAreNull()
     {

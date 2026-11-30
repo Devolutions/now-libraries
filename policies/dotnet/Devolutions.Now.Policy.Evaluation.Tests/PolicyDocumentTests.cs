@@ -27,15 +27,15 @@ public sealed class PolicyDocumentTests
 
     private static string[] ErrorsOf(string text) => ErrorsOf(Encoding.UTF8.GetBytes(text));
 
-    // oracle: contract CONTRACT.policy.md §document-keys
+    // oracle: contract policies/CONTRACT.policy.md §document-keys
     [Fact]
     public void MinimalDocumentIsValid() => Assert.Empty(ErrorsOf(Document("[]", "[]")));
 
-    // oracle: contract CONTRACT.policy.md §json
+    // oracle: contract policies/CONTRACT.policy.md §json
     [Fact]
     public void DocumentAtTheSizeLimitIsValid() => Assert.Empty(ErrorsOf(Padded(Document("[]", "[]"), MaxSize)));
 
-    // oracle: contract CONTRACT.policy.md §errors
+    // oracle: contract policies/CONTRACT.policy.md §errors
     // The document is also malformed, which DocumentTooLarge hides.
     [Fact]
     public void DocumentOverTheSizeLimitReportsOnlyDocumentTooLarge()
@@ -45,7 +45,7 @@ public sealed class PolicyDocumentTests
         Assert.Equal(["DocumentTooLarge "], ErrorsOf(bytes));
     }
 
-    // oracle: contract CONTRACT.policy.md §json
+    // oracle: contract policies/CONTRACT.policy.md §json
     [Fact]
     public void ByteOrderMarkCountsTowardTheSizeLimit()
     {
@@ -54,22 +54,22 @@ public sealed class PolicyDocumentTests
         Assert.Equal(["DocumentTooLarge "], ErrorsOf(bytes));
     }
 
-    // oracle: contract CONTRACT.policy.md §json
+    // oracle: contract policies/CONTRACT.policy.md §json
     [Fact]
     public void OneLeadingByteOrderMarkIsIgnored() =>
         Assert.Empty(ErrorsOf([0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(Document("[]", "[]"))]));
 
-    // oracle: contract CONTRACT.policy.md §json
+    // oracle: contract policies/CONTRACT.policy.md §json
     [Fact]
     public void SecondByteOrderMarkIsMalformed() =>
         Assert.Equal(["MalformedDocument "], ErrorsOf([0xEF, 0xBB, 0xBF, 0xEF, 0xBB, 0xBF, .. "{}"u8]));
 
-    // oracle: contract CONTRACT.policy.md §json
+    // oracle: contract policies/CONTRACT.policy.md §json
     [Fact]
     public void InvalidUtf8IsMalformed() =>
         Assert.Equal(["MalformedDocument "], ErrorsOf([.. """{"PolicyFormatVersion":"2.0.0"""u8, 0xFF, .. "\"}"u8]));
 
-    // oracle: contract CONTRACT.policy.md §json
+    // oracle: contract policies/CONTRACT.policy.md §json
     [Theory]
     [InlineData("""{"Rules":[],}""")]
     [InlineData("{/* c */}")]
@@ -86,7 +86,7 @@ public sealed class PolicyDocumentTests
     public void MalformedDocumentsReportOnlyMalformedDocument(string text) =>
         Assert.Equal(["MalformedDocument "], ErrorsOf(text));
 
-    // oracle: contract CONTRACT.policy.md §json
+    // oracle: contract policies/CONTRACT.policy.md §json
     // The top-level object is level 1, so 63 nested arrays reach level 64.
     [Fact]
     public void NestingOf64LevelsIsWellFormed()
@@ -96,7 +96,7 @@ public sealed class PolicyDocumentTests
         Assert.Equal(["UnknownKey /Deep"], ErrorsOf(text));
     }
 
-    // oracle: contract CONTRACT.policy.md §json
+    // oracle: contract policies/CONTRACT.policy.md §json
     [Fact]
     public void NestingOf65LevelsIsMalformed()
     {
@@ -106,7 +106,7 @@ public sealed class PolicyDocumentTests
     }
 
     // oracle: spec RFC 8259 §7
-    // oracle: contract CONTRACT.policy.md §json
+    // oracle: contract policies/CONTRACT.policy.md §json
     // The key `k` followed by the escape names the same key as `k` followed by the `\uXXXX` escape of the decoded character.
     [Theory]
     [InlineData("\\\"", '"')]
@@ -125,18 +125,18 @@ public sealed class PolicyDocumentTests
         Assert.Equal([$"DuplicateKey {pointer}"], ErrorsOf(text));
     }
 
-    // oracle: contract CONTRACT.policy.md §errors
+    // oracle: contract policies/CONTRACT.policy.md §errors
     [Fact]
     public void MalformedDocumentHidesDuplicateKeys() =>
         Assert.Equal(["MalformedDocument "], ErrorsOf("""{"a":1,"a":2,}"""));
 
-    // oracle: contract CONTRACT.policy.md §json
+    // oracle: contract policies/CONTRACT.policy.md §json
     // Only DuplicateKey errors are reported, even though the format version is missing.
     [Fact]
     public void KeysRepeatedAfterUnescapingAreDuplicates() =>
         Assert.Equal(["DuplicateKey /Rules"], ErrorsOf("""{"Rules":[],"Rules":[]}"""));
 
-    // oracle: contract CONTRACT.policy.md §errors
+    // oracle: contract policies/CONTRACT.policy.md §errors
     // Several duplicates are several defects, so any non-empty subset of their DuplicateKey errors conforms.
     // Reporting only the first keeps the report small whatever the number of duplicates and the length of their pointers.
     [Fact]
@@ -146,7 +146,7 @@ public sealed class PolicyDocumentTests
             ErrorsOf("""{"Rules":[],"Metadata":{"a":0,"a":1,"b":0,"b":1,"a":2},"Rules":[]}"""));
 
     // oracle: spec RFC 6901 §3
-    // oracle: contract CONTRACT.policy.md §errors
+    // oracle: contract policies/CONTRACT.policy.md §errors
     [Fact]
     public void DuplicateKeyPointerEscapesItsTokens()
     {
@@ -155,12 +155,12 @@ public sealed class PolicyDocumentTests
         Assert.Equal(["DuplicateKey /Rules/0/a~1b~0"], ErrorsOf(text));
     }
 
-    // oracle: contract CONTRACT.policy.md §format-version
+    // oracle: contract policies/CONTRACT.policy.md §format-version
     [Fact]
     public void MissingFormatVersionIsTheOnlyError() =>
         Assert.Equal(["MissingKey /PolicyFormatVersion"], ErrorsOf("""{"Rules":{}}"""));
 
-    // oracle: contract CONTRACT.policy.md §errors
+    // oracle: contract policies/CONTRACT.policy.md §errors
     [Fact]
     public void UnknownTopLevelKey()
     {
@@ -169,7 +169,7 @@ public sealed class PolicyDocumentTests
         Assert.Equal(["UnknownKey /rules"], ErrorsOf(text));
     }
 
-    // oracle: contract CONTRACT.policy.md §audit-mode
+    // oracle: contract policies/CONTRACT.policy.md §audit-mode
     [Fact]
     public void EnforcementIsOptionalAndAcceptsAuditMode()
     {
@@ -178,7 +178,7 @@ public sealed class PolicyDocumentTests
         Assert.Empty(ErrorsOf(text));
     }
 
-    // oracle: contract CONTRACT.policy.md §metadata
+    // oracle: contract policies/CONTRACT.policy.md §metadata
     [Fact]
     public void EmptyDescriptionIsValid()
     {
@@ -188,7 +188,7 @@ public sealed class PolicyDocumentTests
         Assert.Empty(ErrorsOf(text));
     }
 
-    // oracle: contract CONTRACT.policy.md §rules
+    // oracle: contract policies/CONTRACT.policy.md §rules
     [Fact]
     public void LaterRuleWithAnEqualIdIsADuplicate()
     {
@@ -199,7 +199,7 @@ public sealed class PolicyDocumentTests
         Assert.Equal(["DuplicateRuleId /Rules/2/Id"], ErrorsOf(text));
     }
 
-    // oracle: contract CONTRACT.policy.md §text-comparison
+    // oracle: contract policies/CONTRACT.policy.md §text-comparison
     [Fact]
     public void RuleIdsDifferingInCaseAreDistinct()
     {
@@ -210,7 +210,7 @@ public sealed class PolicyDocumentTests
         Assert.Empty(ErrorsOf(text));
     }
 
-    // oracle: contract CONTRACT.policy.md §version-condition
+    // oracle: contract policies/CONTRACT.policy.md §version-condition
     [Fact]
     public void VersionConditionInAnExceptEntryNeedsOperations()
     {
@@ -223,10 +223,10 @@ public sealed class PolicyDocumentTests
 
     public static TheoryData<string, string> ValidDocumentCases => new()
     {
-        // oracle: contract CONTRACT.policy.md §metadata
+        // oracle: contract policies/CONTRACT.policy.md §metadata
         { "lowest", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}" },
         { "highest", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":2147483647,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}" },
-        // oracle: contract CONTRACT.policy.md §timestamps
+        // oracle: contract policies/CONTRACT.policy.md §timestamps
         { "utc", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-31T23:59:59Z\"},\"TrustedSources\":[],\"Rules\":[]}" },
         { "positive offset", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-31T23:59:59+23:59\"},\"TrustedSources\":[],\"Rules\":[]}" },
         { "negative offset", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-31T23:59:59-05:00\"},\"TrustedSources\":[],\"Rules\":[]}" },
@@ -236,15 +236,15 @@ public sealed class PolicyDocumentTests
         { "leap day of 400 year", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2000-02-29T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}" },
         { "first year", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"0001-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}" },
         { "last year", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"9999-12-31T23:59:59Z\"},\"TrustedSources\":[],\"Rules\":[]}" },
-        // oracle: contract CONTRACT.policy.md §validity-window
+        // oracle: contract policies/CONTRACT.policy.md §validity-window
         { "equal", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"ValidFrom\":\"2026-01-01T00:00:00Z\",\"ValidUntil\":\"2026-01-01T00:00:00Z\",\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}" },
         { "equal instants with offsets", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"ValidFrom\":\"2026-01-01T02:00:00+02:00\",\"ValidUntil\":\"2026-01-01T00:00:00Z\",\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}" },
         { "earlier instant despite later clock", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"ValidFrom\":\"2026-01-01T10:00:00+02:00\",\"ValidUntil\":\"2026-01-01T09:00:00Z\",\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}" },
-        // oracle: contract CONTRACT.policy.md §source-selector
+        // oracle: contract policies/CONTRACT.policy.md §source-selector
         { "any source", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[{\"Manager\":\"Winget\",\"AnySource\":true}],\"Rules\":[]}" },
         { "named source", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[{\"Manager\":\"Scoop\",\"Source\":\"main\"}],\"Rules\":[]}" },
         { "manager without command", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[{\"Manager\":\"Apt\",\"Source\":\"main\"}],\"Rules\":[]}" },
-        // oracle: contract CONTRACT.policy.md §rules
+        // oracle: contract policies/CONTRACT.policy.md §rules
         { "single character id", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\"a\",\"Decision\":\"Allow\",\"Select\":{}}]}" },
         { "id with every allowed character", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\"0a.b_c:d-E\",\"Decision\":\"Allow\",\"Select\":{}}]}" },
         { "disabled", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\"a\",\"Enabled\":false,\"Decision\":\"Deny\",\"Select\":{}}]}" },
@@ -252,7 +252,7 @@ public sealed class PolicyDocumentTests
         { "grants", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\"a\",\"Decision\":\"Allow\",\"Select\":{},\"Grants\":{\"Interactive\":{},\"CustomParameters\":{\"Patterns\":[\"/q*\"],\"Except\":[\"/qn\"]}}}]}" },
         { "forbids", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\"a\",\"Decision\":\"Deny\",\"Select\":{},\"Forbids\":{\"CustomInstallLocation\":{\"Patterns\":[\"C:/Windows/*\"]}}}]}" },
         { "except", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\"a\",\"Decision\":\"Allow\",\"Select\":{},\"Except\":[{\"Packages\":[\"Contoso.*\"]}]}]}" },
-        // oracle: contract CONTRACT.policy.md §selection
+        // oracle: contract policies/CONTRACT.policy.md §selection
         { "every condition", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\"a\",\"Decision\":\"Allow\",\"Select\":{\"Operations\":[\"Install\",\"Update\"],\"Sources\":[{\"Manager\":\"Winget\",\"Source\":\"winget\"}],\"Packages\":[\"Contoso.*\"],\"Version\":{\"Minimum\":\"1.0\",\"Maximum\":\"v2.0.0-rc.1+build\",\"Prerelease\":\"Exclude\"},\"Scopes\":[\"User\",\"Machine\"],\"Architectures\":[\"X86\",\"X64\",\"Arm64\",\"Neutral\"],\"Elevation\":\"NonElevated\"}}]}" },
         { "equal bounds written differently", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\"a\",\"Decision\":\"Allow\",\"Select\":{\"Operations\":[\"Install\"],\"Version\":{\"Minimum\":\"1.2\",\"Maximum\":\"1.2.0\"}}}]}" },
         { "only prerelease", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\"a\",\"Decision\":\"Allow\",\"Select\":{\"Operations\":[\"Update\"],\"Version\":{\"Prerelease\":\"Exclude\"}}}]}" },
@@ -271,20 +271,20 @@ public sealed class PolicyDocumentTests
 
     public static TheoryData<string, string, string[]> InvalidDocumentCases => new()
     {
-        // oracle: contract CONTRACT.policy.md §format-version
+        // oracle: contract policies/CONTRACT.policy.md §format-version
         { "other version", "{\"PolicyFormatVersion\":\"2.0.1\",\"Rules\":{}}", ["UnsupportedFormatVersion /PolicyFormatVersion"] },
         { "version 1", "{\"PolicyFormatVersion\":\"1.0.0\",\"Rules\":{}}", ["UnsupportedFormatVersion /PolicyFormatVersion"] },
         { "number", "{\"PolicyFormatVersion\":2,\"Rules\":{}}", ["UnsupportedFormatVersion /PolicyFormatVersion"] },
         { "null", "{\"PolicyFormatVersion\":null,\"Rules\":{}}", ["UnsupportedFormatVersion /PolicyFormatVersion"] },
-        // oracle: contract CONTRACT.policy.md §document-keys
+        // oracle: contract policies/CONTRACT.policy.md §document-keys
         { "trusted sources", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"Rules\":[]}", ["MissingKey /TrustedSources"] },
         { "rules", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[]}", ["MissingKey /Rules"] },
-        // oracle: contract CONTRACT.policy.md §errors
+        // oracle: contract policies/CONTRACT.policy.md §errors
         { "audit mode string", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"Enforcement\":{\"AuditMode\":\"true\"},\"TrustedSources\":[],\"Rules\":[]}", ["WrongType /Enforcement/AuditMode"] },
         { "audit mode null", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"Enforcement\":{\"AuditMode\":null},\"TrustedSources\":[],\"Rules\":[]}", ["WrongType /Enforcement/AuditMode"] },
         { "unknown enforcement key", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"Enforcement\":{\"Mode\":true},\"TrustedSources\":[],\"Rules\":[]}", ["UnknownKey /Enforcement/Mode"] },
         { "enforcement not an object", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"Enforcement\":[],\"TrustedSources\":[],\"Rules\":[]}", ["WrongType /Enforcement"] },
-        // oracle: contract CONTRACT.policy.md §metadata
+        // oracle: contract policies/CONTRACT.policy.md §metadata
         { "zero", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":0,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/Revision"] },
         { "negative", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":-1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/Revision"] },
         { "negative zero", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":-0,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/Revision"] },
@@ -293,7 +293,7 @@ public sealed class PolicyDocumentTests
         { "fraction", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1.0,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/Revision"] },
         { "exponent", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1e0,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/Revision"] },
         { "huge exponent", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1e999999999,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/Revision"] },
-        // oracle: contract CONTRACT.policy.md §metadata
+        // oracle: contract policies/CONTRACT.policy.md §metadata
         { "revision string", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":\"1\",\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}", ["WrongType /Metadata/Revision"] },
         { "empty metadata id", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/Id"] },
         { "empty publisher", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/Publisher"] },
@@ -305,7 +305,7 @@ public sealed class PolicyDocumentTests
         { "description number", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\",\"Description\":1},\"TrustedSources\":[],\"Rules\":[]}", ["WrongType /Metadata/Description"] },
         { "invalid valid from", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\",\"ValidFrom\":\"2026-01-01\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/ValidFrom"] },
         { "unknown metadata key", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\",\"Version\":\"1\"},\"TrustedSources\":[],\"Rules\":[]}", ["UnknownKey /Metadata/Version"] },
-        // oracle: contract CONTRACT.policy.md §timestamps
+        // oracle: contract policies/CONTRACT.policy.md §timestamps
         { "lowercase t", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-31t00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/PublishedAt"] },
         { "lowercase z", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-31T00:00:00z\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/PublishedAt"] },
         { "space separator", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-31 00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/PublishedAt"] },
@@ -327,10 +327,10 @@ public sealed class PolicyDocumentTests
         { "short year", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"226-01-31T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/PublishedAt"] },
         { "date only", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-31\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/PublishedAt"] },
         { "trailing text", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-31T00:00:00Zx\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/PublishedAt"] },
-        // oracle: contract CONTRACT.policy.md §validity-window
+        // oracle: contract policies/CONTRACT.policy.md §validity-window
         { "one nanosecond", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"ValidFrom\":\"2026-01-01T00:00:00.000000001Z\",\"ValidUntil\":\"2026-01-01T00:00:00Z\",\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/ValidUntil"] },
         { "later instant despite earlier clock", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"ValidFrom\":\"2026-01-01T09:00:00-02:00\",\"ValidUntil\":\"2026-01-01T10:00:00Z\",\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[]}", ["InvalidValue /Metadata/ValidUntil"] },
-        // oracle: contract CONTRACT.policy.md §source-selector
+        // oracle: contract policies/CONTRACT.policy.md §source-selector
         { "both keys", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[{\"Manager\":\"Winget\",\"Source\":\"winget\",\"AnySource\":true}],\"Rules\":[]}", ["ConflictingKeys /TrustedSources/0/AnySource"] },
         { "neither key", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[{\"Manager\":\"Winget\"}],\"Rules\":[]}", ["MissingKey /TrustedSources/0/Source"] },
         { "any source false", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[{\"Manager\":\"Winget\",\"AnySource\":false}],\"Rules\":[]}", ["InvalidValue /TrustedSources/0/AnySource"] },
@@ -340,7 +340,7 @@ public sealed class PolicyDocumentTests
         { "missing manager", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[{\"AnySource\":true}],\"Rules\":[]}", ["MissingKey /TrustedSources/0/Manager"] },
         { "unknown trusted source key", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[{\"Manager\":\"Winget\",\"AnySource\":true,\"Mirror\":\"x\"}],\"Rules\":[]}", ["UnknownKey /TrustedSources/0/Mirror"] },
         { "trusted source not an object", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[\"Winget\"],\"Rules\":[]}", ["WrongType /TrustedSources/0"] },
-        // oracle: contract CONTRACT.policy.md §rules
+        // oracle: contract policies/CONTRACT.policy.md §rules
         { "id starting with dot", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\".a\",\"Decision\":\"Allow\",\"Select\":{}}]}", ["InvalidValue /Rules/0/Id"] },
         { "empty rule id", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\"\",\"Decision\":\"Allow\",\"Select\":{}}]}", ["InvalidValue /Rules/0/Id"] },
         { "id with space", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\"a b\",\"Decision\":\"Allow\",\"Select\":{}}]}", ["InvalidValue /Rules/0/Id"] },
@@ -365,7 +365,7 @@ public sealed class PolicyDocumentTests
         { "grant unknown key", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\"a\",\"Decision\":\"Deny\",\"Select\":{},\"Forbids\":{\"CustomInstallLocation\":{\"Patterns\":[\"*\"],\"Values\":[]}}}]}", ["UnknownKey /Rules/0/Forbids/CustomInstallLocation/Values"] },
         { "unknown rule key", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\"a\",\"Decision\":\"Allow\",\"Select\":{},\"Priority\":1}]}", ["UnknownKey /Rules/0/Priority"] },
         { "rule not an object", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[[]]}", ["WrongType /Rules/0"] },
-        // oracle: contract CONTRACT.policy.md §selection
+        // oracle: contract policies/CONTRACT.policy.md §selection
         { "empty operations", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\"a\",\"Decision\":\"Allow\",\"Select\":{\"Operations\":[]}}]}", ["InvalidValue /Rules/0/Select/Operations"] },
         { "lowercase operation", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\"a\",\"Decision\":\"Allow\",\"Select\":{\"Operations\":[\"install\"]}}]}", ["InvalidValue /Rules/0/Select/Operations/0"] },
         { "operations string", "{\"PolicyFormatVersion\":\"2.0.0\",\"Metadata\":{\"Id\":\"test\",\"Publisher\":\"Contoso\",\"Revision\":1,\"PublishedAt\":\"2026-01-01T00:00:00Z\"},\"TrustedSources\":[],\"Rules\":[{\"Id\":\"a\",\"Decision\":\"Allow\",\"Select\":{\"Operations\":\"Install\"}}]}", ["WrongType /Rules/0/Select/Operations"] },

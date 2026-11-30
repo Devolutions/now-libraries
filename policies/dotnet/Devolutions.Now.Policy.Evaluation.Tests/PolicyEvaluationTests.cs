@@ -14,7 +14,7 @@ public sealed class PolicyEvaluationTests
 
     private static readonly OptIn[] NoOptIns = [];
 
-    // oracle: contract CONTRACT.policy.md §validity-window
+    // oracle: contract policies/CONTRACT.policy.md §validity-window
     [Theory]
     [InlineData("0001-01-01T00:00:00Z")]
     [InlineData("9999-12-31T23:59:59Z")]
@@ -35,7 +35,7 @@ public sealed class PolicyEvaluationTests
         { "empty list", "[]", Check.UntrustedSource },
     };
 
-    // oracle: contract CONTRACT.policy.md §trusted-sources
+    // oracle: contract policies/CONTRACT.policy.md §trusted-sources
     [Theory]
     [MemberData(nameof(TrustedSourceCases))]
     public void TrustedSourcesGovernInstalls(string label, string trustedSources, Check expected)
@@ -45,7 +45,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(expected, EvaluateIn(Document(trustedSources, AllowAll), WingetInstall()).Check);
     }
 
-    // oracle: contract CONTRACT.policy.md §trusted-sources
+    // oracle: contract policies/CONTRACT.policy.md §trusted-sources
     [Fact]
     public void UntrustedSourceIsDeniedWhateverTheRulesSay()
     {
@@ -68,8 +68,8 @@ public sealed class PolicyEvaluationTests
         { "Vcpkg other triplet", """[{"Manager":"Vcpkg","Source":"x86-windows"}]""", "Vcpkg", "x64-windows", "zlib", null, Check.UntrustedSource },
     };
 
-    // oracle: contract CONTRACT.policy.md §trusted-sources
-    // oracle: contract CONTRACT.policy.md §managers
+    // oracle: contract policies/CONTRACT.policy.md §trusted-sources
+    // oracle: contract policies/CONTRACT.policy.md §managers
     [Theory]
     [MemberData(nameof(TrustedSourceUpdateCases))]
     public void TrustedSourcesGovernUpdatesByTheNamedSource(string label, string trustedSources, string manager, string source, string id, string? version, Check expected)
@@ -81,7 +81,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(expected, EvaluateIn(Document(trustedSources, AllowAll), request).Check);
     }
 
-    // oracle: contract CONTRACT.policy.md §trusted-sources
+    // oracle: contract policies/CONTRACT.policy.md §trusted-sources
     [Fact]
     public void TrustedSourcesDoNotGovernUninstalls()
     {
@@ -92,7 +92,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(new Decision(Outcome.Allow, Check.AllowRules, [new DecisionRule("msstore")], NoOptIns, false), decision);
     }
 
-    // oracle: contract CONTRACT.policy.md §text-comparison
+    // oracle: contract policies/CONTRACT.policy.md §text-comparison
     // oracle: spec Unicode 16.0.0 UnicodeData.txt
     // U+017F maps to U+0053 in the simple uppercase mapping, so the selector equals `msstore` ignoring case.
     [Fact]
@@ -103,7 +103,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(Check.AllowRules, EvaluateIn(Document("""[{"Manager":"Winget","Source":"m\u017Fstore"}]""", AllowAll), request).Check);
     }
 
-    // oracle: contract CONTRACT.policy.md §rules
+    // oracle: contract policies/CONTRACT.policy.md §rules
     [Fact]
     public void DisabledRuleIsNeverApplicable()
     {
@@ -117,7 +117,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(Check.AllowRules, CheckOf(Rules, WingetInstall()));
     }
 
-    // oracle: contract CONTRACT.policy.md §precedence
+    // oracle: contract policies/CONTRACT.policy.md §precedence
     [Fact]
     public void NoRulesDenyByDefault()
     {
@@ -126,7 +126,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(new Decision(Outcome.Deny, Check.DefaultDeny, NoRules, [OptIn.Interactive], false), decision);
     }
 
-    // oracle: contract CONTRACT.policy.md §rules
+    // oracle: contract policies/CONTRACT.policy.md §rules
     [Fact]
     public void AllowRuleWithoutGrantsPermitsOnlyPlainRequests()
     {
@@ -135,7 +135,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(new Decision(Outcome.Deny, Check.UngrantedOptIn, [new DecisionRule("all")], [OptIn.NoUpgrade], false), decision);
     }
 
-    // oracle: contract CONTRACT.policy.md §rules
+    // oracle: contract policies/CONTRACT.policy.md §rules
     [Fact]
     public void DenyRuleWithoutForbidsDeniesEveryRequestItAppliesTo()
     {
@@ -151,7 +151,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(new Decision(Outcome.Deny, Check.DenyRule, [new DecisionRule("ban", "Banned")], NoOptIns, false), decision);
     }
 
-    // oracle: contract CONTRACT.policy.md §opt-in-evaluation
+    // oracle: contract policies/CONTRACT.policy.md §opt-in-evaluation
     [Theory]
     [InlineData(false, Outcome.Allow, Check.AllowRules, "all", false)]
     [InlineData(true, Outcome.Deny, Check.DenyRule, "no-interactive", true)]
@@ -183,7 +183,7 @@ public sealed class PolicyEvaluationTests
         { "every condition must hold", """{"Operations":["Install"],"Elevation":"Elevated"}""", Check.DefaultDeny },
     };
 
-    // oracle: contract CONTRACT.policy.md §selection
+    // oracle: contract policies/CONTRACT.policy.md §selection
     [Theory]
     [MemberData(nameof(SelectionCases))]
     public void SelectionConditions(string label, string selection, Check expected)
@@ -205,7 +205,7 @@ public sealed class PolicyEvaluationTests
         { "above maximum", """{"Maximum":"1.2.2"}""", "1.2.3", Check.DefaultDeny },
         { "pre-release below its release", """{"Minimum":"1.2.3"}""", "1.2.3-rc.1", Check.DefaultDeny },
         { "pre-release within bounds", """{"Maximum":"1.2.3"}""", "1.2.3-rc.1", Check.AllowRules },
-        { "numeric pre-release identifiers compare numerically", """{"Minimum":"1.0.0-rc.9"}""", "1.0.0-rc.10", Check.AllowRules },
+        { "numeric pre-release parts compare numerically", """{"Minimum":"1.0.0-rc.9"}""", "1.0.0-rc.10", Check.AllowRules },
         { "numeric identifier below alphanumeric", """{"Minimum":"1.0.0-alpha"}""", "1.0.0-1", Check.DefaultDeny },
         { "shorter pre-release is lower", """{"Minimum":"1.0.0-alpha.1"}""", "1.0.0-alpha", Check.DefaultDeny },
         { "pre-release identifiers compare in ASCII order", """{"Minimum":"1.0.0-beta"}""", "1.0.0-Beta", Check.DefaultDeny },
@@ -213,8 +213,8 @@ public sealed class PolicyEvaluationTests
         { "not a version is unknown", """{"Minimum":"0.0.1"}""", "1.2.3.beta", Check.DefaultDeny },
     };
 
-    // oracle: contract CONTRACT.policy.md §version-condition
-    // oracle: contract CONTRACT.policy.md §version-scheme
+    // oracle: contract policies/CONTRACT.policy.md §version-condition
+    // oracle: contract policies/CONTRACT.policy.md §version-scheme
     [Theory]
     [MemberData(nameof(VersionConditionCases))]
     public void VersionConditions(string label, string condition, string version, Check expected)
@@ -226,7 +226,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(expected, CheckOf(rules, Req("Install", "Chocolatey", "chocolatey", "git", version, elevated: true)));
     }
 
-    // oracle: contract CONTRACT.policy.md §version-scheme
+    // oracle: contract policies/CONTRACT.policy.md §version-scheme
     [Theory]
     [InlineData("Chocolatey", "chocolatey", "2.0.0-beta", Check.DefaultDeny)]
     [InlineData("Chocolatey", "chocolatey", "2.0.0+beta", Check.AllowRules)]
@@ -248,7 +248,7 @@ public sealed class PolicyEvaluationTests
         { "known Except entry decides list", """[{"Id":"all","Decision":"Allow","Select":{}},{"Id":"d","Decision":"Deny","Select":{},"Except":[{"Architectures":["X64"]},{"Packages":["Contoso.*"]}]}]""", Check.AllowRules, ["all"] },
     };
 
-    // oracle: contract CONTRACT.policy.md §applicability
+    // oracle: contract policies/CONTRACT.policy.md §applicability
     // A WinGet request without an architecture has an unknown architecture.
     [Theory]
     [MemberData(nameof(UnknownPropertyCases))]
@@ -264,17 +264,17 @@ public sealed class PolicyEvaluationTests
 
     public static TheoryData<string, PackageRequest, string, Check, Check> PackagePatternCases => new()
     {
-        // oracle: contract CONTRACT.policy.md §manager-winget
+        // oracle: contract policies/CONTRACT.policy.md §manager-winget
         { "Winget keeps case so a case difference is unknown", Req("Install", "Winget", "winget", "Contoso.Tool", "1.0"), "CONTOSO.*", Check.DefaultDeny, Check.DenyRule },
         { "Winget keeps case", Req("Install", "Winget", "winget", "Contoso.Tool", "1.0"), "Contoso.*", Check.AllowRules, Check.DenyRule },
-        // oracle: contract CONTRACT.policy.md §package-identity
+        // oracle: contract policies/CONTRACT.policy.md §package-identity
         { "Npm keeps case", Req("Install", "Npm", "npm", "React", "18.2.0"), "React", Check.AllowRules, Check.DenyRule },
         { "Npm case difference is unknown", Req("Install", "Npm", "npm", "react", "18.2.0"), "React", Check.DefaultDeny, Check.DenyRule },
-        // oracle: contract CONTRACT.policy.md §manager-bun
+        // oracle: contract policies/CONTRACT.policy.md §manager-bun
         { "Bun keeps case", Req("Install", "Bun", "Bun", "React", "18.2.0"), "React", Check.AllowRules, Check.DenyRule },
         { "Bun case difference is unknown", Req("Install", "Bun", "Bun", "react", "18.2.0"), "React", Check.DefaultDeny, Check.DenyRule },
         { "Bun scoped name keeps case", Req("Install", "Bun", "Bun", "@Contoso/Ui", "1.0.0"), "@Contoso/Ui", Check.AllowRules, Check.DenyRule },
-        // oracle: contract CONTRACT.policy.md §package-identity
+        // oracle: contract policies/CONTRACT.policy.md §package-identity
         { "Npm alias with a name matched only ignoring case", Req("Install", "Npm", "npm", "my-react:React", "18.2.0"), "react", Check.DefaultDeny, Check.DenyRule },
         { "Npm alias with no name matched", Req("Install", "Npm", "npm", "my-react:React", "18.2.0"), "vue", Check.DefaultDeny, Check.AllowRules },
         { "Npm alias partly covered", Req("Install", "Npm", "npm", "my-react:react", "18.2.0"), "react", Check.DefaultDeny, Check.DenyRule },
@@ -302,7 +302,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal((allowCheck, denyCheck), (CheckOf(allow, request), CheckOf(deny, request)));
     }
 
-    // oracle: contract CONTRACT.policy.md §package-identity
+    // oracle: contract policies/CONTRACT.policy.md §package-identity
     [Fact]
     public void NpmAliasCoveredByTwoPatternsIsAllowed()
     {
@@ -324,8 +324,8 @@ public sealed class PolicyEvaluationTests
         { "no escape character", ["/a\\*"], """{"Patterns":["/a\\*"]}""", Check.AllowRules },
     };
 
-    // oracle: contract CONTRACT.policy.md §grants
-    // oracle: contract CONTRACT.policy.md §text-comparison
+    // oracle: contract policies/CONTRACT.policy.md §grants
+    // oracle: contract policies/CONTRACT.policy.md §text-comparison
     [Theory]
     [MemberData(nameof(CustomParameterGrantCases))]
     public void CustomParameterGrants(string label, string[] parameters, string grant, Check expected)
@@ -337,7 +337,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(expected, CheckOf(rules, WingetInstall(new RequestOptIns { CustomParameters = new(parameters) })));
     }
 
-    // oracle: contract CONTRACT.policy.md §opt-in-evaluation
+    // oracle: contract policies/CONTRACT.policy.md §opt-in-evaluation
     [Fact]
     public void CustomParameterGrantsAddUpAcrossRules()
     {
@@ -353,7 +353,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(new Decision(Outcome.Allow, Check.AllowRules, [new DecisionRule("quiet"), new DecisionRule("norestart")], NoOptIns, false), decision);
     }
 
-    // oracle: contract CONTRACT.policy.md §grants
+    // oracle: contract policies/CONTRACT.policy.md §grants
     [Fact]
     public void GrantExceptNarrowsOnlyItsOwnGrant()
     {
@@ -367,7 +367,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(Check.AllowRules, CheckOf(Rules, WingetInstall(new RequestOptIns { CustomParameters = new(["/log=C:\\x.log"]) })));
     }
 
-    // oracle: contract CONTRACT.policy.md §opt-in-evaluation
+    // oracle: contract policies/CONTRACT.policy.md §opt-in-evaluation
     [Theory]
     [InlineData("""{"CustomParameters":{"Patterns":["*"]}}""", Check.UngrantedOptIn, OptIn.InstallerArguments)]
     [InlineData("""{"InstallerArguments":{}}""", Check.UngrantedOptIn, OptIn.CustomParameters)]
@@ -389,16 +389,16 @@ public sealed class PolicyEvaluationTests
 
     public static TheoryData<string, string, string, Check> InstallLocationGrantCases => new()
     {
-        // oracle: contract CONTRACT.policy.md §grants
+        // oracle: contract policies/CONTRACT.policy.md §grants
         { "normalized pattern", "C:/Apps/*", "c:\\apps//Tool\\", Check.AllowRules },
         { "pattern with a trailing separator", "C:\\Apps\\", "C:/Apps", Check.AllowRules },
         { "drive root pattern", "c:/", "C:\\", Check.AllowRules },
         { "other drive", "C:\\Apps\\*", "D:\\Apps\\Tool", Check.UngrantedOptIn },
         { "prefix without star", "C:\\Apps", "C:\\Apps\\Tool", Check.UngrantedOptIn },
-        // oracle: contract CONTRACT.policy.md §install-location
+        // oracle: contract policies/CONTRACT.policy.md §install-location
         { "repeated trailing separators in the pattern", "C:/Apps//", "C:\\Apps", Check.AllowRules },
         { "trailing separators in the value are dropped", "C:\\Apps", "C:/Apps//", Check.AllowRules },
-        { "trailing separator after the colon is kept in the pattern", "*:\\", "D:/", Check.AllowRules },
+        { "separator after the colon stays in the pattern", "*:\\", "D:/", Check.AllowRules },
         { "pattern kept with its separator is not a prefix", "*:\\", "D:/Apps", Check.UngrantedOptIn },
         { "drive root pattern without a separator", "C:", "C:\\", Check.UngrantedOptIn },
         { "drive root keeps its separator", "C:\\", "C:/", Check.AllowRules },
@@ -415,7 +415,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(expected, CheckOf(rules, WingetInstall(new RequestOptIns { CustomInstallLocation = new(location) })));
     }
 
-    // oracle: contract CONTRACT.policy.md §opt-in-evaluation
+    // oracle: contract policies/CONTRACT.policy.md §opt-in-evaluation
     [Theory]
     [InlineData(new[] { "/quiet", "/log=x" }, Outcome.Deny, Check.DenyRule, "d", OptIn.CustomParameters)]
     [InlineData(new[] { "/quiet" }, Outcome.Allow, Check.AllowRules, "a", null)]
@@ -433,7 +433,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(new Decision(outcome, check, [new DecisionRule(rule)], named is { } opt ? [opt] : NoOptIns, false), decision);
     }
 
-    // oracle: contract CONTRACT.policy.md §opt-in-evaluation
+    // oracle: contract policies/CONTRACT.policy.md §opt-in-evaluation
     [Theory]
     [InlineData("C:\\Windows\\System32", Check.DenyRule)]
     [InlineData("C:\\Windows\\Temp\\x", Check.AllowRules)]
@@ -450,8 +450,8 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(expected, CheckOf(Rules, WingetInstall(new RequestOptIns { CustomInstallLocation = new(location) })));
     }
 
-    // oracle: contract CONTRACT.policy.md §grants
-    // oracle: contract CONTRACT.policy.md §install-location
+    // oracle: contract policies/CONTRACT.policy.md §grants
+    // oracle: contract policies/CONTRACT.policy.md §install-location
     [Theory]
     [InlineData("C:\\Windows\\", "C:\\Windows\\Temp\\", "C:\\Windows", Check.DenyRule)]
     [InlineData("C:\\Windows\\*", "C:\\Windows\\Temp\\", "C:\\Windows\\Temp", Check.AllowRules)]
@@ -467,7 +467,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(expected, CheckOf(rules, WingetInstall(new RequestOptIns { CustomInstallLocation = new(location) })));
     }
 
-    // oracle: contract CONTRACT.policy.md §applicability
+    // oracle: contract policies/CONTRACT.policy.md §applicability
     // A plain request is allowed by a rule that grants an opt-in it does not use.
     [Fact]
     public void AllowRuleCannotRequireAnOptIn()
@@ -477,8 +477,8 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(Check.AllowRules, CheckOf(Rules, WingetInstall()));
     }
 
-    // The suite's audit-mode cases are all after ValidUntil; this one is before ValidFrom.
-    // oracle: contract CONTRACT.policy.md §audit-mode
+    // The suite's audit-mode cases outside the validity window are all after ValidUntil; this one is before ValidFrom.
+    // oracle: contract policies/CONTRACT.policy.md §audit-mode
     [Fact]
     public void AuditModeDoesNotApplyBeforeValidFrom()
     {
@@ -487,7 +487,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(new Decision(Outcome.Deny, Check.ValidityWindow, NoRules, NoOptIns, false), EvaluateIn(text, WingetInstall()));
     }
 
-    // oracle: contract CONTRACT.policy.md §audit-mode
+    // oracle: contract policies/CONTRACT.policy.md §audit-mode
     [Fact]
     public void AuditModeFalseDenies()
     {
@@ -496,7 +496,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(new Decision(Outcome.Deny, Check.DefaultDeny, NoRules, NoOptIns, false), EvaluateIn(text, WingetInstall()));
     }
 
-    // oracle: contract CONTRACT.policy.md §decision
+    // oracle: contract policies/CONTRACT.policy.md §decision
     [Fact]
     public void DenyRuleDecisionNamesEveryDenyingRuleInPolicyOrder()
     {
@@ -521,7 +521,7 @@ public sealed class PolicyEvaluationTests
             Evaluate(Rules, request));
     }
 
-    // oracle: contract CONTRACT.policy.md §decision
+    // oracle: contract policies/CONTRACT.policy.md §decision
     [Fact]
     public void UngrantedOptInDecisionNamesEveryApplicableAllowRule()
     {
@@ -539,7 +539,7 @@ public sealed class PolicyEvaluationTests
             Evaluate(Rules, request));
     }
 
-    // oracle: contract CONTRACT.policy.md §decision
+    // oracle: contract policies/CONTRACT.policy.md §decision
     [Fact]
     public void AllowDecisionNamesEveryApplicableAllowRule()
     {

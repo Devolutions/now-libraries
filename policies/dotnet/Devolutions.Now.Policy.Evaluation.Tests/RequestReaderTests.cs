@@ -4,7 +4,7 @@ namespace Devolutions.Now.Policy.Evaluation.Tests;
 
 public sealed class RequestReaderTests
 {
-    // oracle: contract CONTRACT.policy.md §managers: the source of an Uninstall is unknown under every manager, and the source of an Install or Update is its Source.Name.
+    // oracle: contract policies/CONTRACT.policy.md §managers: the source of an Uninstall is unknown under every manager, and the source of an Install or Update is its Source.Name.
     // A valid policy names a source only in a selection without Uninstall, so no evaluation shows this value, and the suite cannot reach it.
     [Theory]
     [InlineData(Operation.Install, "winget")]

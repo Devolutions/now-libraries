@@ -10,7 +10,7 @@ public sealed class PolicyVersionTests
         return version;
     }
 
-    // oracle: contract §version-scheme, "Release components compare numerically, whatever their length or leading zeros, and missing trailing components count as zero".
+    // oracle: contract policies/CONTRACT.policy.md §version-scheme, "Release components compare numerically, whatever their length or leading zeros, and missing trailing components count as zero".
     [Theory]
     [InlineData("1.2", "1.2.0")]
     [InlineData("1.007", "1.7")]
@@ -25,7 +25,7 @@ public sealed class PolicyVersionTests
         Assert.Equal(0, Parse(b).CompareTo(Parse(a)));
     }
 
-    // oracle: contract §version-scheme and Semantic Versioning 2.0.0 item 11, whose chain is 1.0.0-alpha < 1.0.0-alpha.1 < 1.0.0-alpha.beta < 1.0.0-beta < 1.0.0-beta.2 < 1.0.0-beta.11 < 1.0.0-rc.1 < 1.0.0.
+    // oracle: contract policies/CONTRACT.policy.md §version-scheme and Semantic Versioning 2.0.0 item 11, whose chain is 1.0.0-alpha < 1.0.0-alpha.1 < 1.0.0-alpha.beta < 1.0.0-beta < 1.0.0-beta.2 < 1.0.0-beta.11 < 1.0.0-rc.1 < 1.0.0.
     [Theory]
     [InlineData("1.0.0-alpha", "1.0.0-alpha.1")]
     [InlineData("1.0.0-alpha.1", "1.0.0-alpha.beta")]
@@ -45,7 +45,7 @@ public sealed class PolicyVersionTests
         Assert.True(Parse(higher).CompareTo(Parse(lower)) > 0);
     }
 
-    // oracle: contract §version-scheme grammar; a pre-release identifier is non-empty, digits-only identifiers have no leading zero, and build metadata uses ASCII letters, digits, `-` and `.`.
+    // oracle: contract policies/CONTRACT.policy.md §version-scheme grammar; a pre-release identifier is non-empty, digits-only identifiers have no leading zero, and build metadata uses ASCII letters, digits, `-` and `.`.
     [Theory]
     [InlineData("")]
     [InlineData("v")]
@@ -64,7 +64,7 @@ public sealed class PolicyVersionTests
         Assert.False(PolicyVersion.TryParse(text, out _));
     }
 
-    // oracle: contract §version-scheme, "A version is a pre-release when it has a pre-release".
+    // oracle: contract policies/CONTRACT.policy.md §version-scheme, "A version is a pre-release when it has a pre-release".
     [Theory]
     [InlineData("1.0.0-0", true)]
     [InlineData("1.0.0-a.b", true)]

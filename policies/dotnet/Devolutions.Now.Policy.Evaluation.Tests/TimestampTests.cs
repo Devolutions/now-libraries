@@ -10,7 +10,7 @@ public sealed class TimestampTests
         return timestamp;
     }
 
-    // oracle: contract §timestamps, "Timestamps compare as instants, after applying each one's offset, at nanosecond precision."
+    // oracle: contract policies/CONTRACT.policy.md §timestamps, "Timestamps compare as instants, after applying each one's offset, at nanosecond precision."
     // A 100 ns representation would see the first pair as equal.
     [Theory]
     [InlineData("2026-01-01T00:00:00.000000001Z", "2026-01-01T00:00:00.000000002Z")]
@@ -25,7 +25,7 @@ public sealed class TimestampTests
         Assert.NotEqual(Parse(earlier), Parse(later));
     }
 
-    // oracle: contract §timestamps; the same instant written with another offset or a padded fraction is equal.
+    // oracle: contract policies/CONTRACT.policy.md §timestamps; the same instant written with another offset or a padded fraction is equal.
     [Theory]
     [InlineData("2026-01-01T01:00:00+01:00", "2026-01-01T00:00:00Z")]
     [InlineData("2025-12-31T19:00:00-05:00", "2026-01-01T00:00:00Z")]
@@ -38,7 +38,7 @@ public sealed class TimestampTests
         Assert.Equal(Parse(a).GetHashCode(), Parse(b).GetHashCode());
     }
 
-    // oracle: contract §timestamps, "any other string is InvalidValue".
+    // oracle: contract policies/CONTRACT.policy.md §timestamps, "any other string is InvalidValue".
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -59,7 +59,7 @@ public sealed class TimestampTests
         Assert.False(Timestamp.TryParse(text, out _));
     }
 
-    // oracle: contract §timestamps, "the date exists in the Gregorian calendar": 2024 and 2000 are leap years, 2100 is not.
+    // oracle: contract policies/CONTRACT.policy.md §timestamps, "the date exists in the Gregorian calendar": 2024 and 2000 are leap years, 2100 is not.
     [Theory]
     [InlineData("2024-02-29T00:00:00Z", true)]
     [InlineData("2000-02-29T00:00:00Z", true)]
@@ -106,7 +106,7 @@ public sealed class TimestampTests
         Assert.Equal(value, Timestamp.FromDateTimeOffset(value).ToDateTimeOffset());
     }
 
-    // oracle: contract §timestamps allows an offset that puts the instant before year 1 or after year 9999, which DateTimeOffset cannot hold.
+    // oracle: contract policies/CONTRACT.policy.md §timestamps allows an offset that puts the instant before year 1 or after year 9999, which DateTimeOffset cannot hold.
     [Theory]
     [InlineData("0001-01-01T00:00:00+23:59")]
     [InlineData("9999-12-31T23:59:59-00:01")]

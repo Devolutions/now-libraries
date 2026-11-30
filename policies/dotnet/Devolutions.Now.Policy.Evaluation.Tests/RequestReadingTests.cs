@@ -32,8 +32,8 @@ public sealed class RequestReadingTests
         { "winget source name starting with underscore", Req("Uninstall", "Winget", "_source", "Contoso.Tool") },
     };
 
-    // oracle: contract CONTRACT.policy.md §reading
-    // oracle: contract CONTRACT.policy.md §manager-winget
+    // oracle: contract policies/CONTRACT.policy.md §reading
+    // oracle: contract policies/CONTRACT.policy.md §manager-winget
     [Theory]
     [MemberData(nameof(UnreadableRequestsByCharactersCases))]
     public void UnreadableRequestsByCharacters(string label, PackageRequest request)
@@ -57,7 +57,7 @@ public sealed class RequestReadingTests
         { "tag character", Req("Uninstall", "Dotnet", "nu\U000E0041get", "dotnet-ef") },
     };
 
-    // oracle: contract CONTRACT.policy.md §reading
+    // oracle: contract policies/CONTRACT.policy.md §reading
     // oracle: spec Unicode 16.0.0 PropList.txt White_Space
     // oracle: spec Unicode 16.0.0 DerivedCoreProperties.txt Default_Ignorable_Code_Point
     [Theory]
@@ -77,7 +77,7 @@ public sealed class RequestReadingTests
         { "length 128", Req("Uninstall", "Dotnet", new string('s', 128), "dotnet-ef") },
     };
 
-    // oracle: contract CONTRACT.policy.md §reading
+    // oracle: contract policies/CONTRACT.policy.md §reading
     [Theory]
     [MemberData(nameof(DistinctSourceNamesAreReadableCases))]
     public void DistinctSourceNamesAreReadable(string label, PackageRequest request)
@@ -127,7 +127,7 @@ public sealed class RequestReadingTests
         { "npm version with caret", Req("Install", "Npm", "npm", "react", "^18.2.0") },
     };
 
-    // oracle: contract CONTRACT.policy.md §managers
+    // oracle: contract policies/CONTRACT.policy.md §managers
     [Theory]
     [MemberData(nameof(UnreadableRequestsThroughManagersCases))]
     public void UnreadableRequestsThroughManagers(string label, PackageRequest request)
@@ -151,7 +151,7 @@ public sealed class RequestReadingTests
         { "bun semantic version", Req("Install", "Bun", "Bun", "react", "18.2.0-rc.1+build.5") },
     };
 
-    // oracle: contract CONTRACT.policy.md §managers
+    // oracle: contract policies/CONTRACT.policy.md §managers
     [Theory]
     [MemberData(nameof(ReadableRequestsThroughManagersCases))]
     public void ReadableRequestsThroughManagers(string label, PackageRequest request)
@@ -171,7 +171,7 @@ public sealed class RequestReadingTests
         { "parameter with space", Req("Install", "Scoop", "main", "git", optIns: new RequestOptIns { CustomParameters = new(["--x=a b"]) }) },
     };
 
-    // oracle: contract CONTRACT.policy.md §manager-scoop
+    // oracle: contract policies/CONTRACT.policy.md §manager-scoop
     [Theory]
     [MemberData(nameof(UnreadableRequestsThroughScoopCases))]
     public void UnreadableRequestsThroughScoop(string label, PackageRequest request)
@@ -207,7 +207,7 @@ public sealed class RequestReadingTests
         { "empty segment before a dot segment", Req("Install", "Scoop", "https://example.test//./git.json", "https://example.test//./git.json") },
     };
 
-    // oracle: contract CONTRACT.policy.md §manager-scoop
+    // oracle: contract policies/CONTRACT.policy.md §manager-scoop
     [Theory]
     [MemberData(nameof(ManifestUrlsWithAnotherSpellingAreUnreadableCases))]
     public void ManifestUrlsWithAnotherSpellingAreUnreadable(string label, PackageRequest request)
@@ -233,7 +233,7 @@ public sealed class RequestReadingTests
         { "segment ending with a dot", Req("Install", "Scoop", "https://example.test/a./git.json", "https://example.test/a./git.json") },
     };
 
-    // oracle: contract CONTRACT.policy.md §manager-scoop
+    // oracle: contract policies/CONTRACT.policy.md §manager-scoop
     [Theory]
     [MemberData(nameof(ManifestUrlsWithoutAnotherSpellingAreReadableCases))]
     public void ManifestUrlsWithoutAnotherSpellingAreReadable(string label, PackageRequest request)
@@ -270,7 +270,7 @@ public sealed class RequestReadingTests
         { "chocolatey id all", Req("Install", "Chocolatey", "chocolatey", "ALL", "2.4", elevated: true) },
     };
 
-    // oracle: contract CONTRACT.policy.md §managers
+    // oracle: contract policies/CONTRACT.policy.md §managers
     [Theory]
     [MemberData(nameof(UnreadableRequestsThroughAManagerThatCannotCarryThemCases))]
     public void UnreadableRequestsThroughAManagerThatCannotCarryThem(string label, PackageRequest request)
@@ -288,7 +288,7 @@ public sealed class RequestReadingTests
         { "every opt in in table order", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { Interactive = true, SkipHashCheck = true, CustomInstallLocation = new("C:\\Apps"), CustomParameters = new(["/quiet"]), InstallerArguments = new("/quiet", InstallerArgumentsMode.Append), PrePostCommands = new("cmd", null), KillBeforeOperation = new(["tool.exe"]), UninstallPrevious = true, NoUpgrade = true }), [OptIn.Interactive, OptIn.SkipHashCheck, OptIn.CustomInstallLocation, OptIn.CustomParameters, OptIn.InstallerArguments, OptIn.PrePostCommands, OptIn.KillBeforeOperation, OptIn.UninstallPrevious, OptIn.NoUpgrade] },
     };
 
-    // oracle: contract CONTRACT.policy.md §opt-ins
+    // oracle: contract policies/CONTRACT.policy.md §opt-ins
     [Theory]
     [MemberData(nameof(WingetOptInsAreUsedWhenPresentCases))]
     public void WingetOptInsAreUsedWhenPresent(string label, PackageRequest request, OptIn[] expected)
@@ -310,7 +310,7 @@ public sealed class RequestReadingTests
         { "short manifest", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["-m", "app.yaml"]) }) },
     };
 
-    // oracle: contract CONTRACT.policy.md §manager-winget
+    // oracle: contract policies/CONTRACT.policy.md §manager-winget
     [Theory]
     [MemberData(nameof(WingetCustomParametersAskingForAnotherOptInOrSourceAreUnreadableCases))]
     public void WingetCustomParametersAskingForAnotherOptInOrSourceAreUnreadable(string label, PackageRequest request)
@@ -329,7 +329,7 @@ public sealed class RequestReadingTests
         { "value of an option after equals is not an option", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--architecture=--force"]) }) },
     };
 
-    // oracle: contract CONTRACT.policy.md §manager-winget
+    // oracle: contract policies/CONTRACT.policy.md §manager-winget
     [Theory]
     [MemberData(nameof(WingetCustomParametersThatAskForNothingElseAreCustomParametersOnlyCases))]
     public void WingetCustomParametersThatAskForNothingElseAreCustomParametersOnly(string label, PackageRequest request)
@@ -346,8 +346,8 @@ public sealed class RequestReadingTests
         { "installer arguments on a winget uninstall", Req("Uninstall", "Winget", "winget", "Contoso.Tool", optIns: new RequestOptIns { InstallerArguments = new("/quiet", InstallerArgumentsMode.Append) }), [OptIn.InstallerArguments] },
     };
 
-    // oracle: contract CONTRACT.policy.md §reading
-    // oracle: contract CONTRACT.policy.md §manager-winget
+    // oracle: contract policies/CONTRACT.policy.md §reading
+    // oracle: contract policies/CONTRACT.policy.md §manager-winget
     [Theory]
     [MemberData(nameof(OptInsTheCommandDoesNotCarryAreStillUsedCases))]
     public void OptInsTheCommandDoesNotCarryAreStillUsed(string label, PackageRequest request, OptIn[] expected)
@@ -366,7 +366,7 @@ public sealed class RequestReadingTests
         { "inner dot and space", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\a.b c\\x") }) },
     };
 
-    // oracle: contract CONTRACT.policy.md §install-location
+    // oracle: contract policies/CONTRACT.policy.md §install-location
     [Theory]
     [MemberData(nameof(PlainLocalPathsPassCases))]
     public void PlainLocalPathsPass(string label, PackageRequest request)
@@ -403,7 +403,7 @@ public sealed class RequestReadingTests
         { "c1 control", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\a\u009Fb") }) },
     };
 
-    // oracle: contract CONTRACT.policy.md §install-location
+    // oracle: contract policies/CONTRACT.policy.md §install-location
     [Theory]
     [MemberData(nameof(OtherInstallLocationsFailCases))]
     public void OtherInstallLocationsFail(string label, PackageRequest request)
@@ -444,8 +444,8 @@ public sealed class RequestReadingTests
         { "pip two components", Req("Install", "Pip", "pip", "requests", "2.31"), Check.AllowRules },
     };
 
-    // oracle: contract CONTRACT.policy.md §missing-version
-    // oracle: contract CONTRACT.policy.md §manager-npm
+    // oracle: contract policies/CONTRACT.policy.md §missing-version
+    // oracle: contract policies/CONTRACT.policy.md §manager-npm
     [Theory]
     [MemberData(nameof(MissingVersionsCases))]
     public void MissingVersions(string label, PackageRequest request, Check expected)
@@ -464,7 +464,7 @@ public sealed class RequestReadingTests
         { "pip install", Req("Install", "Pip", "pip", "requests", "2.31"), "User" },
     };
 
-    // oracle: contract CONTRACT.policy.md §managers
+    // oracle: contract policies/CONTRACT.policy.md §managers
     [Theory]
     [MemberData(nameof(KnownScopesCases))]
     public void KnownScopes(string label, PackageRequest request, string value)
@@ -481,8 +481,8 @@ public sealed class RequestReadingTests
         { "powershell7 uninstall", Req("Uninstall", "PowerShell7", "PSGallery", "Pester") },
     };
 
-    // oracle: contract CONTRACT.policy.md §managers
-    // oracle: contract CONTRACT.policy.md §applicability
+    // oracle: contract policies/CONTRACT.policy.md §managers
+    // oracle: contract policies/CONTRACT.policy.md §applicability
     [Theory]
     [MemberData(nameof(UnknownScopesCases))]
     public void UnknownScopes(string label, PackageRequest request)
@@ -499,7 +499,7 @@ public sealed class RequestReadingTests
         { "chocolatey default machine", Req("Install", "Chocolatey", "chocolatey", "git", "2.4") },
     };
 
-    // oracle: contract CONTRACT.policy.md §reading
+    // oracle: contract policies/CONTRACT.policy.md §reading
     [Theory]
     [MemberData(nameof(ScopeThatMayBeMachineWithoutElevationIsUnreadableCases))]
     public void ScopeThatMayBeMachineWithoutElevationIsUnreadable(string label, PackageRequest request)
@@ -524,7 +524,7 @@ public sealed class RequestReadingTests
         { "powershell whatever the field", Req("Install", "PowerShell", "PSGallery", "Pester", "5.0", architecture: "X64"), "Neutral" },
     };
 
-    // oracle: contract CONTRACT.policy.md §managers
+    // oracle: contract policies/CONTRACT.policy.md §managers
     [Theory]
     [MemberData(nameof(KnownArchitecturesCases))]
     public void KnownArchitectures(string label, PackageRequest request, string value)
@@ -545,8 +545,8 @@ public sealed class RequestReadingTests
         { "chocolatey without architecture", Req("Install", "Chocolatey", "chocolatey", "git", "2.4", elevated: true) },
     };
 
-    // oracle: contract CONTRACT.policy.md §managers
-    // oracle: contract CONTRACT.policy.md §applicability
+    // oracle: contract policies/CONTRACT.policy.md §managers
+    // oracle: contract policies/CONTRACT.policy.md §applicability
     [Theory]
     [MemberData(nameof(UnknownArchitecturesCases))]
     public void UnknownArchitectures(string label, PackageRequest request)
@@ -556,8 +556,8 @@ public sealed class RequestReadingTests
         Assert.Equal(Check.DefaultDeny, CheckSelecting("\"Architectures\":[\"X86\",\"X64\",\"Arm64\",\"Neutral\"]", request));
     }
 
-    // oracle: contract CONTRACT.policy.md §managers
-    // oracle: contract CONTRACT.policy.md §source-selector
+    // oracle: contract policies/CONTRACT.policy.md §managers
+    // oracle: contract policies/CONTRACT.policy.md §source-selector
     [Theory]
     [InlineData("Scoop", "main", "git", null)]
     [InlineData("Vcpkg", "x64-windows", "zlib", null)]
@@ -573,7 +573,7 @@ public sealed class RequestReadingTests
         Assert.Equal([Check.AllowRules, Check.DefaultDeny], [Selecting(source), Selecting("elsewhere")]);
     }
 
-    // oracle: contract CONTRACT.wire.md §package-request
+    // oracle: contract policies/CONTRACT.wire.md §package-request
     [Fact]
     public void PackageIdOf256AllowedCharactersIsReadable()
     {
@@ -583,7 +583,7 @@ public sealed class RequestReadingTests
         Assert.Equal(Check.AllowRules, CheckOf(GrantAll, Req("Install", "Dotnet", "nuget.org", id, "8.0.0")));
     }
 
-    // oracle: contract CONTRACT.wire.md §package-request
+    // oracle: contract policies/CONTRACT.wire.md §package-request
     [Fact]
     public void InputBoundsAtTheirMaximumAreReadable()
     {
@@ -605,8 +605,8 @@ public sealed class RequestReadingTests
         Assert.Equal(Check.AllowRules, CheckOf(GrantAll, request));
     }
 
-    // oracle: contract CONTRACT.policy.md §reading
-    // oracle: contract CONTRACT.policy.md §install-location
+    // oracle: contract policies/CONTRACT.policy.md §reading
+    // oracle: contract policies/CONTRACT.policy.md §install-location
     [Fact]
     public void InstallLocationTheCommandDoesNotCarryIsChecked()
     {
@@ -615,7 +615,7 @@ public sealed class RequestReadingTests
         Assert.Equal(Check.InstallLocation, CheckOf(GrantAll, request));
     }
 
-    // oracle: contract CONTRACT.policy.md §install-location
+    // oracle: contract policies/CONTRACT.policy.md §install-location
     [Fact]
     public void InstallLocationCheckReadsOnlyTheInstallLocation()
     {
@@ -629,8 +629,8 @@ public sealed class RequestReadingTests
         Assert.Equal(Check.AllowRules, CheckOf(GrantAll, request));
     }
 
-    // oracle: contract CONTRACT.policy.md §manager-chocolatey
-    // oracle: contract CONTRACT.policy.md §reading
+    // oracle: contract policies/CONTRACT.policy.md §manager-chocolatey
+    // oracle: contract policies/CONTRACT.policy.md §reading
     [Fact]
     public void ChocolateyDefaultMachineScopeNeedsElevationAndIsMachine()
     {

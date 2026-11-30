@@ -4,7 +4,7 @@ namespace Devolutions.Now.Policy.Evaluation.Tests;
 
 public sealed class ClosedSetTests
 {
-    // oracle: contract §managers, the list of manager identifiers.
+    // oracle: contract policies/CONTRACT.policy.md §managers, the list of manager identifiers.
     [Fact]
     public void ManagersAreTheContractsIdentifiers()
     {
@@ -13,7 +13,7 @@ public sealed class ClosedSetTests
             Names<Manager>());
     }
 
-    // oracle: contract §opt-ins, "its order is the order in which a decision names them".
+    // oracle: contract policies/CONTRACT.policy.md §opt-ins, "its order is the order in which a decision names them".
     [Fact]
     public void OptInsKeepTheOrderOfTheTable()
     {
@@ -22,7 +22,7 @@ public sealed class ClosedSetTests
             Names<OptIn>());
     }
 
-    // oracle: contract §errors and §precedence, the closed sets of error codes and checks, with the checks in precedence order.
+    // oracle: contract policies/CONTRACT.policy.md §errors and §precedence, the closed sets of error codes and checks, with the checks in precedence order.
     [Fact]
     public void ErrorCodesAndChecksAreTheContractsNames()
     {
@@ -34,7 +34,7 @@ public sealed class ClosedSetTests
             Names<Check>());
     }
 
-    // oracle: contract §request-properties and §rules, the values of operations, scopes, architectures, elevations, outcomes and installer argument modes.
+    // oracle: contract policies/CONTRACT.policy.md §request-properties and §rules, the values of operations, scopes, architectures, elevations, outcomes and installer argument modes.
     [Fact]
     public void PropertyValuesAreTheContractsNames()
     {
@@ -46,7 +46,7 @@ public sealed class ClosedSetTests
         Assert.Equal(["Append", "Replace"], Names<InstallerArgumentsMode>());
     }
 
-    // oracle: contract §text-comparison, "values from a closed set this contract defines, such as Allow or Winget, match only with their exact characters".
+    // oracle: contract policies/CONTRACT.policy.md §text-comparison, "values from a closed set this contract defines, such as Allow or Winget, match only with their exact characters".
     [Theory]
     [InlineData("Winget", true)]
     [InlineData("winget", false)]

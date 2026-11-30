@@ -78,11 +78,11 @@ public sealed class RequestValidationTests
     {
         { "minimal", Valid() },
         { "Source.Name 128 bytes", Valid() with { Source = new RequestSource(new string('a', 128)) } },
-        { "Source.Name 128 bytes in 42 euro signs and 2 letters", Valid() with { Source = new RequestSource(new string('€', 42) + "ab") } },
+        { "Source.Name 128 bytes: 42 euro signs, 2 letters", Valid() with { Source = new RequestSource(new string('€', 42) + "ab") } },
         { "Source.Name with a surrogate pair", Valid() with { Source = new RequestSource("a😀b") } },
         { "Source.Name 128 bytes in 32 surrogate pairs", Valid() with { Source = new RequestSource(string.Concat(Enumerable.Repeat("\U0001F600", 32))) } },
         { "Source.Name 128 bytes in 64 U+07FF", Valid() with { Source = new RequestSource(new string('߿', 64)) } },
-        { "Package.Id 256 characters of every punctuation mark", WithPackage(new RequestPackage(new string('a', 241) + ".+_@/:[],#$%{}-")) },
+        { "Package.Id 256 characters, every punctuation mark", WithPackage(new RequestPackage(new string('a', 241) + ".+_@/:[],#$%{}-")) },
         { "Package.Version 128 bytes", WithPackage(new RequestPackage("A", new string('1', 128))) },
         { "Scope Machine with Elevated", Valid() with { Scope = Scope.Machine, Elevation = Elevation.Elevated } },
         { "Scope User with NonElevated", Valid() with { Scope = Scope.User } },
@@ -94,7 +94,7 @@ public sealed class RequestValidationTests
         { "every opt-in", WithOptIns(new RequestOptIns { Interactive = true, SkipHashCheck = true, UninstallPrevious = true, NoUpgrade = true, InstallerArguments = new InstallerArguments("/quiet", InstallerArgumentsMode.Append) }) },
     };
 
-    // oracle: contract CONTRACT.wire.md §package-request, §opt-ins and §values: lengths count UTF-8 bytes, and a value outside its domain is BadRequest; CONTRACT.policy.md §request-input: such a request gets no decision.
+    // oracle: contract policies/CONTRACT.wire.md §package-request, §opt-ins and §values: lengths count UTF-8 bytes, and a value outside its domain is BadRequest; CONTRACT.policy.md §request-input: such a request gets no decision.
     [Theory]
     [MemberData(nameof(NotWellFormed))]
     public void RequestThatIsNotWellFormedGetsNoDecision(string label, PackageRequest request)
@@ -108,7 +108,7 @@ public sealed class RequestValidationTests
         Assert.Throws<BadRequestException>(() => PolicyEvaluator.Evaluate(policy, request, time));
     }
 
-    // oracle: contract CONTRACT.wire.md §package-request and §opt-ins: the largest and smallest values of each member are well-formed, and a request that is well-formed gets a decision.
+    // oracle: contract policies/CONTRACT.wire.md §package-request and §opt-ins: the largest and smallest values of each member are well-formed, and a request that is well-formed gets a decision.
     [Theory]
     [MemberData(nameof(WellFormed))]
     public void RequestThatIsWellFormedGetsADecision(string label, PackageRequest request)
@@ -122,7 +122,7 @@ public sealed class RequestValidationTests
         Assert.NotNull(PolicyEvaluator.Evaluate(policy, request, time));
     }
 
-    // oracle: contract CONTRACT.policy.md §request-input: the form of the report is implementation-defined; this package reports an ArgumentException that names the defect.
+    // oracle: contract policies/CONTRACT.policy.md §request-input: the form of the report is implementation-defined; this package reports an ArgumentException that names the defect.
     [Fact]
     public void BadRequestExceptionIsAnArgumentExceptionThatNamesTheDefect()
     {
@@ -136,7 +136,7 @@ public sealed class RequestValidationTests
         Assert.Contains("Source.Name is not valid Unicode", exception.Message, StringComparison.Ordinal);
     }
 
-    // oracle: contract CONTRACT.policy.md §request-input: the evaluator's input is a package request, so no request at all is not one.
+    // oracle: contract policies/CONTRACT.policy.md §request-input: the evaluator's input is a package request, so no request at all is not one.
     [Fact]
     public void NullRequestIsNotWellFormed()
     {

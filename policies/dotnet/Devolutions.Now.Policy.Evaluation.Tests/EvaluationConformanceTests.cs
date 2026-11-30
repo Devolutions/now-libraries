@@ -12,7 +12,7 @@ public sealed class EvaluationConformanceTests(ITestOutputHelper output)
     [Fact]
     public void EvaluationCasesPass() => RunSuite();
 
-    // oracle: contract §text-comparison; no comparison depends on the current culture, so a culture with its own casing and ordering rules decides every case alike.
+    // oracle: contract policies/CONTRACT.policy.md §text-comparison; no comparison depends on the current culture, so a culture with its own casing and ordering rules decides every case alike.
     [Theory]
     [InlineData("tr-TR")]
     [InlineData("lt-LT")]

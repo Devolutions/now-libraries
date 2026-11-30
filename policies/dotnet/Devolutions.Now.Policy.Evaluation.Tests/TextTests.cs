@@ -4,7 +4,7 @@ namespace Devolutions.Now.Policy.Evaluation.Tests;
 
 public sealed class TextTests
 {
-    // oracle: contract §text-comparison; simple uppercase mappings of UnicodeData.txt, Unicode 16.0.0.
+    // oracle: contract policies/CONTRACT.policy.md §text-comparison; simple uppercase mappings of UnicodeData.txt, Unicode 16.0.0.
     // U+0131 maps to U+0049, U+10428 to U+10400 (a pair of UTF-16 units each), U+1E943 to U+1E921 (the last mapping of the file), and U+212A KELVIN SIGN and U+00DF have no simple uppercase.
     [Theory]
     [InlineData("a", "A", true)]
@@ -24,7 +24,7 @@ public sealed class TextTests
         Assert.Equal(expected, Text.EqualsIgnoreCase(b, a));
     }
 
-    // oracle: contract §manager-scoop and §managers, "ignoring ASCII case": only a-z and A-Z fold.
+    // oracle: contract policies/CONTRACT.policy.md §manager-scoop and §managers, "ignoring ASCII case": only a-z and A-Z fold.
     [Theory]
     [InlineData("Winget", "wINGET", true)]
     [InlineData("\u00E9", "\u00C9", false)]
@@ -56,7 +56,7 @@ public sealed class TextTests
         Assert.Equal(defaultIgnorable, Text.IsDefaultIgnorable(codePoint));
     }
 
-    // oracle: contract §patterns; `*` matches zero or more characters, the pattern matches the whole value, and a character is a code point.
+    // oracle: contract policies/CONTRACT.policy.md §patterns; `*` matches zero or more characters, the pattern matches the whole value, and a character is a code point.
     [Theory]
     [InlineData("abc", "abc", true)]
     [InlineData("abc", "abx", false)]
@@ -82,7 +82,7 @@ public sealed class TextTests
         Assert.Equal(expected, Text.PatternMatchesExact(pattern, value));
     }
 
-    // oracle: contract §patterns and §text-comparison.
+    // oracle: contract policies/CONTRACT.policy.md §patterns and §text-comparison.
     [Theory]
     [InlineData("A*", "abc", true)]
     [InlineData("*B*", "aBc", true)]
@@ -95,7 +95,7 @@ public sealed class TextTests
         Assert.Equal(expected, Text.PatternMatchesIgnoreCase(pattern, value));
     }
 
-    // oracle: contract §grants, "as an install location is normalized, so C:/Apps/* matches C:\Apps\Tool".
+    // oracle: contract policies/CONTRACT.policy.md §grants, "as an install location is normalized, so C:/Apps/* matches C:\Apps\Tool".
     [Theory]
     [InlineData("C:/Apps/*", "C:\\Apps\\*")]
     [InlineData("C:\\\\Apps\\\\\\Tool", "C:\\Apps\\Tool")]
