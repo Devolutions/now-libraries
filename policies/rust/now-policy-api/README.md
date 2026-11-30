@@ -20,17 +20,19 @@ Architecture
 ------------
 Library structure overview:
 
-- `api.rs` contains shared API DTOs used by multiple endpoints, including `PackageRequest`, client/server context, request summaries, decision details, diagnostics, and error responses.
-- `execute.rs` contains execution response models for `POST /v1/package-operations/execute`.
-- `evaluate.rs` contains evaluation response models for `POST /v1/package-operations/evaluate`.
-- `status.rs` contains status request/response models for `POST /v1/package-operations/get-status`.
-- `event_channel.rs` contains the per-operation event channel descriptor returned in execution responses and the `NOW_BROKER` binary frame protocol codec (see `policies/docs/event-channel-protocol.md`).
-- `health.rs` contains health endpoint models for `GET /v1/health`.
-- `capabilities.rs` contains capability endpoint models for `GET /v1/capabilities`.
-- `policy.rs` contains the active `PolicyDocument` response for the canonical `GET /v1/policy` endpoint.
-- `management.rs` contains atomic management snapshots, raw-draft validation, versioned findings and receipts, optimistic replacement intents, and management responses.
-- `enums.rs` contains shared protocol enums.
-- `lib.rs` contains constrained string newtypes, validation helpers, etc.
+- `src/v2/` holds the 2.0 wire types of `policies/CONTRACT.wire.md`: one type per message and nested object, validating on deserialization, plus `Endpoint` and `ErrorCode`.
+- `src/v1/` holds the 1.x types described below, which the crate root re-exports.
+- `v1/api.rs` contains shared API DTOs used by multiple endpoints, including `PackageRequest`, client/server context, request summaries, decision details, diagnostics, and error responses.
+- `v1/execute.rs` contains execution response models for `POST /v1/package-operations/execute`.
+- `v1/evaluate.rs` contains evaluation response models for `POST /v1/package-operations/evaluate`.
+- `v1/status.rs` contains status request/response models for `POST /v1/package-operations/get-status`.
+- `v1/event_channel.rs` contains the per-operation event channel descriptor returned in execution responses and the `NOW_BROKER` binary frame protocol codec (see `policies/docs/event-channel-protocol.md`).
+- `v1/health.rs` contains health endpoint models for `GET /v1/health`.
+- `v1/capabilities.rs` contains capability endpoint models for `GET /v1/capabilities`.
+- `v1/policy.rs` contains the active `PolicyDocument` response for the canonical `GET /v1/policy` endpoint.
+- `v1/management.rs` contains atomic management snapshots, raw-draft validation, versioned findings and receipts, optimistic replacement intents, and management responses.
+- `v1/enums.rs` contains shared protocol enums.
+- `v1/mod.rs` contains constrained string newtypes, validation helpers, etc.
 
 `now-policy` owns the canonical committed and draft policy documents and schema. This API crate composes that domain contract into inspection and management responses; runtime-specific validation, persistence, and policy-evaluation logic belongs to the consuming broker implementation.
 

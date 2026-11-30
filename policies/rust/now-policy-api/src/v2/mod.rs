@@ -1,0 +1,35 @@
+//! The 2.0 wire types of the package broker.
+//!
+//! Each type is one message or nested object of [`CONTRACT.wire.md`](https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md),
+//! and the item documentation names the section that defines it.
+//!
+//! Deserializing a request rejects exactly what the contract makes `BadRequest`.
+//! Deserializing a response ignores members the contract does not define and rejects a response it does not allow.
+//! Serializing validates nothing.
+
+#[macro_use]
+mod object;
+
+mod endpoint;
+mod enums;
+mod request;
+mod response;
+mod value;
+
+pub use endpoint::*;
+pub use enums::*;
+pub use request::*;
+pub use response::*;
+pub use value::*;
+
+/// The name of the broker's named pipe, without the `\\.\pipe\` prefix ("Transport" of the wire contract).
+pub const PIPE_NAME: &str = "Devolutions.Now.PackageBroker.v1";
+
+/// The full path of the broker's named pipe.
+pub const PIPE_PATH: &str = r"\\.\pipe\Devolutions.Now.PackageBroker.v1";
+
+/// The prefix of an operation's event channel pipe, which `EventPipe` completes ("Event channel" of the wire contract).
+pub const EVENT_PIPE_PREFIX: &str = r"\\.\pipe\";
+
+/// The header that carries a bypass token ("Bypass" of the wire contract).
+pub const BYPASS_TOKEN_HEADER: &str = "X-Devolutions-Bypass-Token";

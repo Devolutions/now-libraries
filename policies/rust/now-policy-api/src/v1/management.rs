@@ -871,15 +871,15 @@ mod tests {
     #[test]
     fn replacement_response_requires_valid_validation_and_active_management() {
         let valid: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../test-data/package-broker/responses/policy-replacement.response.json"
+            "../../../../test-data/package-broker/responses/policy-replacement.response.json"
         ))
         .expect("valid replacement response fixture");
         let invalid_validation: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../test-data/package-broker/responses/policy-validation.invalid.response.json"
+            "../../../../test-data/package-broker/responses/policy-validation.invalid.response.json"
         ))
         .expect("valid invalid-validation fixture");
         let missing_management: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../test-data/package-broker/responses/policy-management.missing.response.json"
+            "../../../../test-data/package-broker/responses/policy-management.missing.response.json"
         ))
         .expect("valid missing-management fixture");
 
@@ -907,7 +907,7 @@ mod tests {
     #[test]
     fn replacement_response_requires_matching_policy_views() {
         let valid: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../test-data/package-broker/responses/policy-replacement.response.json"
+            "../../../../test-data/package-broker/responses/policy-replacement.response.json"
         ))
         .expect("valid replacement response fixture");
 
