@@ -477,6 +477,16 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(Check.AllowRules, CheckOf(Rules, WingetInstall()));
     }
 
+    // The suite's audit-mode cases are all after ValidUntil; this one is before ValidFrom.
+    // oracle: contract CONTRACT.policy.md §audit-mode
+    [Fact]
+    public void AuditModeDoesNotApplyBeforeValidFrom()
+    {
+        string text = DocumentWith(""","ValidFrom":"2027-01-01T00:00:00Z" """, """{"AuditMode":true}""", TrustAll, "[]");
+
+        Assert.Equal(new Decision(Outcome.Deny, Check.ValidityWindow, NoRules, NoOptIns, false), EvaluateIn(text, WingetInstall()));
+    }
+
     // oracle: contract CONTRACT.policy.md §audit-mode
     [Fact]
     public void AuditModeFalseDenies()
