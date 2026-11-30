@@ -92,11 +92,10 @@ public class WireConformanceTests
 
         Assert.True((bool)expect["accepted"]!, $"Case '{name}' expects neither acceptance nor rejection.");
         string written = roundTrip(body);
-        JsonNode expected = expect["serializesAs"] ?? testCase["input"]
-            ?? throw new InvalidOperationException($"Case '{name}' accepts an inputText body without a serializesAs value.");
+        string expected = (expect["serializesAs"] ?? testCase["input"])?.ToJsonString() ?? body;
         Assert.True(
-            JsonEqual(JsonDocument.Parse(written).RootElement, JsonDocument.Parse(expected.ToJsonString()).RootElement),
-            $"Case '{name}' serialized as {written}, expected {expected.ToJsonString()}.");
+            JsonEqual(JsonDocument.Parse(written).RootElement, JsonDocument.Parse(expected).RootElement),
+            $"Case '{name}' serialized as {written}, expected {expected}.");
     }
 
     [Theory]

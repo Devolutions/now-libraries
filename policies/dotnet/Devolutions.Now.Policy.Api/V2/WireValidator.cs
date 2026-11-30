@@ -233,6 +233,14 @@ internal static class WireValidator
         bool terminal = IsTerminal(response.Status);
         Require(terminal == (response.CompletedAt is not null), "CompletedAt is present exactly when the status is terminal.");
         Require(terminal || response.ExitCode is null, "ExitCode is present only when the status is terminal.");
+        // The manager process is launched from Running on, and a process that exited on its own gives its code.
+        Require(
+            (response.Status != OperationStatus.Starting || response.StartedAt is null) &&
+            (response.Status != OperationStatus.Running || response.StartedAt is not null),
+            "StartedAt is absent while the status is Starting and present while it is Running.");
+        Require(
+            response.Status != OperationStatus.Completed || (response.StartedAt is not null && response.ExitCode is not null),
+            "A Completed status has StartedAt and ExitCode.");
         Message(response.Message, "Message");
     }
 
