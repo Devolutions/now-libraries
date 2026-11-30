@@ -205,7 +205,7 @@ public sealed class PolicyEvaluationTests
         { "above maximum", """{"Maximum":"1.2.2"}""", "1.2.3", Check.DefaultDeny },
         { "pre-release below its release", """{"Minimum":"1.2.3"}""", "1.2.3-rc.1", Check.DefaultDeny },
         { "pre-release within bounds", """{"Maximum":"1.2.3"}""", "1.2.3-rc.1", Check.AllowRules },
-        { "numeric pre-release parts compare numerically", """{"Minimum":"1.0.0-rc.9"}""", "1.0.0-rc.10", Check.AllowRules },
+        { "numeric pre-release identifiers sort numerically", """{"Minimum":"1.0.0-rc.9"}""", "1.0.0-rc.10", Check.AllowRules },
         { "numeric identifier below alphanumeric", """{"Minimum":"1.0.0-alpha"}""", "1.0.0-1", Check.DefaultDeny },
         { "shorter pre-release is lower", """{"Minimum":"1.0.0-alpha.1"}""", "1.0.0-alpha", Check.DefaultDeny },
         { "pre-release identifiers compare in ASCII order", """{"Minimum":"1.0.0-beta"}""", "1.0.0-Beta", Check.DefaultDeny },

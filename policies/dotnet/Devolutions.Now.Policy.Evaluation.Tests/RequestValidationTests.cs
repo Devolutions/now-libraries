@@ -94,7 +94,7 @@ public sealed class RequestValidationTests
         { "every opt-in", WithOptIns(new RequestOptIns { Interactive = true, SkipHashCheck = true, UninstallPrevious = true, NoUpgrade = true, InstallerArguments = new InstallerArguments("/quiet", InstallerArgumentsMode.Append) }) },
     };
 
-    // oracle: contract policies/CONTRACT.wire.md §package-request, §opt-ins and §values: lengths count UTF-8 bytes, and a value outside its domain is BadRequest; CONTRACT.policy.md §request-input: such a request gets no decision.
+    // oracle: contract policies/CONTRACT.wire.md §package-request, §opt-ins and §values: lengths count UTF-8 bytes, and a value outside its domain is BadRequest; policies/CONTRACT.policy.md §request-input: such a request gets no decision.
     [Theory]
     [MemberData(nameof(NotWellFormed))]
     public void RequestThatIsNotWellFormedGetsNoDecision(string label, PackageRequest request)
