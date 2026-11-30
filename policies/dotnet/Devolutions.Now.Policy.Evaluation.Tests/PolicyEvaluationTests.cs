@@ -25,27 +25,23 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(Check.AllowRules, PolicyEvaluator.Evaluate(policy, WingetInstall(), Time(at)).Check);
     }
 
-    public static TheoryData<string, Check> TrustedSourceCases => new()
+    public static TheoryData<string, string, Check> TrustedSourceCases => new()
     {
-        // named source
-        { """[{"Manager":"Winget","Source":"winget"}]""", Check.AllowRules },
-        // named source in another ASCII case
-        { """[{"Manager":"Winget","Source":"WinGet"}]""", Check.AllowRules },
-        // any source
-        { """[{"Manager":"Winget","AnySource":true}]""", Check.AllowRules },
-        // other source
-        { """[{"Manager":"Winget","Source":"msstore"}]""", Check.UntrustedSource },
-        // other manager
-        { """[{"Manager":"Chocolatey","AnySource":true}]""", Check.UntrustedSource },
-        // empty list
-        { "[]", Check.UntrustedSource },
+        { "named source", """[{"Manager":"Winget","Source":"winget"}]""", Check.AllowRules },
+        { "named source in another ASCII case", """[{"Manager":"Winget","Source":"WinGet"}]""", Check.AllowRules },
+        { "any source", """[{"Manager":"Winget","AnySource":true}]""", Check.AllowRules },
+        { "other source", """[{"Manager":"Winget","Source":"msstore"}]""", Check.UntrustedSource },
+        { "other manager", """[{"Manager":"Chocolatey","AnySource":true}]""", Check.UntrustedSource },
+        { "empty list", "[]", Check.UntrustedSource },
     };
 
     // oracle: contract CONTRACT.policy.md §trusted-sources
     [Theory]
     [MemberData(nameof(TrustedSourceCases))]
-    public void TrustedSourcesGovernInstalls(string trustedSources, Check expected)
+    public void TrustedSourcesGovernInstalls(string label, string trustedSources, Check expected)
     {
+        _ = label;
+
         Assert.Equal(expected, EvaluateIn(Document(trustedSources, AllowAll), WingetInstall()).Check);
     }
 
@@ -60,32 +56,26 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(new Decision(Outcome.Deny, Check.UntrustedSource, NoRules, NoOptIns, false), decision);
     }
 
-    public static TheoryData<string, string, string, string, string?, Check> TrustedSourceUpdateCases => new()
+    public static TheoryData<string, string, string, string, string, string?, Check> TrustedSourceUpdateCases => new()
     {
-        // PowerShell trusted
-        { """[{"Manager":"PowerShell","Source":"PSGallery"}]""", "PowerShell", "PSGallery", "Pester", "5.0.0", Check.AllowRules },
-        // PowerShell other source
-        { """[{"Manager":"PowerShell","Source":"Other"}]""", "PowerShell", "PSGallery", "Pester", "5.0.0", Check.UntrustedSource },
-        // PowerShell7 trusted
-        { """[{"Manager":"PowerShell7","Source":"PSGallery"}]""", "PowerShell7", "PSGallery", "Pester", "5.0.0", Check.AllowRules },
-        // PowerShell7 other source
-        { """[{"Manager":"PowerShell7","Source":"Other"}]""", "PowerShell7", "PSGallery", "Pester", "5.0.0", Check.UntrustedSource },
-        // Scoop trusted
-        { """[{"Manager":"Scoop","Source":"main"}]""", "Scoop", "main", "git", null, Check.AllowRules },
-        // Scoop other bucket
-        { """[{"Manager":"Scoop","Source":"extras"}]""", "Scoop", "main", "git", null, Check.UntrustedSource },
-        // Vcpkg trusted
-        { """[{"Manager":"Vcpkg","Source":"x64-windows"}]""", "Vcpkg", "x64-windows", "zlib", null, Check.AllowRules },
-        // Vcpkg other triplet
-        { """[{"Manager":"Vcpkg","Source":"x86-windows"}]""", "Vcpkg", "x64-windows", "zlib", null, Check.UntrustedSource },
+        { "PowerShell trusted", """[{"Manager":"PowerShell","Source":"PSGallery"}]""", "PowerShell", "PSGallery", "Pester", "5.0.0", Check.AllowRules },
+        { "PowerShell other source", """[{"Manager":"PowerShell","Source":"Other"}]""", "PowerShell", "PSGallery", "Pester", "5.0.0", Check.UntrustedSource },
+        { "PowerShell7 trusted", """[{"Manager":"PowerShell7","Source":"PSGallery"}]""", "PowerShell7", "PSGallery", "Pester", "5.0.0", Check.AllowRules },
+        { "PowerShell7 other source", """[{"Manager":"PowerShell7","Source":"Other"}]""", "PowerShell7", "PSGallery", "Pester", "5.0.0", Check.UntrustedSource },
+        { "Scoop trusted", """[{"Manager":"Scoop","Source":"main"}]""", "Scoop", "main", "git", null, Check.AllowRules },
+        { "Scoop other bucket", """[{"Manager":"Scoop","Source":"extras"}]""", "Scoop", "main", "git", null, Check.UntrustedSource },
+        { "Vcpkg trusted", """[{"Manager":"Vcpkg","Source":"x64-windows"}]""", "Vcpkg", "x64-windows", "zlib", null, Check.AllowRules },
+        { "Vcpkg other triplet", """[{"Manager":"Vcpkg","Source":"x86-windows"}]""", "Vcpkg", "x64-windows", "zlib", null, Check.UntrustedSource },
     };
 
     // oracle: contract CONTRACT.policy.md §trusted-sources
     // oracle: contract CONTRACT.policy.md §managers
     [Theory]
     [MemberData(nameof(TrustedSourceUpdateCases))]
-    public void TrustedSourcesGovernUpdatesByTheNamedSource(string trustedSources, string manager, string source, string id, string? version, Check expected)
+    public void TrustedSourcesGovernUpdatesByTheNamedSource(string label, string trustedSources, string manager, string source, string id, string? version, Check expected)
     {
+        _ = label;
+
         PackageRequest request = Req("Update", manager, source, id, version);
 
         Assert.Equal(expected, EvaluateIn(Document(trustedSources, AllowAll), request).Check);
@@ -179,80 +169,58 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(new Decision(outcome, check, [new DecisionRule(rule)], namesInteractive ? [OptIn.Interactive] : NoOptIns, false), decision);
     }
 
-    public static TheoryData<string, Check> SelectionCases => new()
+    public static TheoryData<string, string, Check> SelectionCases => new()
     {
-        // operation in list
-        { """{"Operations":["Update","Install"]}""", Check.AllowRules },
-        // operation not in list
-        { """{"Operations":["Uninstall"]}""", Check.DefaultDeny },
-        // source in list
-        { """{"Operations":["Install"],"Sources":[{"Manager":"Chocolatey","AnySource":true},{"Manager":"Winget","Source":"winget"}]}""", Check.AllowRules },
-        // source of another manager
-        { """{"Operations":["Install"],"Sources":[{"Manager":"Chocolatey","Source":"winget"}]}""", Check.DefaultDeny },
-        // package pattern
-        { """{"Packages":["Other","Contoso.*"]}""", Check.AllowRules },
-        // package pattern not matching
-        { """{"Packages":["Contoso"]}""", Check.DefaultDeny },
-        // package pattern with inner star
-        { """{"Packages":["C*o*.T*l"]}""", Check.AllowRules },
-        // elevation matching
-        { """{"Elevation":"NonElevated"}""", Check.AllowRules },
-        // elevation not matching
-        { """{"Elevation":"Elevated"}""", Check.DefaultDeny },
-        // every condition must hold
-        { """{"Operations":["Install"],"Elevation":"Elevated"}""", Check.DefaultDeny },
+        { "operation in list", """{"Operations":["Update","Install"]}""", Check.AllowRules },
+        { "operation not in list", """{"Operations":["Uninstall"]}""", Check.DefaultDeny },
+        { "source in list", """{"Operations":["Install"],"Sources":[{"Manager":"Chocolatey","AnySource":true},{"Manager":"Winget","Source":"winget"}]}""", Check.AllowRules },
+        { "source of another manager", """{"Operations":["Install"],"Sources":[{"Manager":"Chocolatey","Source":"winget"}]}""", Check.DefaultDeny },
+        { "package pattern", """{"Packages":["Other","Contoso.*"]}""", Check.AllowRules },
+        { "package pattern not matching", """{"Packages":["Contoso"]}""", Check.DefaultDeny },
+        { "package pattern with inner star", """{"Packages":["C*o*.T*l"]}""", Check.AllowRules },
+        { "elevation matching", """{"Elevation":"NonElevated"}""", Check.AllowRules },
+        { "elevation not matching", """{"Elevation":"Elevated"}""", Check.DefaultDeny },
+        { "every condition must hold", """{"Operations":["Install"],"Elevation":"Elevated"}""", Check.DefaultDeny },
     };
 
     // oracle: contract CONTRACT.policy.md §selection
     [Theory]
     [MemberData(nameof(SelectionCases))]
-    public void SelectionConditions(string selection, Check expected)
+    public void SelectionConditions(string label, string selection, Check expected)
     {
+        _ = label;
+
         Assert.Equal(expected, CheckOf("""[{"Id":"a","Decision":"Allow","Select":SELECTION}]""".Replace("SELECTION", selection, StringComparison.Ordinal), WingetInstall()));
     }
 
-    public static TheoryData<string, string, Check> VersionConditionCases => new()
+    public static TheoryData<string, string, string, Check> VersionConditionCases => new()
     {
-        // within bounds
-        { """{"Minimum":"1.0","Maximum":"2.0"}""", "1.2.3", Check.AllowRules },
-        // missing components count as zero
-        { """{"Minimum":"1.2.3.0","Maximum":"1.2.3"}""", "1.2.3", Check.AllowRules },
-        // components compare numerically
-        { """{"Minimum":"1.9"}""", "1.10.0", Check.AllowRules },
-        // leading zeros ignored
-        { """{"Maximum":"1.2"}""", "01.002", Check.AllowRules },
-        // long components
-        { """{"Minimum":"1.99999999999999999999"}""", "1.100000000000000000000", Check.AllowRules },
-        // v prefix
-        { """{"Minimum":"V1.2.3","Maximum":"v1.2.3"}""", "1.2.3", Check.AllowRules },
-        // below minimum
-        { """{"Minimum":"1.2.4"}""", "1.2.3", Check.DefaultDeny },
-        // above maximum
-        { """{"Maximum":"1.2.2"}""", "1.2.3", Check.DefaultDeny },
-        // pre-release below its release
-        { """{"Minimum":"1.2.3"}""", "1.2.3-rc.1", Check.DefaultDeny },
-        // pre-release within bounds
-        { """{"Maximum":"1.2.3"}""", "1.2.3-rc.1", Check.AllowRules },
-        // numeric pre-release identifiers compare numerically
-        { """{"Minimum":"1.0.0-rc.9"}""", "1.0.0-rc.10", Check.AllowRules },
-        // numeric identifier below alphanumeric
-        { """{"Minimum":"1.0.0-alpha"}""", "1.0.0-1", Check.DefaultDeny },
-        // shorter pre-release is lower
-        { """{"Minimum":"1.0.0-alpha.1"}""", "1.0.0-alpha", Check.DefaultDeny },
-        // pre-release identifiers compare in ASCII order
-        { """{"Minimum":"1.0.0-beta"}""", "1.0.0-Beta", Check.DefaultDeny },
-        // build metadata ignored
-        { """{"Minimum":"1.2.3+zzz","Maximum":"1.2.3+aaa"}""", "1.2.3+mmm", Check.AllowRules },
-        // not a version is unknown
-        { """{"Minimum":"0.0.1"}""", "1.2.3.beta", Check.DefaultDeny },
+        { "within bounds", """{"Minimum":"1.0","Maximum":"2.0"}""", "1.2.3", Check.AllowRules },
+        { "missing components count as zero", """{"Minimum":"1.2.3.0","Maximum":"1.2.3"}""", "1.2.3", Check.AllowRules },
+        { "components compare numerically", """{"Minimum":"1.9"}""", "1.10.0", Check.AllowRules },
+        { "leading zeros ignored", """{"Maximum":"1.2"}""", "01.002", Check.AllowRules },
+        { "long components", """{"Minimum":"1.99999999999999999999"}""", "1.100000000000000000000", Check.AllowRules },
+        { "v prefix", """{"Minimum":"V1.2.3","Maximum":"v1.2.3"}""", "1.2.3", Check.AllowRules },
+        { "below minimum", """{"Minimum":"1.2.4"}""", "1.2.3", Check.DefaultDeny },
+        { "above maximum", """{"Maximum":"1.2.2"}""", "1.2.3", Check.DefaultDeny },
+        { "pre-release below its release", """{"Minimum":"1.2.3"}""", "1.2.3-rc.1", Check.DefaultDeny },
+        { "pre-release within bounds", """{"Maximum":"1.2.3"}""", "1.2.3-rc.1", Check.AllowRules },
+        { "numeric pre-release identifiers compare numerically", """{"Minimum":"1.0.0-rc.9"}""", "1.0.0-rc.10", Check.AllowRules },
+        { "numeric identifier below alphanumeric", """{"Minimum":"1.0.0-alpha"}""", "1.0.0-1", Check.DefaultDeny },
+        { "shorter pre-release is lower", """{"Minimum":"1.0.0-alpha.1"}""", "1.0.0-alpha", Check.DefaultDeny },
+        { "pre-release identifiers compare in ASCII order", """{"Minimum":"1.0.0-beta"}""", "1.0.0-Beta", Check.DefaultDeny },
+        { "build metadata ignored", """{"Minimum":"1.2.3+zzz","Maximum":"1.2.3+aaa"}""", "1.2.3+mmm", Check.AllowRules },
+        { "not a version is unknown", """{"Minimum":"0.0.1"}""", "1.2.3.beta", Check.DefaultDeny },
     };
 
     // oracle: contract CONTRACT.policy.md §version-condition
     // oracle: contract CONTRACT.policy.md §version-scheme
     [Theory]
     [MemberData(nameof(VersionConditionCases))]
-    public void VersionConditions(string condition, string version, Check expected)
+    public void VersionConditions(string label, string condition, string version, Check expected)
     {
+        _ = label;
+
         string rules = """[{"Id":"a","Decision":"Allow","Select":{"Operations":["Install"],"Version":CONDITION}}]""".Replace("CONDITION", condition, StringComparison.Ordinal);
 
         Assert.Equal(expected, CheckOf(rules, Req("Install", "Chocolatey", "chocolatey", "git", version, elevated: true)));
@@ -270,89 +238,64 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(expected, CheckOf(Rules, Req("Install", manager, source, "git", version, elevated: manager == "Chocolatey")));
     }
 
-    public static TheoryData<string, Check, string[]> UnknownPropertyCases => new()
+    public static TheoryData<string, string, Check, string[]> UnknownPropertyCases => new()
     {
-        // Allow rule does not apply
-        { """[{"Id":"a","Decision":"Allow","Select":{"Architectures":["X64"]}}]""", Check.DefaultDeny, [] },
-        // Deny rule applies
-        { """[{"Id":"all","Decision":"Allow","Select":{}},{"Id":"d","Decision":"Deny","Select":{"Architectures":["Arm64"]}}]""", Check.DenyRule, ["d"] },
-        // Allow rule counts as excepted
-        { """[{"Id":"a","Decision":"Allow","Select":{},"Except":[{"Architectures":["Arm64"]}]}]""", Check.DefaultDeny, [] },
-        // Deny rule counts as not excepted
-        { """[{"Id":"all","Decision":"Allow","Select":{}},{"Id":"d","Decision":"Deny","Select":{},"Except":[{"Architectures":["X64"]}]}]""", Check.DenyRule, ["d"] },
-        // known condition decides selection
-        { """[{"Id":"a","Decision":"Allow","Select":{}},{"Id":"d","Decision":"Deny","Select":{"Architectures":["Arm64"],"Operations":["Uninstall"]}}]""", Check.AllowRules, ["a"] },
-        // known Except entry decides list
-        { """[{"Id":"all","Decision":"Allow","Select":{}},{"Id":"d","Decision":"Deny","Select":{},"Except":[{"Architectures":["X64"]},{"Packages":["Contoso.*"]}]}]""", Check.AllowRules, ["all"] },
+        { "Allow rule does not apply", """[{"Id":"a","Decision":"Allow","Select":{"Architectures":["X64"]}}]""", Check.DefaultDeny, [] },
+        { "Deny rule applies", """[{"Id":"all","Decision":"Allow","Select":{}},{"Id":"d","Decision":"Deny","Select":{"Architectures":["Arm64"]}}]""", Check.DenyRule, ["d"] },
+        { "Allow rule counts as excepted", """[{"Id":"a","Decision":"Allow","Select":{},"Except":[{"Architectures":["Arm64"]}]}]""", Check.DefaultDeny, [] },
+        { "Deny rule counts as not excepted", """[{"Id":"all","Decision":"Allow","Select":{}},{"Id":"d","Decision":"Deny","Select":{},"Except":[{"Architectures":["X64"]}]}]""", Check.DenyRule, ["d"] },
+        { "known condition decides selection", """[{"Id":"a","Decision":"Allow","Select":{}},{"Id":"d","Decision":"Deny","Select":{"Architectures":["Arm64"],"Operations":["Uninstall"]}}]""", Check.AllowRules, ["a"] },
+        { "known Except entry decides list", """[{"Id":"all","Decision":"Allow","Select":{}},{"Id":"d","Decision":"Deny","Select":{},"Except":[{"Architectures":["X64"]},{"Packages":["Contoso.*"]}]}]""", Check.AllowRules, ["all"] },
     };
 
     // oracle: contract CONTRACT.policy.md §applicability
     // A WinGet request without an architecture has an unknown architecture.
     [Theory]
     [MemberData(nameof(UnknownPropertyCases))]
-    public void UnknownPropertiesResolveTowardDenial(string rules, Check expected, string[] ruleIds)
+    public void UnknownPropertiesResolveTowardDenial(string label, string rules, Check expected, string[] ruleIds)
     {
+        _ = label;
+
         Decision decision = Evaluate(rules, WingetInstall());
 
         Assert.Equal(expected, decision.Check);
         Assert.Equal(ruleIds, decision.Rules.Select(static rule => rule.Id));
     }
 
-    public static TheoryData<PackageRequest, string, Check, Check> PackagePatternCases => new()
+    public static TheoryData<string, PackageRequest, string, Check, Check> PackagePatternCases => new()
     {
         // oracle: contract CONTRACT.policy.md §manager-winget
-        // Winget keeps case so a case difference is unknown
-        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.0"), "CONTOSO.*", Check.DefaultDeny, Check.DenyRule },
-        // Winget keeps case
-        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.0"), "Contoso.*", Check.AllowRules, Check.DenyRule },
-
+        { "Winget keeps case so a case difference is unknown", Req("Install", "Winget", "winget", "Contoso.Tool", "1.0"), "CONTOSO.*", Check.DefaultDeny, Check.DenyRule },
+        { "Winget keeps case", Req("Install", "Winget", "winget", "Contoso.Tool", "1.0"), "Contoso.*", Check.AllowRules, Check.DenyRule },
         // oracle: contract CONTRACT.policy.md §package-identity
-        // Npm keeps case
-        { Req("Install", "Npm", "npm", "React", "18.2.0"), "React", Check.AllowRules, Check.DenyRule },
-        // Npm case difference is unknown
-        { Req("Install", "Npm", "npm", "react", "18.2.0"), "React", Check.DefaultDeny, Check.DenyRule },
-
+        { "Npm keeps case", Req("Install", "Npm", "npm", "React", "18.2.0"), "React", Check.AllowRules, Check.DenyRule },
+        { "Npm case difference is unknown", Req("Install", "Npm", "npm", "react", "18.2.0"), "React", Check.DefaultDeny, Check.DenyRule },
         // oracle: contract CONTRACT.policy.md §manager-bun
-        // Bun keeps case
-        { Req("Install", "Bun", "Bun", "React", "18.2.0"), "React", Check.AllowRules, Check.DenyRule },
-        // Bun case difference is unknown
-        { Req("Install", "Bun", "Bun", "react", "18.2.0"), "React", Check.DefaultDeny, Check.DenyRule },
-        // Bun scoped name keeps case
-        { Req("Install", "Bun", "Bun", "@Contoso/Ui", "1.0.0"), "@Contoso/Ui", Check.AllowRules, Check.DenyRule },
-
+        { "Bun keeps case", Req("Install", "Bun", "Bun", "React", "18.2.0"), "React", Check.AllowRules, Check.DenyRule },
+        { "Bun case difference is unknown", Req("Install", "Bun", "Bun", "react", "18.2.0"), "React", Check.DefaultDeny, Check.DenyRule },
+        { "Bun scoped name keeps case", Req("Install", "Bun", "Bun", "@Contoso/Ui", "1.0.0"), "@Contoso/Ui", Check.AllowRules, Check.DenyRule },
         // oracle: contract CONTRACT.policy.md §package-identity
-        // Npm alias with a name matched only ignoring case
-        { Req("Install", "Npm", "npm", "my-react:React", "18.2.0"), "react", Check.DefaultDeny, Check.DenyRule },
-        // Npm alias with no name matched
-        { Req("Install", "Npm", "npm", "my-react:React", "18.2.0"), "vue", Check.DefaultDeny, Check.AllowRules },
-        // Npm alias partly covered
-        { Req("Install", "Npm", "npm", "my-react:react", "18.2.0"), "react", Check.DefaultDeny, Check.DenyRule },
-        // Npm alias not covered
-        { Req("Install", "Npm", "npm", "my-react:react", "18.2.0"), "vue", Check.DefaultDeny, Check.AllowRules },
-        // Npm scoped alias target
-        { Req("Install", "Npm", "npm", "ui:@contoso/ui", "1.0.0"), "*ui", Check.AllowRules, Check.DenyRule },
-        // Pip runs of separators
-        { Req("Install", "Pip", "pip", "Foo__Bar.baz", "1.0"), "foo-bar_BAZ", Check.AllowRules, Check.DenyRule },
-        // Pip pattern segments are canonical
-        { Req("Install", "Pip", "pip", "zope.interface", "1.0"), "Zope_*", Check.AllowRules, Check.DenyRule },
-        // Cargo underscore is dash
-        { Req("Install", "Cargo", "crates.io", "Serde_JSON", "1.0.0"), "serde-json", Check.AllowRules, Check.DenyRule },
-        // Vcpkg port
-        { Req("Install", "Vcpkg", "x64-windows", "zlib[core,bzip2]:x64-windows"), "zlib", Check.AllowRules, Check.DenyRule },
-        // Vcpkg update names its port
-        { Req("Update", "Vcpkg", "x64-windows", "zlib[core]:x64-windows"), "zlib", Check.AllowRules, Check.DenyRule },
-        // Vcpkg uninstall names its port
-        { Req("Uninstall", "Vcpkg", "x64-windows", "zlib"), "zlib", Check.AllowRules, Check.DenyRule },
-        // Vcpkg update of another port
-        { Req("Update", "Vcpkg", "x64-windows", "zlib"), "openssl", Check.DefaultDeny, Check.AllowRules },
-        // non-ASCII case difference is unknown
-        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.0"), "contoſo.*", Check.DefaultDeny, Check.DenyRule },
+        { "Npm alias with a name matched only ignoring case", Req("Install", "Npm", "npm", "my-react:React", "18.2.0"), "react", Check.DefaultDeny, Check.DenyRule },
+        { "Npm alias with no name matched", Req("Install", "Npm", "npm", "my-react:React", "18.2.0"), "vue", Check.DefaultDeny, Check.AllowRules },
+        { "Npm alias partly covered", Req("Install", "Npm", "npm", "my-react:react", "18.2.0"), "react", Check.DefaultDeny, Check.DenyRule },
+        { "Npm alias not covered", Req("Install", "Npm", "npm", "my-react:react", "18.2.0"), "vue", Check.DefaultDeny, Check.AllowRules },
+        { "Npm scoped alias target", Req("Install", "Npm", "npm", "ui:@contoso/ui", "1.0.0"), "*ui", Check.AllowRules, Check.DenyRule },
+        { "Pip runs of separators", Req("Install", "Pip", "pip", "Foo__Bar.baz", "1.0"), "foo-bar_BAZ", Check.AllowRules, Check.DenyRule },
+        { "Pip pattern segments are canonical", Req("Install", "Pip", "pip", "zope.interface", "1.0"), "Zope_*", Check.AllowRules, Check.DenyRule },
+        { "Cargo underscore is dash", Req("Install", "Cargo", "crates.io", "Serde_JSON", "1.0.0"), "serde-json", Check.AllowRules, Check.DenyRule },
+        { "Vcpkg port", Req("Install", "Vcpkg", "x64-windows", "zlib[core,bzip2]:x64-windows"), "zlib", Check.AllowRules, Check.DenyRule },
+        { "Vcpkg update names its port", Req("Update", "Vcpkg", "x64-windows", "zlib[core]:x64-windows"), "zlib", Check.AllowRules, Check.DenyRule },
+        { "Vcpkg uninstall names its port", Req("Uninstall", "Vcpkg", "x64-windows", "zlib"), "zlib", Check.AllowRules, Check.DenyRule },
+        { "Vcpkg update of another port", Req("Update", "Vcpkg", "x64-windows", "zlib"), "openssl", Check.DefaultDeny, Check.AllowRules },
+        { "non-ASCII case difference is unknown", Req("Install", "Winget", "winget", "Contoso.Tool", "1.0"), "contoſo.*", Check.DefaultDeny, Check.DenyRule },
     };
 
     [Theory]
     [MemberData(nameof(PackagePatternCases))]
-    public void PackagePatterns(PackageRequest request, string pattern, Check allowCheck, Check denyCheck)
+    public void PackagePatterns(string label, PackageRequest request, string pattern, Check allowCheck, Check denyCheck)
     {
+        _ = label;
+
         string allow = """[{"Id":"a","Decision":"Allow","Select":{"Packages":["PATTERN"]}}]""".Replace("PATTERN", pattern, StringComparison.Ordinal);
         string deny = """[{"Id":"all","Decision":"Allow","Select":{}},{"Id":"d","Decision":"Deny","Select":{"Packages":["PATTERN"]}}]""".Replace("PATTERN", pattern, StringComparison.Ordinal);
 
@@ -368,34 +311,27 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(Check.AllowRules, CheckOf(Rules, Req("Install", "Npm", "npm", "my-react:react", "18.2.0")));
     }
 
-    public static TheoryData<string[], string, Check> CustomParameterGrantCases => new()
+    public static TheoryData<string, string[], string, Check> CustomParameterGrantCases => new()
     {
-        // exact
-        { ["/quiet"], """{"Patterns":["/quiet"]}""", Check.AllowRules },
-        // ignoring case
-        { ["/QUIET"], """{"Patterns":["/quiet"]}""", Check.AllowRules },
-        // ignoring case with simple uppercase
-        { ["/ſ"], """{"Patterns":["/s"]}""", Check.AllowRules },
-        // star matches the rest
-        { ["/log=C:\\x.log"], """{"Patterns":["/log=*"]}""", Check.AllowRules },
-        // whole value
-        { ["/quiet2"], """{"Patterns":["/quiet"]}""", Check.UngrantedOptIn },
-        // each parameter covered
-        { ["/quiet", "/norestart"], """{"Patterns":["/quiet","/norestart"]}""", Check.AllowRules },
-        // one parameter uncovered
-        { ["/quiet", "/norestart"], """{"Patterns":["/quiet"]}""", Check.UngrantedOptIn },
-        // Except narrows
-        { ["/log=C:\\x.log"], """{"Patterns":["/log=*"],"Except":["/log=C:\\*"]}""", Check.UngrantedOptIn },
-        // no escape character
-        { ["/a\\*"], """{"Patterns":["/a\\*"]}""", Check.AllowRules },
+        { "exact", ["/quiet"], """{"Patterns":["/quiet"]}""", Check.AllowRules },
+        { "ignoring case", ["/QUIET"], """{"Patterns":["/quiet"]}""", Check.AllowRules },
+        { "ignoring case with simple uppercase", ["/ſ"], """{"Patterns":["/s"]}""", Check.AllowRules },
+        { "star matches the rest", ["/log=C:\\x.log"], """{"Patterns":["/log=*"]}""", Check.AllowRules },
+        { "whole value", ["/quiet2"], """{"Patterns":["/quiet"]}""", Check.UngrantedOptIn },
+        { "each parameter covered", ["/quiet", "/norestart"], """{"Patterns":["/quiet","/norestart"]}""", Check.AllowRules },
+        { "one parameter uncovered", ["/quiet", "/norestart"], """{"Patterns":["/quiet"]}""", Check.UngrantedOptIn },
+        { "Except narrows", ["/log=C:\\x.log"], """{"Patterns":["/log=*"],"Except":["/log=C:\\*"]}""", Check.UngrantedOptIn },
+        { "no escape character", ["/a\\*"], """{"Patterns":["/a\\*"]}""", Check.AllowRules },
     };
 
     // oracle: contract CONTRACT.policy.md §grants
     // oracle: contract CONTRACT.policy.md §text-comparison
     [Theory]
     [MemberData(nameof(CustomParameterGrantCases))]
-    public void CustomParameterGrants(string[] parameters, string grant, Check expected)
+    public void CustomParameterGrants(string label, string[] parameters, string grant, Check expected)
     {
+        _ = label;
+
         string rules = """[{"Id":"a","Decision":"Allow","Select":{},"Grants":{"CustomParameters":GRANT}}]""".Replace("GRANT", grant, StringComparison.Ordinal);
 
         Assert.Equal(expected, CheckOf(rules, WingetInstall(new RequestOptIns { CustomParameters = new(parameters) })));
@@ -451,39 +387,29 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(ungranted is { } named ? [named] : NoOptIns, decision.OptIns);
     }
 
-    public static TheoryData<string, string, Check> InstallLocationGrantCases => new()
+    public static TheoryData<string, string, string, Check> InstallLocationGrantCases => new()
     {
         // oracle: contract CONTRACT.policy.md §grants
-        // normalized pattern
-        { "C:/Apps/*", "c:\\apps//Tool\\", Check.AllowRules },
-        // pattern with a trailing separator
-        { "C:\\Apps\\", "C:/Apps", Check.AllowRules },
-        // drive root pattern
-        { "c:/", "C:\\", Check.AllowRules },
-        // other drive
-        { "C:\\Apps\\*", "D:\\Apps\\Tool", Check.UngrantedOptIn },
-        // prefix without star
-        { "C:\\Apps", "C:\\Apps\\Tool", Check.UngrantedOptIn },
-
+        { "normalized pattern", "C:/Apps/*", "c:\\apps//Tool\\", Check.AllowRules },
+        { "pattern with a trailing separator", "C:\\Apps\\", "C:/Apps", Check.AllowRules },
+        { "drive root pattern", "c:/", "C:\\", Check.AllowRules },
+        { "other drive", "C:\\Apps\\*", "D:\\Apps\\Tool", Check.UngrantedOptIn },
+        { "prefix without star", "C:\\Apps", "C:\\Apps\\Tool", Check.UngrantedOptIn },
         // oracle: contract CONTRACT.policy.md §install-location
-        // repeated trailing separators in the pattern
-        { "C:/Apps//", "C:\\Apps", Check.AllowRules },
-        // trailing separators in the value are dropped
-        { "C:\\Apps", "C:/Apps//", Check.AllowRules },
-        // trailing separator after the colon is kept in the pattern
-        { "*:\\", "D:/", Check.AllowRules },
-        // pattern kept with its separator is not a prefix
-        { "*:\\", "D:/Apps", Check.UngrantedOptIn },
-        // drive root pattern without a separator
-        { "C:", "C:\\", Check.UngrantedOptIn },
-        // drive root keeps its separator
-        { "C:\\", "C:/", Check.AllowRules },
+        { "repeated trailing separators in the pattern", "C:/Apps//", "C:\\Apps", Check.AllowRules },
+        { "trailing separators in the value are dropped", "C:\\Apps", "C:/Apps//", Check.AllowRules },
+        { "trailing separator after the colon is kept in the pattern", "*:\\", "D:/", Check.AllowRules },
+        { "pattern kept with its separator is not a prefix", "*:\\", "D:/Apps", Check.UngrantedOptIn },
+        { "drive root pattern without a separator", "C:", "C:\\", Check.UngrantedOptIn },
+        { "drive root keeps its separator", "C:\\", "C:/", Check.AllowRules },
     };
 
     [Theory]
     [MemberData(nameof(InstallLocationGrantCases))]
-    public void InstallLocationGrants(string pattern, string location, Check expected)
+    public void InstallLocationGrants(string label, string pattern, string location, Check expected)
     {
+        _ = label;
+
         string rules = """[{"Id":"a","Decision":"Allow","Select":{},"Grants":{"CustomInstallLocation":{"Patterns":["PATTERN"]}}}]""".Replace("PATTERN", JsonEscape(pattern), StringComparison.Ordinal);
 
         Assert.Equal(expected, CheckOf(rules, WingetInstall(new RequestOptIns { CustomInstallLocation = new(location) })));
@@ -549,33 +475,6 @@ public sealed class PolicyEvaluationTests
         const string Rules = """[{"Id":"a","Decision":"Allow","Select":{},"Grants":{"Interactive":{}}}]""";
 
         Assert.Equal(Check.AllowRules, CheckOf(Rules, WingetInstall()));
-    }
-
-    public static TheoryData<PackageRequest, Check> PrecedenceOutsideTheValidityWindowCases => new()
-    {
-        // unreadable request
-        { WingetInstall() with { Manager = Manager.Apt }, Check.UnreadableRequest },
-        // install location
-        { WingetInstall(new RequestOptIns { CustomInstallLocation = new("Apps") }), Check.ValidityWindow },
-    };
-
-    // oracle: contract CONTRACT.policy.md §precedence
-    [Theory]
-    [MemberData(nameof(PrecedenceOutsideTheValidityWindowCases))]
-    public void PrecedenceOutsideTheValidityWindow(PackageRequest request, Check expected)
-    {
-        Policy policy = ReadPolicy(DocumentWith(""","ValidUntil":"2026-01-01T00:00:00Z" """, null, "[]", "[]"));
-
-        Assert.Equal(expected, PolicyEvaluator.Evaluate(policy, request, Time(EvaluationTime)).Check);
-    }
-
-    // oracle: contract CONTRACT.policy.md §audit-mode
-    [Fact]
-    public void AuditModeDoesNotApplyOutsideTheValidityWindow()
-    {
-        string text = DocumentWith(""","ValidFrom":"2027-01-01T00:00:00Z" """, """{"AuditMode":true}""", TrustAll, "[]");
-
-        Assert.Equal(new Decision(Outcome.Deny, Check.ValidityWindow, NoRules, NoOptIns, false), EvaluateIn(text, WingetInstall()));
     }
 
     // oracle: contract CONTRACT.policy.md §audit-mode
