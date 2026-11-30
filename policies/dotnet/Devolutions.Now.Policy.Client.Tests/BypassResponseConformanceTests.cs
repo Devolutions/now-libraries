@@ -7,7 +7,7 @@ using Xunit;
 namespace Devolutions.Now.Policy.Client.Tests;
 
 /// <summary>
-/// Conformance of the broker grant success response, checked at the JSON seam.
+/// Conformance of the broker bypass success response, checked at the JSON seam.
 /// Every expected value comes from the response section of the Gateway package-management
 /// contract, pinned at commit c79e7bd775370b061b5939d0ac8442c7215de869.
 /// Each negative case is the valid control with exactly one named defect.
@@ -17,21 +17,21 @@ namespace Devolutions.Now.Policy.Client.Tests;
 /// - <c>Server</c>: <c>ServerVersion</c> of 1 to 128 characters and the two <c>Transport</c> values.
 /// - <c>ReceivedAt</c>, <c>CompletedAt</c> and <c>Operation.SubmittedAt</c> as RFC 3339 UTC timestamps.
 /// - <c>Request</c> with optional nullable <c>Manager</c>, <c>Source</c>, <c>PackageId</c> and <c>Operation</c>.
-/// - <c>Authorization</c> containing only <c>Kind: RemoteGrant</c>.
+/// - <c>Authorization</c> containing only <c>Kind: BypassToken</c>.
 /// - <c>Operation</c> with the six statuses and an optional nullable <c>EventChannel</c>
 ///   of <c>Kind: LocalPipe</c> and a <c>Path</c> of 1 to 1,024 characters.
 /// - <c>Policy</c>, <c>Decision</c>, <c>RuleId</c> and <c>Diagnostics</c> forbidden, including as null.
 /// - Unknown and duplicate members rejected at every object level.
 ///
 /// Intentional gaps, which this suite does not decide:
-/// - Grant execution, grant routing and request validation.
+/// - Bypass execution, bypass routing and request validation.
 /// - Server authentication of the pipe.
 /// - Privacy of the event channel and the semantics of <c>Source</c>.
 /// - The <c>ErrorResponse</c> shape and HTTP status handling.
 /// - A zero-output event stream, which is not part of the response.
 /// - Any bound on <c>PackageId</c> or <c>OperationId</c>, which the contract does not state.
 /// </summary>
-public sealed class GrantResponseConformanceTests
+public sealed class BypassResponseConformanceTests
 {
     private const string Contract =
         "Devolutions/devolutions-gateway@c79e7bd775370b061b5939d0ac8442c7215de869:crates/agent-channel-proto/CONTRACT.package-management.md §broker-grant-response";
@@ -109,14 +109,14 @@ public sealed class GrantResponseConformanceTests
 
     private static JsonNode? Str(string value) => JsonValue.Create(value);
 
-    private static GrantExecutionResponse Parse(string json) =>
-        BrokerSerializer.DeserializeStrict<GrantExecutionResponse>(json)
+    private static BypassExecutionResponse Parse(string json) =>
+        BrokerSerializer.DeserializeStrict<BypassExecutionResponse>(json)
             ?? throw new JsonException("deserialized a null response");
 
     private static void AssertValid(string name, JsonObject value)
     {
         var json = value.ToJsonString();
-        GrantExecutionResponse parsed;
+        BypassExecutionResponse parsed;
         try
         {
             parsed = Parse(json);
@@ -407,7 +407,7 @@ public sealed class GrantResponseConformanceTests
         (string Name, Func<JsonNode?> Extra)[] extras =
         [
             ("Extra", () => JsonValue.Create(true)),
-            ("Grant", () => Str("secret")),
+            ("BypassToken", () => Str("secret")),
             ("Stdout", () => Str("")),
             ("CommandPreview", () => null),
             ("kind", () => Str("RemoteGrant")),

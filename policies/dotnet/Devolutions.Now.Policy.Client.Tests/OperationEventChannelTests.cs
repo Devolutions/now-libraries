@@ -173,25 +173,25 @@ public class OperationEventChannelTests
 
     // oracle: contract Devolutions/devolutions-gateway@e0e75f634940:crates/agent-channel-proto/CONTRACT.package-management.md §operations
     [Fact]
-    public async Task OpenGrantEventChannel_does_not_claim_no_work_started_for_response_from_another_client()
+    public async Task OpenBypassEventChannel_does_not_claim_no_work_started_for_response_from_another_client()
     {
-        using var submittingClient = BrokerClientTests.CreateGrantClient(new FakeAuthenticatedTransport());
-        var response = await submittingClient.ExecuteGrant(BrokerClientTests.GrantRequest(), "grant-1");
-        using var client = BrokerClientTests.CreateGrantClient(new FakeAuthenticatedTransport());
+        using var submittingClient = BrokerClientTests.CreateBypassClient(new FakeAuthenticatedTransport());
+        var response = await submittingClient.ExecuteBypass(BrokerClientTests.BypassRequest(), "token-1");
+        using var client = BrokerClientTests.CreateBypassClient(new FakeAuthenticatedTransport());
 
-        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.OpenGrantEventChannel(response));
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.OpenBypassEventChannel(response));
 
         Assert.Equal(BrokerClientErrorKind.InvalidRequest, ex.Kind);
         Assert.False(ex.NoWorkStarted);
     }
 
     [Fact]
-    public async Task OpenGrantEventChannel_reports_unavailable_output_capture_without_event_channel()
+    public async Task OpenBypassEventChannel_reports_unavailable_output_capture_without_event_channel()
     {
-        using var client = BrokerClientTests.CreateGrantClient(new FakeAuthenticatedTransport());
-        var response = await client.ExecuteGrant(BrokerClientTests.GrantRequest(), "grant-1");
+        using var client = BrokerClientTests.CreateBypassClient(new FakeAuthenticatedTransport());
+        var response = await client.ExecuteBypass(BrokerClientTests.BypassRequest(), "token-1");
 
-        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.OpenGrantEventChannel(response));
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.OpenBypassEventChannel(response));
 
         Assert.Equal(BrokerClientErrorKind.InvalidResponse, ex.Kind);
         Assert.Contains("output capture is unavailable", ex.Message);
@@ -201,42 +201,42 @@ public class OperationEventChannelTests
     [InlineData(@"\\remote\pipe\nowec-x")]
     [InlineData(@"\\.\pipe\nested\nowec-x")]
     [InlineData("nested/nowec-x")]
-    public async Task OpenGrantEventChannel_rejects_non_local_pipe_paths(string path)
+    public async Task OpenBypassEventChannel_rejects_non_local_pipe_paths(string path)
     {
-        using var client = BrokerClientTests.CreateGrantClient(new FakeAuthenticatedTransport(GrantResponse(path)));
-        var response = await client.ExecuteGrant(BrokerClientTests.GrantRequest(), "grant-1");
+        using var client = BrokerClientTests.CreateBypassClient(new FakeAuthenticatedTransport(BypassResponse(path)));
+        var response = await client.ExecuteBypass(BrokerClientTests.BypassRequest(), "token-1");
 
-        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.OpenGrantEventChannel(response));
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.OpenBypassEventChannel(response));
 
         Assert.Equal(BrokerClientErrorKind.InvalidResponse, ex.Kind);
     }
 
     [WindowsFact]
-    public async Task OpenGrantEventChannel_rejects_event_pipe_served_by_another_process_before_reading()
+    public async Task OpenBypassEventChannel_rejects_event_pipe_served_by_another_process_before_reading()
     {
         var pipeName = RandomPipeName();
-        using var server = ServeFixtureBytes(pipeName, GrantFrames());
+        using var server = ServeFixtureBytes(pipeName, BypassFrames());
         var authenticator = new RecordingAuthenticator();
         var accepted = new BrokerPipeServerIdentity(Environment.ProcessId + 1, 0);
-        using var client = BrokerClientTests.CreateGrantClient(new FakeAuthenticatedTransport(GrantResponse(pipeName), accepted));
-        var response = await client.ExecuteGrant(BrokerClientTests.GrantRequest(), "grant-1");
+        using var client = BrokerClientTests.CreateBypassClient(new FakeAuthenticatedTransport(BypassResponse(pipeName), accepted));
+        var response = await client.ExecuteBypass(BrokerClientTests.BypassRequest(), "token-1");
 
-        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.OpenGrantEventChannel(response));
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.OpenBypassEventChannel(response));
 
         Assert.Equal(BrokerClientErrorKind.ServerAuthenticationFailed, ex.Kind);
         Assert.Null(authenticator.Seen);
     }
 
     [WindowsFact]
-    public async Task OpenGrantEventChannel_reads_complete_capture_from_the_accepting_server()
+    public async Task OpenBypassEventChannel_reads_complete_capture_from_the_accepting_server()
     {
         var pipeName = RandomPipeName();
-        using var server = ServeFixtureBytes(pipeName, GrantFrames());
+        using var server = ServeFixtureBytes(pipeName, BypassFrames());
         var accepted = new BrokerPipeServerIdentity(Environment.ProcessId, System.Diagnostics.Process.GetCurrentProcess().SessionId);
-        using var client = BrokerClientTests.CreateGrantClient(new FakeAuthenticatedTransport(GrantResponse(pipeName), accepted));
-        var response = await client.ExecuteGrant(BrokerClientTests.GrantRequest(), "grant-1");
+        using var client = BrokerClientTests.CreateBypassClient(new FakeAuthenticatedTransport(BypassResponse(pipeName), accepted));
+        var response = await client.ExecuteBypass(BrokerClientTests.BypassRequest(), "token-1");
 
-        await using var channel = await client.OpenGrantEventChannel(response);
+        await using var channel = await client.OpenBypassEventChannel(response);
         await foreach (var _ in channel.ReadEvents())
         {
         }
@@ -247,11 +247,11 @@ public class OperationEventChannelTests
     [Fact]
     public async Task IsCaptureComplete_is_true_only_after_hello_and_finish()
     {
-        await using var channel = GrantChannel(new EventFrame.Hello(1, 0), new EventFrame.Stdout("out\n"));
+        await using var channel = BypassChannel(new EventFrame.Hello(1, 0), new EventFrame.Stdout("out\n"));
         await Drain(channel, expectEof: false);
         Assert.False(channel.IsCaptureComplete);
 
-        await using var finished = GrantChannel(new EventFrame.Hello(1, 0), new EventFrame.Stdout("out\n"), new EventFrame.Finish());
+        await using var finished = BypassChannel(new EventFrame.Hello(1, 0), new EventFrame.Stdout("out\n"), new EventFrame.Finish());
         await Drain(finished);
         Assert.True(finished.IsCaptureComplete);
     }
@@ -262,7 +262,7 @@ public class OperationEventChannelTests
     public async Task IsCaptureComplete_is_false_after_overflow(string stream)
     {
         EventFrame overflow = stream == "stdout" ? new EventFrame.StdoutOverflow(10) : new EventFrame.StderrOverflow(10);
-        await using var channel = GrantChannel(new EventFrame.Hello(1, 0), overflow, new EventFrame.Finish());
+        await using var channel = BypassChannel(new EventFrame.Hello(1, 0), overflow, new EventFrame.Finish());
 
         await Drain(channel);
 
@@ -270,15 +270,15 @@ public class OperationEventChannelTests
     }
 
     [Fact]
-    public async Task Grant_channel_throws_on_eof_before_finish_but_legacy_channel_returns_null()
+    public async Task Bypass_channel_throws_on_eof_before_finish_but_legacy_channel_returns_null()
     {
         var bytes = new EventFrame.Hello(1, 0).Encode();
 
-        await using var grant = new OperationEventChannel(new MemoryStream(bytes), completeCapture: true);
-        Assert.IsType<EventFrame.Hello>(await grant.ReadFrame());
-        var ex = await Assert.ThrowsAsync<EventFrameException>(() => grant.ReadFrame());
+        await using var bypass = new OperationEventChannel(new MemoryStream(bytes), completeCapture: true);
+        Assert.IsType<EventFrame.Hello>(await bypass.ReadFrame());
+        var ex = await Assert.ThrowsAsync<EventFrameException>(() => bypass.ReadFrame());
         Assert.Contains("incomplete", ex.Message);
-        Assert.False(grant.IsCaptureComplete);
+        Assert.False(bypass.IsCaptureComplete);
 
         await using var legacy = new OperationEventChannel(new MemoryStream(bytes));
         Assert.IsType<EventFrame.Hello>(await legacy.ReadFrame());
@@ -303,9 +303,9 @@ public class OperationEventChannelTests
 
     // oracle: spec policies/docs/event-channel-protocol.md §NOW_BROKER_FINISH (0x0002)
     [Fact]
-    public async Task Grant_channel_rejects_output_buffered_after_finish()
+    public async Task Bypass_channel_rejects_output_buffered_after_finish()
     {
-        await using var channel = GrantChannel(
+        await using var channel = BypassChannel(
             new EventFrame.Hello(1, 0), new EventFrame.Finish(), new EventFrame.Stdout("late"));
 
         await Assert.ThrowsAsync<EventFrameException>(async () =>
@@ -319,9 +319,9 @@ public class OperationEventChannelTests
 
     // oracle: spec policies/docs/event-channel-protocol.md §NOW_BROKER_HELLO (0x0000)
     [Fact]
-    public async Task Grant_channel_rejects_a_second_hello()
+    public async Task Bypass_channel_rejects_a_second_hello()
     {
-        await using var channel = GrantChannel(new EventFrame.Hello(1, 0), new EventFrame.Hello(1, 0), new EventFrame.Finish());
+        await using var channel = BypassChannel(new EventFrame.Hello(1, 0), new EventFrame.Hello(1, 0), new EventFrame.Finish());
 
         Assert.IsType<EventFrame.Hello>(await channel.ReadFrame());
         await Assert.ThrowsAsync<EventFrameException>(() => channel.ReadFrame());
@@ -330,7 +330,7 @@ public class OperationEventChannelTests
 
     // oracle: spec policies/docs/event-channel-protocol.md §NOW_BROKER_FINISH (0x0002)
     [Fact]
-    public async Task Grant_channel_rejects_output_read_after_finish()
+    public async Task Bypass_channel_rejects_output_read_after_finish()
     {
         var bytes = new EventFrame.Hello(1, 0).Encode()
             .Concat(new EventFrame.Finish().Encode())
@@ -361,7 +361,7 @@ public class OperationEventChannelTests
 
     // oracle: contract Devolutions/devolutions-gateway@e0e75f634940:crates/agent-channel-proto/CONTRACT.package-management.md §operations
     [Fact]
-    public async Task Grant_channel_marks_capture_incomplete_after_read_failure()
+    public async Task Bypass_channel_marks_capture_incomplete_after_read_failure()
     {
         var bytes = new EventFrame.Hello(1, 0).Encode().Concat(new EventFrame.Finish().Encode()).ToArray();
         await using var channel = new OperationEventChannel(new FailAtEndStream(bytes, new IOException("read failed")), completeCapture: true);
@@ -374,7 +374,7 @@ public class OperationEventChannelTests
 
     // oracle: contract Devolutions/devolutions-gateway@e0e75f634940:crates/agent-channel-proto/CONTRACT.package-management.md §operations
     [Fact]
-    public async Task Grant_channel_marks_capture_incomplete_after_read_cancellation()
+    public async Task Bypass_channel_marks_capture_incomplete_after_read_cancellation()
     {
         var bytes = new EventFrame.Hello(1, 0).Encode().Concat(new EventFrame.Finish().Encode()).ToArray();
         await using var channel = new OperationEventChannel(new FailAtEndStream(bytes, new OperationCanceledException()), completeCapture: true);
@@ -399,13 +399,13 @@ public class OperationEventChannelTests
                 : base.ReadAsync(buffer, cancellationToken);
     }
 
-    private static byte[] GrantFrames() =>
+    private static byte[] BypassFrames() =>
         new EventFrame.Hello(1, 0).Encode().AsEnumerable().Concat(new EventFrame.Finish().Encode()).ToArray();
 
-    private static BrokerTransportResponse GrantResponse(string pipeName) =>
-        new() { StatusCode = 200, Body = BrokerClientTests.GrantResponseJson(pipeName) };
+    private static BrokerTransportResponse BypassResponse(string pipeName) =>
+        new() { StatusCode = 200, Body = BrokerClientTests.BypassResponseJson(pipeName) };
 
-    private static OperationEventChannel GrantChannel(params EventFrame[] frames) =>
+    private static OperationEventChannel BypassChannel(params EventFrame[] frames) =>
         new(new MemoryStream(frames.SelectMany(frame => frame.Encode()).ToArray()), completeCapture: true);
 
     private static async Task Drain(OperationEventChannel channel, bool expectEof = true)

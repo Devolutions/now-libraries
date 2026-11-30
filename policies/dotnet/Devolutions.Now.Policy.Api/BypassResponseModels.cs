@@ -7,13 +7,13 @@ using Devolutions.Now.Policy.Model;
 namespace Devolutions.Now.Policy.Api;
 
 /// <summary>
-/// Response returned after a remotely granted package operation is submitted.
-/// It identifies <see cref="GrantAuthorizationKind.RemoteGrant"/> as the authorization and carries no
-/// policy decision, rule, diagnostics, grant value or captured output.
+/// Response returned after a package operation that a bypass token authorizes is submitted.
+/// It identifies <see cref="BypassAuthorizationKind.BypassToken"/> as the authorization and carries no
+/// policy decision, rule, diagnostics, bypass token or captured output.
 /// </summary>
-public sealed class GrantExecutionResponse
+public sealed class BypassExecutionResponse
 {
-    private string _responseKind = BrokerApi.GrantExecutionResponseKind;
+    private string _responseKind = BrokerApi.BypassExecutionResponseKind;
     private string _responseVersion = BrokerApi.Version;
 
     [JsonPropertyName("ResponseKind")]
@@ -23,7 +23,7 @@ public sealed class GrantExecutionResponse
         get => _responseKind;
         set => _responseKind = BrokerApi.ValidateMessageKind(
             value,
-            BrokerApi.GrantExecutionResponseKind,
+            BrokerApi.BypassExecutionResponseKind,
             nameof(ResponseKind));
     }
 
@@ -59,72 +59,76 @@ public sealed class GrantExecutionResponse
 
     [JsonPropertyName("Authorization")]
     [JsonRequired]
-    public GrantAuthorization Authorization { get; set; } = new();
+    public BypassAuthorization Authorization { get; set; } = new();
 
     [JsonPropertyName("Operation")]
     [JsonRequired]
     public OperationSubmission Operation { get; set; } = new();
 }
 
-/// <summary>Authorization under which a grant-executed operation ran.</summary>
-public sealed class GrantAuthorization
+/// <summary>Authorization under which the broker ran an operation that a bypass token authorizes.</summary>
+public sealed class BypassAuthorization
 {
     [JsonPropertyName("Kind")]
     [JsonRequired]
-    public GrantAuthorizationKind Kind { get; set; } = GrantAuthorizationKind.RemoteGrant;
+    public BypassAuthorizationKind Kind { get; set; } = BypassAuthorizationKind.BypassToken;
 }
 
 /// <summary>Basis on which the broker executed an operation.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<GrantAuthorizationKind>))]
-public enum GrantAuthorizationKind
+[JsonConverter(typeof(JsonStringEnumConverter<BypassAuthorizationKind>))]
+public enum BypassAuthorizationKind
 {
-    /// <summary>The operation was authorized by a remote grant, not by local policy.</summary>
-    RemoteGrant,
+    /// <summary>The operation was authorized by a bypass token, not by local policy.</summary>
+    /// <remarks>Its JSON value is the 1.x wire name, <c>RemoteGrant</c>, which shipped brokers send.</remarks>
+    [JsonStringEnumMemberName(BypassResponseValidator.BypassTokenKind)]
+    BypassToken,
 }
 
 /// <summary>
-/// Applies the grant wire contract when <see cref="GrantExecutionResponse"/> is read or written through
+/// Applies the bypass response wire contract when <see cref="BypassExecutionResponse"/> is read or written through
 /// <see cref="BrokerSerializer.Options"/> or <see cref="BrokerSerializer.PrettyOptions"/>.
 /// JSON null and null values are rejected because the contract requires an object.
 /// </summary>
-internal sealed class GrantExecutionResponseConverter : JsonConverter<GrantExecutionResponse>
+internal sealed class BypassExecutionResponseConverter : JsonConverter<BypassExecutionResponse>
 {
     public override bool HandleNull => true;
 
-    public override GrantExecutionResponse? Read(
+    public override BypassExecutionResponse? Read(
         ref Utf8JsonReader reader,
         Type typeToConvert,
         JsonSerializerOptions options)
     {
         if (reader.TokenType == JsonTokenType.Null)
         {
-            throw new JsonException("A grant response must be a JSON object, not null.");
+            throw new JsonException("A bypass response must be a JSON object, not null.");
         }
 
         using var document = JsonDocument.ParseValue(ref reader);
         var json = document.RootElement.GetRawText();
         PolicyJsonInput.RejectDuplicatePropertyNames(json, BrokerSerializerContext.Default.Options);
-        GrantResponseValidator.Validate(json);
-        return JsonSerializer.Deserialize(json, BrokerStrictSerializerContext.Default.GrantExecutionResponse);
+        BypassResponseValidator.Validate(json);
+        return JsonSerializer.Deserialize(json, BrokerStrictSerializerContext.Default.BypassExecutionResponse);
     }
 
-    public override void Write(Utf8JsonWriter writer, GrantExecutionResponse value, JsonSerializerOptions options)
+    public override void Write(Utf8JsonWriter writer, BypassExecutionResponse value, JsonSerializerOptions options)
     {
         ArgumentNullException.ThrowIfNull(value);
-        var json = JsonSerializer.Serialize(value, BrokerSerializerContext.Default.GrantExecutionResponse);
-        GrantResponseValidator.Validate(json);
+        var json = JsonSerializer.Serialize(value, BrokerSerializerContext.Default.BypassExecutionResponse);
+        BypassResponseValidator.Validate(json);
         using var document = JsonDocument.Parse(json);
         document.RootElement.WriteTo(writer);
     }
 }
 
 /// <summary>
-/// Checks a grant response document against the wire contract: required and nullable members, exact
+/// Checks a bypass response document against the wire contract: required and nullable members, exact
 /// discriminators and enumerations, UTC timestamps, Unicode-character lengths, and unknown members at
 /// every object level. Duplicate members are rejected by the caller before this runs.
 /// </summary>
-internal static partial class GrantResponseValidator
+internal static partial class BypassResponseValidator
 {
+    internal const string BypassTokenKind = "RemoteGrant";
+
     private static readonly string[] s_statuses = ["Starting", "Running", "Canceling", "Completed", "Failed", "Canceled"];
     private static readonly string[] s_transports = ["HttpNamedPipe", "HttpLoopbackSimulator"];
     private static readonly string[] s_operations = ["Install", "Update", "Uninstall"];
@@ -138,7 +142,7 @@ internal static partial class GrantResponseValidator
         }
         catch (InvalidOperationException exception)
         {
-            throw new JsonException("The grant response contains an invalid string value.", exception);
+            throw new JsonException("The bypass response contains an invalid string value.", exception);
         }
     }
 
@@ -150,7 +154,7 @@ internal static partial class GrantResponseValidator
             ["ResponseKind", "ResponseVersion", "Server", "RequestId", "ReceivedAt", "CompletedAt", "Request", "Authorization", "Operation"],
             []);
 
-        Exact(members["ResponseKind"], "$.ResponseKind", [BrokerApi.GrantExecutionResponseKind]);
+        Exact(members["ResponseKind"], "$.ResponseKind", [BrokerApi.BypassExecutionResponseKind]);
         Exact(members["ResponseVersion"], "$.ResponseVersion", [BrokerApi.Version]);
 
         var server = Members(members["Server"], "$.Server", ["ServerVersion", "Transport"], []);
@@ -180,7 +184,7 @@ internal static partial class GrantResponseValidator
         }
 
         var authorization = Members(members["Authorization"], "$.Authorization", ["Kind"], []);
-        Exact(authorization["Kind"], "$.Authorization.Kind", [nameof(GrantAuthorizationKind.RemoteGrant)]);
+        Exact(authorization["Kind"], "$.Authorization.Kind", [BypassTokenKind]);
 
         var submission = Members(
             members["Operation"],

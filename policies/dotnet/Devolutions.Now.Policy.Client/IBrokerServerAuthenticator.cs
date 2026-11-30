@@ -5,7 +5,7 @@ public readonly record struct BrokerPipeServerIdentity(int ProcessId, int Sessio
 
 /// <summary>
 /// Validates the server identity reported by a connected pipe.
-/// The client calls it after connecting and before writing any byte, including the grant.
+/// The client calls it after connecting and before writing any byte, including the bypass token.
 /// </summary>
 public interface IBrokerServerAuthenticator
 {

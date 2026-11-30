@@ -477,7 +477,7 @@ public class NamedPipeBrokerTransportTests
         var delays = new List<TimeSpan>();
         using var transport = CreateTransport(server.PipeName, delays);
 
-        var result = await transport.SendAuthenticated(GrantRequest, new AcceptingAuthenticator());
+        var result = await transport.SendAuthenticated(BypassRequest, new AcceptingAuthenticator());
 
         Assert.Equal(503, result.Response.StatusCode);
         Assert.Empty(delays);
@@ -497,7 +497,7 @@ public class NamedPipeBrokerTransportTests
         using var transport = CreateTransport(server.PipeName, delays);
 
         var ex = await Assert.ThrowsAsync<BrokerClientException>(
-            () => transport.SendAuthenticated(GrantRequest, new AcceptingAuthenticator()));
+            () => transport.SendAuthenticated(BypassRequest, new AcceptingAuthenticator()));
 
         Assert.Equal(BrokerClientErrorKind.BrokerUnavailable, ex.Kind);
         Assert.False(ex.NoWorkStarted);
@@ -505,12 +505,12 @@ public class NamedPipeBrokerTransportTests
         Assert.Single(await server.Completed);
     }
 
-    private static readonly BrokerTransportRequest GrantRequest = new()
+    private static readonly BrokerTransportRequest BypassRequest = new()
     {
         Method = "POST",
         Path = "/v1/package-operations/execute-grant",
         Body = "{}",
-        Headers = new Dictionary<string, string> { ["X-Devolutions-Package-Grant"] = "grant-1" },
+        Headers = new Dictionary<string, string> { ["X-Devolutions-Package-Grant"] = "token-1" },
     };
 
     private sealed class AcceptingAuthenticator : IBrokerServerAuthenticator

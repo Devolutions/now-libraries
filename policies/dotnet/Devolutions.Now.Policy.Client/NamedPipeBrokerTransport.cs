@@ -67,7 +67,7 @@ public sealed class NamedPipeBrokerTransport : IAuthenticatedBrokerTransport
             BrokerHttpResponse response;
             try
             {
-                (response, _) = await SendOnce(request, grantAuthenticator: null, cancellationToken).ConfigureAwait(false);
+                (response, _) = await SendOnce(request, bypassAuthenticator: null, cancellationToken).ConfigureAwait(false);
             }
             catch (BrokerConnectionClosedException ex)
             {
@@ -125,22 +125,22 @@ public sealed class NamedPipeBrokerTransport : IAuthenticatedBrokerTransport
         // No persistent resources to dispose.
     }
 
-    /// <param name="grantAuthenticator">
-    /// When set, the exchange carries a grant: the pipe is opened with identification-level impersonation, the
+    /// <param name="bypassAuthenticator">
+    /// When set, the exchange carries a bypass token: the pipe is opened with identification-level impersonation, the
     /// authenticator must accept the server before any byte is written, and a failure after the write began
     /// leaves the outcome unknown.
     /// </param>
     private async Task<(BrokerHttpResponse Response, BrokerPipeServerIdentity Server)> SendOnce(
         BrokerTransportRequest request,
-        IBrokerServerAuthenticator? grantAuthenticator,
+        IBrokerServerAuthenticator? bypassAuthenticator,
         CancellationToken cancellationToken)
     {
-        var authenticated = grantAuthenticator is not null;
+        var authenticated = bypassAuthenticator is not null;
         var writeStarted = false;
         BrokerPipeConnection? connection = null;
         try
         {
-            connection = await Connect(request.Path, grantAuthenticator, cancellationToken).ConfigureAwait(false);
+            connection = await Connect(request.Path, bypassAuthenticator, cancellationToken).ConfigureAwait(false);
 
             using var responseCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             responseCts.CancelAfter(_options.ResponseTimeout);
@@ -158,7 +158,7 @@ public sealed class NamedPipeBrokerTransport : IAuthenticatedBrokerTransport
         }
         catch (BrokerClientException ex) when (authenticated && !writeStarted && !ex.NoWorkStarted)
         {
-            // Failures while connecting and verifying the server happen before any grant byte is written.
+            // Failures while connecting and verifying the server happen before any bypass token byte is written.
             throw new BrokerClientException(
                 ex.Kind,
                 ex.Message,
@@ -214,10 +214,10 @@ public sealed class NamedPipeBrokerTransport : IAuthenticatedBrokerTransport
     /// <summary>Connect to the broker pipe, verify its server, and run the server authenticators.</summary>
     private async Task<BrokerPipeConnection> Connect(
         string endpoint,
-        IBrokerServerAuthenticator? grantAuthenticator,
+        IBrokerServerAuthenticator? bypassAuthenticator,
         CancellationToken cancellationToken)
     {
-        var pipe = CreatePipe(identificationOnly: grantAuthenticator is not null);
+        var pipe = CreatePipe(identificationOnly: bypassAuthenticator is not null);
         SafeProcessHandle? serverProcess = null;
         var ownershipTransferred = false;
         try
@@ -241,9 +241,9 @@ public sealed class NamedPipeBrokerTransport : IAuthenticatedBrokerTransport
             }
 
             var server = default(BrokerPipeServerIdentity);
-            if (grantAuthenticator is not null)
+            if (bypassAuthenticator is not null)
             {
-                server = AuthenticateGrantServer(pipe, grantAuthenticator, endpoint);
+                server = AuthenticateBypassServer(pipe, bypassAuthenticator, endpoint);
             }
 
             IDisposable? authentication = null;
@@ -408,7 +408,7 @@ public sealed class NamedPipeBrokerTransport : IAuthenticatedBrokerTransport
         }
     }
 
-    private static BrokerPipeServerIdentity AuthenticateGrantServer(
+    private static BrokerPipeServerIdentity AuthenticateBypassServer(
         NamedPipeClientStream pipe,
         IBrokerServerAuthenticator authenticator,
         string endpoint)

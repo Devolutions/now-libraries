@@ -53,7 +53,7 @@ public sealed class OperationEventChannel : IAsyncDisposable, IDisposable
     internal static Task<OperationEventChannel> ConnectLocalPipe(string path, CancellationToken cancellationToken)
         => Connect(path, expectedServer: null, authenticator: null, cancellationToken);
 
-    internal static Task<OperationEventChannel> ConnectGrantPipe(
+    internal static Task<OperationEventChannel> ConnectBypassPipe(
         string path,
         BrokerPipeServerIdentity expectedServer,
         IBrokerServerAuthenticator authenticator,
@@ -148,7 +148,7 @@ public sealed class OperationEventChannel : IAsyncDisposable, IDisposable
     /// The frame stream is corrupt, the channel was closed mid-frame, the stream does
     /// not start with a <c>Hello</c> frame, or the advertised protocol major version is
     /// unsupported; the channel should be disposed. A channel opened by
-    /// <see cref="BrokerClient.OpenGrantEventChannel"/> also throws when the broker closes it
+    /// <see cref="BrokerClient.OpenBypassEventChannel"/> also throws when the broker closes it
     /// before <c>Finish</c>, instead of returning <c>null</c>.
     /// </exception>
     /// <exception cref="IOException">The transport failed.</exception>

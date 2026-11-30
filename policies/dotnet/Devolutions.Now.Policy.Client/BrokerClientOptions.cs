@@ -39,7 +39,7 @@ public sealed class BrokerClientOptions
     public string? ClientVersion { get; init; }
 
     /// <summary>
-    /// Proves that a pipe server is the live broker service. Grant execution is unavailable
+    /// Proves that a pipe server is the live broker service. Bypass execution is unavailable
     /// while this is <c>null</c>; <see cref="ServiceBrokerServerAuthenticator"/> is the default
     /// implementation.
     /// </summary>

@@ -547,8 +547,8 @@ public class BrokerClientTests
         });
     }
 
-    private const string Grant = "g-r4nt.secret_value~1:x";
-    private const string GrantRequestId = "0b3e6f0e-5d58-4a0e-9d2c-1f4f1c6c8a11";
+    private const string BypassToken = "g-r4nt.secret_value~1:x";
+    private const string BypassRequestId = "0b3e6f0e-5d58-4a0e-9d2c-1f4f1c6c8a11";
 
     // oracle: contract Devolutions/devolutions-gateway@9916823b0e9f:crates/agent-channel-proto/CONTRACT.package-management.md §operations
     [Theory]
@@ -556,14 +556,14 @@ public class BrokerClientTests
     [InlineData(Operation.Update, "", "https://example.test/feed")]
     [InlineData(Operation.Uninstall, "winget", null)]
     [InlineData(Operation.Uninstall, "", "https://example.test/feed")]
-    public async Task ExecuteGrant_rejects_invalid_execution_feeds_before_sending(
+    public async Task ExecuteBypass_rejects_invalid_execution_feeds_before_sending(
         Operation operation, string name, string? url)
     {
         var transport = new FakeAuthenticatedTransport();
-        using var client = CreateGrantClient(transport);
-        var request = GrantRequest(operation: operation, sourceName: name, sourceUrl: url);
+        using var client = CreateBypassClient(transport);
+        var request = BypassRequest(operation: operation, sourceName: name, sourceUrl: url);
 
-        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(request, Grant));
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteBypass(request, BypassToken));
 
         Assert.Equal(BrokerClientErrorKind.InvalidRequest, ex.Kind);
         Assert.True(ex.NoWorkStarted);
@@ -574,14 +574,14 @@ public class BrokerClientTests
     [Theory]
     [InlineData(Operation.Update)]
     [InlineData(Operation.Uninstall)]
-    public async Task ExecuteGrant_preserves_an_empty_execution_feed(Operation operation)
+    public async Task ExecuteBypass_preserves_an_empty_execution_feed(Operation operation)
     {
         var transport = new FakeAuthenticatedTransport();
-        using var client = CreateGrantClient(transport);
-        var request = GrantRequest(operation: operation, sourceName: "");
+        using var client = CreateBypassClient(transport);
+        var request = BypassRequest(operation: operation, sourceName: "");
 
-        _ = await client.ExecuteGrant(request, Grant);
-        using var body = JsonDocument.Parse(transport.GrantRequests.Single().Body!);
+        _ = await client.ExecuteBypass(request, BypassToken);
+        using var body = JsonDocument.Parse(transport.BypassRequests.Single().Body!);
 
         Assert.Equal(operation.ToString(), body.RootElement.GetProperty("Operation").GetString());
         Assert.Equal("", body.RootElement.GetProperty("Source").GetProperty("Name").GetString());
@@ -595,12 +595,12 @@ public class BrokerClientTests
     [InlineData("na\u00efve")]
     [InlineData("line\r\nbreak")]
     [InlineData("tab\there")]
-    public async Task ExecuteGrant_sends_nothing_for_invalid_grant(string grant)
+    public async Task ExecuteBypass_sends_nothing_for_invalid_bypass_token(string bypassToken)
     {
         var transport = new FakeAuthenticatedTransport();
-        var client = CreateGrantClient(transport);
+        var client = CreateBypassClient(transport);
 
-        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(GrantRequest(), grant));
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteBypass(BypassRequest(), bypassToken));
 
         Assert.Equal(BrokerClientErrorKind.InvalidRequest, ex.Kind);
         Assert.True(ex.NoWorkStarted);
@@ -608,16 +608,16 @@ public class BrokerClientTests
     }
 
     [Fact]
-    public async Task ExecuteGrant_rejects_grant_over_2048_characters_and_accepts_2048()
+    public async Task ExecuteBypass_rejects_bypass_token_over_2048_characters_and_accepts_2048()
     {
         var transport = new FakeAuthenticatedTransport();
-        var client = CreateGrantClient(transport);
+        var client = CreateBypassClient(transport);
 
-        await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(GrantRequest(), new string('a', 2049)));
+        await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteBypass(BypassRequest(), new string('a', 2049)));
         Assert.Empty(transport.AllRequests);
 
-        _ = await client.ExecuteGrant(GrantRequest(), new string('a', 2048));
-        Assert.Equal(new string('a', 2048), transport.GrantRequests.Single().Headers[BrokerApi.PackageGrantHeaderName]);
+        _ = await client.ExecuteBypass(BypassRequest(), new string('a', 2048));
+        Assert.Equal(new string('a', 2048), transport.BypassRequests.Single().Headers[BrokerApi.BypassTokenHeaderName]);
     }
 
     [Theory]
@@ -625,15 +625,15 @@ public class BrokerClientTests
     [InlineData("{0b3e6f0e-5d58-4a0e-9d2c-1f4f1c6c8a11}", true, false)]
     [InlineData("0b3e6f0e5d584a0e9d2c1f4f1c6c8a11", true, false)]
     [InlineData(null, true, false)]
-    [InlineData(GrantRequestId, false, false)]
-    [InlineData(GrantRequestId, true, true)]
-    public async Task ExecuteGrant_sends_nothing_for_invalid_request(string? requestId, bool captureOutput, bool includeCommandPreview)
+    [InlineData(BypassRequestId, false, false)]
+    [InlineData(BypassRequestId, true, true)]
+    public async Task ExecuteBypass_sends_nothing_for_invalid_request(string? requestId, bool captureOutput, bool includeCommandPreview)
     {
         var transport = new FakeAuthenticatedTransport();
-        var client = CreateGrantClient(transport);
+        var client = CreateBypassClient(transport);
 
         var ex = await Assert.ThrowsAsync<BrokerClientException>(
-            () => client.ExecuteGrant(GrantRequest(requestId, captureOutput, includeCommandPreview), Grant));
+            () => client.ExecuteBypass(BypassRequest(requestId, captureOutput, includeCommandPreview), BypassToken));
 
         Assert.Equal(BrokerClientErrorKind.InvalidRequest, ex.Kind);
         Assert.True(ex.NoWorkStarted);
@@ -641,12 +641,12 @@ public class BrokerClientTests
     }
 
     [Fact]
-    public async Task ExecuteGrant_sends_nothing_without_server_authenticator()
+    public async Task ExecuteBypass_sends_nothing_without_server_authenticator()
     {
         var transport = new FakeAuthenticatedTransport();
-        var client = CreateGrantClient(transport, withAuthenticator: false);
+        var client = CreateBypassClient(transport, withAuthenticator: false);
 
-        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(GrantRequest(), Grant));
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteBypass(BypassRequest(), BypassToken));
 
         Assert.Equal(BrokerClientErrorKind.UnsupportedCapability, ex.Kind);
         Assert.True(ex.NoWorkStarted);
@@ -654,7 +654,7 @@ public class BrokerClientTests
     }
 
     [Fact]
-    public async Task ExecuteGrant_sends_nothing_over_transport_that_cannot_authenticate_the_server()
+    public async Task ExecuteBypass_sends_nothing_over_transport_that_cannot_authenticate_the_server()
     {
         var transport = new FakeBrokerTransport(CapabilitiesResponse);
         var client = new BrokerClient(new BrokerClientOptions
@@ -667,7 +667,7 @@ public class BrokerClientTests
             ServerAuthenticator = new AcceptingAuthenticator(),
         });
 
-        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(GrantRequest(), Grant));
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteBypass(BypassRequest(), BypassToken));
 
         Assert.Equal(BrokerClientErrorKind.UnsupportedCapability, ex.Kind);
         Assert.True(ex.NoWorkStarted);
@@ -675,13 +675,13 @@ public class BrokerClientTests
     }
 
     [Fact]
-    public async Task ExecuteGrant_posts_to_grant_route_with_one_grant_header_and_never_calls_execute()
+    public async Task ExecuteBypass_posts_to_bypass_route_with_one_bypass_token_header_and_never_calls_execute()
     {
         var transport = new FakeAuthenticatedTransport();
-        var client = CreateGrantClient(transport);
+        var client = CreateBypassClient(transport);
 
-        _ = await client.ExecuteGrant(GrantRequest(), Grant);
-        var sent = transport.GrantRequests.Single();
+        _ = await client.ExecuteBypass(BypassRequest(), BypassToken);
+        var sent = transport.BypassRequests.Single();
         using var body = JsonDocument.Parse(sent.Body!);
 
         Assert.Equal("POST", sent.Method);
@@ -689,57 +689,57 @@ public class BrokerClientTests
         Assert.Equal("application/json", sent.Headers["Content-Type"]);
         Assert.Equal("application/json", sent.Headers["Accept"]);
         Assert.Single(sent.Headers, header => header.Key.Equals("X-Devolutions-Package-Grant", StringComparison.OrdinalIgnoreCase));
-        Assert.Equal(Grant, sent.Headers["X-Devolutions-Package-Grant"]);
-        Assert.DoesNotContain(Grant, sent.Body);
-        Assert.Equal(GrantRequestId, body.RootElement.GetProperty("RequestId").GetString());
+        Assert.Equal(BypassToken, sent.Headers["X-Devolutions-Package-Grant"]);
+        Assert.DoesNotContain(BypassToken, sent.Body);
+        Assert.Equal(BypassRequestId, body.RootElement.GetProperty("RequestId").GetString());
         Assert.True(body.RootElement.GetProperty("CaptureOutput").GetBoolean());
         Assert.False(body.RootElement.GetProperty("IncludeCommandPreview").GetBoolean());
         Assert.DoesNotContain(transport.AllRequests, request => request.Path.EndsWith("/execute", StringComparison.Ordinal));
-        Assert.DoesNotContain(transport.LegacyRequests, request => request.Headers.ContainsKey(BrokerApi.PackageGrantHeaderName));
+        Assert.DoesNotContain(transport.LegacyRequests, request => request.Headers.ContainsKey(BrokerApi.BypassTokenHeaderName));
     }
 
     [Fact]
-    public async Task ExecuteGrant_returns_validated_response()
+    public async Task ExecuteBypass_returns_validated_response()
     {
         var transport = new FakeAuthenticatedTransport();
-        var client = CreateGrantClient(transport);
+        var client = CreateBypassClient(transport);
 
-        var response = await client.ExecuteGrant(GrantRequest(), Grant);
+        var response = await client.ExecuteBypass(BypassRequest(), BypassToken);
 
-        Assert.Equal(GrantRequestId, response.RequestId);
+        Assert.Equal(BypassRequestId, response.RequestId);
         Assert.Equal("op-7f3a", response.Operation.OperationId);
-        Assert.Equal(GrantAuthorizationKind.RemoteGrant, response.Authorization.Kind);
+        Assert.Equal(BypassAuthorizationKind.BypassToken, response.Authorization.Kind);
     }
 
     [Theory]
     [InlineData("\"RequestId\": \"0b3e6f0e-5d58-4a0e-9d2c-1f4f1c6c8a11\"", "\"RequestId\": \"1b3e6f0e-5d58-4a0e-9d2c-1f4f1c6c8a11\"")]
     [InlineData("\"Authorization\"", "\"Decision\": {\"Decision\": \"Allow\"}, \"Authorization\"")]
     [InlineData("\"ResponseVersion\": \"1.0\"", "\"ResponseVersion\": \"2.0\"")]
-    public async Task ExecuteGrant_treats_mismatching_success_response_as_unknown_outcome(string find, string replace)
+    public async Task ExecuteBypass_treats_mismatching_success_response_as_unknown_outcome(string find, string replace)
     {
-        var body = GrantResponseJson().Replace(find, replace);
-        Assert.NotEqual(GrantResponseJson(), body);
-        var transport = new FakeAuthenticatedTransport(grantResponse: new BrokerTransportResponse { StatusCode = 200, Body = body });
-        var client = CreateGrantClient(transport);
+        var body = BypassResponseJson().Replace(find, replace);
+        Assert.NotEqual(BypassResponseJson(), body);
+        var transport = new FakeAuthenticatedTransport(bypassResponse: new BrokerTransportResponse { StatusCode = 200, Body = body });
+        var client = CreateBypassClient(transport);
 
-        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(GrantRequest(), Grant));
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteBypass(BypassRequest(), BypassToken));
 
         Assert.Equal(BrokerClientErrorKind.InvalidResponse, ex.Kind);
         Assert.False(ex.NoWorkStarted);
     }
 
     [Fact]
-    public async Task ExecuteGrant_treats_404_as_unsupported_endpoint_without_fallback()
+    public async Task ExecuteBypass_treats_404_as_unsupported_endpoint_without_fallback()
     {
-        var transport = new FakeAuthenticatedTransport(grantResponse: new BrokerTransportResponse { StatusCode = 404, Body = "" });
-        var client = CreateGrantClient(transport);
+        var transport = new FakeAuthenticatedTransport(bypassResponse: new BrokerTransportResponse { StatusCode = 404, Body = "" });
+        var client = CreateBypassClient(transport);
 
-        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(GrantRequest(), Grant));
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteBypass(BypassRequest(), BypassToken));
 
         Assert.Equal(BrokerClientErrorKind.UnsupportedEndpoint, ex.Kind);
         Assert.True(ex.NoWorkStarted);
         Assert.Equal(404, ex.StatusCode);
-        Assert.Single(transport.GrantRequests);
+        Assert.Single(transport.BypassRequests);
         Assert.DoesNotContain(transport.AllRequests, request => request.Path.EndsWith("/execute", StringComparison.Ordinal));
     }
 
@@ -753,13 +753,13 @@ public class BrokerClientTests
     [InlineData(415, "UnsupportedMediaType")]
     [InlineData(422, "ValidationFailed")]
     [InlineData(501, "UnsupportedEndpoint")]
-    public async Task ExecuteGrant_maps_table_rejection_to_no_work_started(int status, string code)
+    public async Task ExecuteBypass_maps_table_rejection_to_no_work_started(int status, string code)
     {
         var transport = new FakeAuthenticatedTransport(
-            grantResponse: new BrokerTransportResponse { StatusCode = status, Body = GrantErrorJson(code) });
-        var client = CreateGrantClient(transport);
+            bypassResponse: new BrokerTransportResponse { StatusCode = status, Body = BypassErrorJson(code) });
+        var client = CreateBypassClient(transport);
 
-        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(GrantRequest(), Grant));
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteBypass(BypassRequest(), BypassToken));
 
         Assert.Equal(BrokerClientErrorKind.BrokerError, ex.Kind);
         Assert.True(ex.NoWorkStarted);
@@ -779,13 +779,13 @@ public class BrokerClientTests
     [InlineData(404, "NotFound", "")]
     [InlineData(503, "InternalError", "")]
     [InlineData(504, "BadRequest", "")]
-    public async Task ExecuteGrant_keeps_outcome_unknown_for_other_rejections(int status, string code, string extra)
+    public async Task ExecuteBypass_keeps_outcome_unknown_for_other_rejections(int status, string code, string extra)
     {
         var transport = new FakeAuthenticatedTransport(
-            grantResponse: new BrokerTransportResponse { StatusCode = status, Body = GrantErrorJson(code, extra) });
-        var client = CreateGrantClient(transport);
+            bypassResponse: new BrokerTransportResponse { StatusCode = status, Body = BypassErrorJson(code, extra) });
+        var client = CreateBypassClient(transport);
 
-        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(GrantRequest(), Grant));
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteBypass(BypassRequest(), BypassToken));
 
         Assert.False(ex.NoWorkStarted);
         Assert.Null(ex.BrokerErrorCode);
@@ -794,19 +794,19 @@ public class BrokerClientTests
     [Theory]
     [InlineData(400)]
     [InlineData(500)]
-    public async Task ExecuteGrant_never_copies_response_text_or_grant_into_exception_or_trace(int status)
+    public async Task ExecuteBypass_never_copies_response_text_or_bypass_token_into_exception_or_trace(int status)
     {
-        var message = $"echo {Grant} from the broker";
+        var message = $"echo {BypassToken} from the broker";
         var transport = new FakeAuthenticatedTransport(
-            grantResponse: new BrokerTransportResponse { StatusCode = status, Body = GrantErrorJson(status == 400 ? "BadRequest" : "InternalError", message: message) });
+            bypassResponse: new BrokerTransportResponse { StatusCode = status, Body = BypassErrorJson(status == 400 ? "BadRequest" : "InternalError", message: message) });
         var trace = new List<string>();
-        var client = CreateGrantClient(transport, trace: trace);
+        var client = CreateBypassClient(transport, trace: trace);
 
-        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(GrantRequest(), Grant));
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteBypass(BypassRequest(), BypassToken));
 
-        Assert.DoesNotContain(Grant, ex.ToString());
+        Assert.DoesNotContain(BypassToken, ex.ToString());
         Assert.DoesNotContain("from the broker", ex.ToString());
-        Assert.DoesNotContain(trace, line => line.Contains(Grant) || line.Contains("from the broker"));
+        Assert.DoesNotContain(trace, line => line.Contains(BypassToken) || line.Contains("from the broker"));
     }
 
     // The capabilities preflight runs before the server is authenticated, so its text is untrusted.
@@ -814,19 +814,19 @@ public class BrokerClientTests
     [InlineData(500, "{\"ResponseKind\":\"ErrorResponse\",\"ResponseVersion\":\"1.0\",\"Server\":{\"ServerVersion\":\"x\",\"Transport\":\"HttpNamedPipe\"},\"Code\":\"InternalError\",\"Message\":\"impostor text\"}")]
     [InlineData(500, "impostor text")]
     [InlineData(200, "{\"impostor text\"")]
-    public async Task ExecuteGrant_never_copies_capabilities_preflight_text_into_exception(int status, string body)
+    public async Task ExecuteBypass_never_copies_capabilities_preflight_text_into_exception(int status, string body)
     {
         var transport = new FakeAuthenticatedTransport(
             capabilitiesResponse: new BrokerTransportResponse { StatusCode = status, Body = body });
         var trace = new List<string>();
-        var client = CreateGrantClient(transport, trace: trace);
+        var client = CreateBypassClient(transport, trace: trace);
 
-        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(GrantRequest(), Grant));
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteBypass(BypassRequest(), BypassToken));
 
         Assert.DoesNotContain("impostor", ex.ToString());
         Assert.Null(ex.BrokerError);
         Assert.True(ex.NoWorkStarted);
-        Assert.Empty(transport.GrantRequests);
+        Assert.Empty(transport.BypassRequests);
         Assert.DoesNotContain(trace, line => line.Contains("impostor"));
     }
 
@@ -909,7 +909,7 @@ public class BrokerClientTests
                 Method = "POST",
                 Path = "/probe",
                 Body = "{}",
-                Headers = new Dictionary<string, string> { [BrokerApi.PackageGrantHeaderName] = Grant },
+                Headers = new Dictionary<string, string> { [BrokerApi.BypassTokenHeaderName] = BypassToken },
             },
             new RejectingAuthenticator(connected)));
 
@@ -921,14 +921,14 @@ public class BrokerClientTests
     // oracle: contract Devolutions/devolutions-gateway@e0e75f634940:crates/agent-channel-proto/CONTRACT.package-management.md §broker-grant-errors
     [WindowsFact]
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    public async Task SendAuthenticated_does_not_expose_grant_in_invalid_status_line()
-        => await AssertAuthenticatedResponseErrorIsRedacted($"HTTP/1.1 {Grant}\r\nContent-Length: 0\r\n\r\n");
+    public async Task SendAuthenticated_does_not_expose_bypass_token_in_invalid_status_line()
+        => await AssertAuthenticatedResponseErrorIsRedacted($"HTTP/1.1 {BypassToken}\r\nContent-Length: 0\r\n\r\n");
 
     // oracle: contract Devolutions/devolutions-gateway@e0e75f634940:crates/agent-channel-proto/CONTRACT.package-management.md §broker-grant-errors
     [WindowsFact]
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    public async Task SendAuthenticated_does_not_expose_grant_in_invalid_content_length()
-        => await AssertAuthenticatedResponseErrorIsRedacted($"HTTP/1.1 200 OK\r\nContent-Length: {Grant}\r\n\r\n");
+    public async Task SendAuthenticated_does_not_expose_bypass_token_in_invalid_content_length()
+        => await AssertAuthenticatedResponseErrorIsRedacted($"HTTP/1.1 200 OK\r\nContent-Length: {BypassToken}\r\n\r\n");
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static async Task AssertAuthenticatedResponseErrorIsRedacted(string response)
@@ -955,17 +955,17 @@ public class BrokerClientTests
             {
                 Method = "POST",
                 Path = "/probe",
-                Headers = new Dictionary<string, string> { [BrokerApi.PackageGrantHeaderName] = Grant },
+                Headers = new Dictionary<string, string> { [BrokerApi.BypassTokenHeaderName] = BypassToken },
             },
             new RecordingAuthenticator()));
 
         await serving;
         Assert.False(ex.NoWorkStarted);
-        Assert.DoesNotContain(Grant, ex.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(BypassToken, ex.ToString(), StringComparison.Ordinal);
     }
 
-    internal static PackageOperationRequest GrantRequest(
-        string? requestId = GrantRequestId,
+    internal static PackageOperationRequest BypassRequest(
+        string? requestId = BypassRequestId,
         bool captureOutput = true,
         bool includeCommandPreview = false,
         Operation operation = Operation.Install,
@@ -981,7 +981,7 @@ public class BrokerClientTests
             IncludeCommandPreview = includeCommandPreview,
         };
 
-    internal static string GrantResponseJson(string? eventChannelPath = null)
+    internal static string BypassResponseJson(string? eventChannelPath = null)
     {
         var channel = eventChannelPath is null
             ? ""
@@ -1007,11 +1007,11 @@ public class BrokerClientTests
 
     private static string JsonString(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
 
-    internal static string GrantErrorJson(string code, string extra = "", string message = "rejected") => $$"""
+    internal static string BypassErrorJson(string code, string extra = "", string message = "rejected") => $$"""
         {"ResponseKind":"ErrorResponse","ResponseVersion":"1.0","Server":{"ServerVersion":"1.2.3","Transport":"HttpNamedPipe"},"Code":"{{code}}","Message":{{JsonString(message)}}{{extra}}}
         """;
 
-    internal static BrokerClient CreateGrantClient(
+    internal static BrokerClient CreateBypassClient(
         FakeAuthenticatedTransport transport,
         List<string>? trace = null,
         bool withAuthenticator = true) => new(new BrokerClientOptions
@@ -1173,19 +1173,19 @@ internal sealed class RecordingAuthenticator : IBrokerServerAuthenticator
     public void Authenticate(BrokerPipeServerIdentity server) => Seen = server;
 }
 
-/// <summary>Answers capabilities over the legacy path and the grant request over the authenticated path.</summary>
+/// <summary>Answers capabilities over the legacy path and the bypass request over the authenticated path.</summary>
 internal sealed class FakeAuthenticatedTransport : IAuthenticatedBrokerTransport
 {
-    private readonly BrokerTransportResponse _grantResponse;
+    private readonly BrokerTransportResponse _bypassResponse;
     private readonly BrokerTransportResponse _capabilitiesResponse;
     private readonly BrokerPipeServerIdentity _server;
 
     public FakeAuthenticatedTransport(
-        BrokerTransportResponse? grantResponse = null,
+        BrokerTransportResponse? bypassResponse = null,
         BrokerPipeServerIdentity? server = null,
         BrokerTransportResponse? capabilitiesResponse = null)
     {
-        _grantResponse = grantResponse ?? new BrokerTransportResponse { StatusCode = 200, Body = BrokerClientTests.GrantResponseJson() };
+        _bypassResponse = bypassResponse ?? new BrokerTransportResponse { StatusCode = 200, Body = BrokerClientTests.BypassResponseJson() };
         _capabilitiesResponse = capabilitiesResponse ?? new BrokerTransportResponse { StatusCode = 200, Body = BrokerClientTests.CapabilitiesResponse };
         _server = server ?? new BrokerPipeServerIdentity(Environment.ProcessId, 0);
     }
@@ -1194,9 +1194,9 @@ internal sealed class FakeAuthenticatedTransport : IAuthenticatedBrokerTransport
 
     public List<BrokerTransportRequest> LegacyRequests { get; } = [];
 
-    public List<BrokerTransportRequest> GrantRequests { get; } = [];
+    public List<BrokerTransportRequest> BypassRequests { get; } = [];
 
-    public IEnumerable<BrokerTransportRequest> AllRequests => LegacyRequests.Concat(GrantRequests);
+    public IEnumerable<BrokerTransportRequest> AllRequests => LegacyRequests.Concat(BypassRequests);
 
     public Task<BrokerTransportResponse> Send(BrokerTransportRequest request, CancellationToken cancellationToken = default)
     {
@@ -1211,8 +1211,8 @@ internal sealed class FakeAuthenticatedTransport : IAuthenticatedBrokerTransport
         IBrokerServerAuthenticator authenticator,
         CancellationToken cancellationToken = default)
     {
-        GrantRequests.Add(request);
-        return Task.FromResult(new AuthenticatedBrokerTransportResponse { Response = _grantResponse, Server = _server });
+        BypassRequests.Add(request);
+        return Task.FromResult(new AuthenticatedBrokerTransportResponse { Response = _bypassResponse, Server = _server });
     }
 
     public void Dispose()

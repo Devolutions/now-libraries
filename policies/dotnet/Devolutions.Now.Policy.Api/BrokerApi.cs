@@ -12,10 +12,13 @@ public static class BrokerApi
     /// <summary>Maximum complete HTTP request-body size for policy validation and replacement.</summary>
     public const int MaxPolicyManagementBodyBytes = 16 * 1024 * 1024;
 
-    /// <summary>Header carrying the single-use grant; sent only to <see cref="ExecuteGrantPath"/>.</summary>
-    public const string PackageGrantHeaderName = "X-Devolutions-Package-Grant";
+    // The bypass header, path and response kind keep their 1.x wire names, which shipped brokers send and accept.
 
-    public const string ExecuteGrantPath = "/v1/package-operations/execute-grant";
+    /// <summary>Header carrying the single-use bypass token; sent only to <see cref="ExecuteBypassPath"/>.</summary>
+    public const string BypassTokenHeaderName = "X-Devolutions-Package-Grant";
+
+    /// <summary>Route that runs a package operation a bypass token authorizes, without evaluating policy.</summary>
+    public const string ExecuteBypassPath = "/v1/package-operations/execute-grant";
 
     public const string PackageRequestKind = "PackageRequest";
     public const string StatusRequestKind = "StatusRequest";
@@ -27,7 +30,7 @@ public static class BrokerApi
     public const string CapabilitiesResponseKind = "CapabilitiesResponse";
     public const string EvaluationResponseKind = "EvaluationResponse";
     public const string ExecutionResponseKind = "ExecutionResponse";
-    public const string GrantExecutionResponseKind = "GrantExecutionResponse";
+    public const string BypassExecutionResponseKind = "GrantExecutionResponse";
     public const string StatusResponseKind = "StatusResponse";
     public const string CancelResponseKind = "CancelResponse";
     public const string PolicyResponseKind = "PolicyResponse";
