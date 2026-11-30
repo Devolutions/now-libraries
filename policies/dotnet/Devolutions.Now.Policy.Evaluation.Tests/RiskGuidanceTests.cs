@@ -88,7 +88,7 @@ public sealed class RiskGuidanceTests
     {
         // oracle: contract §risk-guidance, table row "an Allow rule without Packages" (Medium).
         { """ "Operations": ["Install"] """, [new(RiskLevel.Medium, RiskKind.AllowRuleWithoutPackages, "/Rules/0")] },
-        // oracle: contract §risk-guidance, rows "an Allow rule whose Select is {}" (High) and "without Packages" (Medium), the third reading: {} matches both rows.
+        // oracle: contract §risk-guidance, rows "an Allow rule whose Select is {}" (High) and "without Packages" (Medium), reading RiskGuidance.Readings.RuleRows: {} matches both rows.
         { string.Empty, [new(RiskLevel.High, RiskKind.AllowRuleSelectsEverything, "/Rules/0"), new(RiskLevel.Medium, RiskKind.AllowRuleWithoutPackages, "/Rules/0")] },
         // oracle: contract §risk-guidance, row "without Packages" (Medium) lowered by Elevation: NonElevated to Low.
         { """ "Elevation": "NonElevated" """, [new(RiskLevel.Low, RiskKind.AllowRuleWithoutPackages, "/Rules/0")] },
@@ -105,7 +105,7 @@ public sealed class RiskGuidanceTests
 
     public static TheoryData<string, RiskWarning[]> CustomParameterReadings => new()
     {
-        // oracle: contract §risk-guidance, first reading: a grant with a * pattern among others gives the High row only.
+        // oracle: contract §risk-guidance, reading RiskGuidance.Readings.CustomParametersRows: a grant with a * pattern among others gives the High row only.
         { """ "Patterns": ["--quiet", "*"] """, [new(RiskLevel.High, RiskKind.GrantCustomParametersAny, "/Rules/0/Grants/CustomParameters")] },
         // oracle: contract §risk-guidance, "A pattern * means a pattern made only of * characters"; ** is such a pattern.
         { """ "Patterns": ["**"] """, [new(RiskLevel.High, RiskKind.GrantCustomParametersAny, "/Rules/0/Grants/CustomParameters")] },
@@ -122,7 +122,7 @@ public sealed class RiskGuidanceTests
         Assert.Equal(expected, Warnings(Document(AllowRule(Reviewed, "\"CustomParameters\": { " + grant + " }"))));
     }
 
-    // oracle: contract §risk-guidance, second reading: a disabled rule matches the same rows at the same level.
+    // oracle: contract §risk-guidance, reading RiskGuidance.Readings.RuleWarns: a disabled rule matches the same rows at the same level.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -165,7 +165,7 @@ public sealed class RiskGuidanceTests
         Assert.Equal([new RiskWarning(level, kind, "/TrustedSources/1")], Warnings(Document(string.Empty, trusted)));
     }
 
-    // oracle: contract §risk-guidance, rows "Enforcement.AuditMode set to true" (High) and "no Metadata.ValidUntil" (Low).
+    // oracle: contract §risk-guidance, rows "Enforcement.AuditMode set to true" (High) and "no Metadata.ValidUntil" (Low); the /Metadata/ValidUntil pointer is the RiskWarning.Pointer doc comment's.
     [Fact]
     public void AuditModeAndMissingValidUntilGiveTheirRows()
     {

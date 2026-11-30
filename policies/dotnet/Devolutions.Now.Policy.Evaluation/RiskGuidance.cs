@@ -121,7 +121,7 @@ public static class RiskGuidance
             warnings.Add(new RiskWarning(Lowered(level, nonElevated), kind, rulePointer));
         }
 
-        // OptIn declares its members in the order of the §opt-ins table, and the sort is stable.
+        // OptIn declares its members in the order of the §opt-ins table.
         foreach (OptInPatterns grant in (rule.OptIns ?? []).OrderBy(static grant => grant.OptIn))
         {
             foreach ((RiskLevel level, RiskKind kind) in GrantRows(grant))
@@ -162,8 +162,7 @@ public static class RiskGuidance
 
         /// <summary>
         /// Whether a rule is checked at all.
-        /// Reading: "A rule whose `Enabled` is `false` is never applicable." (§rules) says what a disabled rule does to a request, while "Each row that a construct matches gives one warning at the row's level."
-        /// speaks of constructs, and no row excludes a disabled rule, so a disabled rule warns like an enabled one.
+        /// Reading: "A rule whose `Enabled` is `false` is never applicable." (§rules) says what a disabled rule does to a request, while "Each row that a construct matches gives one warning at the row's level." speaks of constructs, and no row excludes a disabled rule, so a disabled rule warns like an enabled one.
         /// </summary>
         internal static bool RuleWarns(Rule rule) => true;
 
