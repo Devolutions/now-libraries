@@ -136,4 +136,5 @@ pub enum ErrorCode {
     UnsupportedPolicyFilesystem,
     PolicyPersistenceFailed,
     PolicyActivationFailed,
+    BrokerBusy,
 }

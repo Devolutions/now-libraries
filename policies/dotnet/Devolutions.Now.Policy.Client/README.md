@@ -176,6 +176,7 @@ It relies on the PID-reuse assumption above; implement `IBrokerServerAuthenticat
 An authentication failure after the request was sent leaves the outcome unknown.
 
 `BrokerClientException.NoWorkStarted` is true only when the request was never sent or the broker returned a documented rejection that starts no work.
+A 503 reply with `BrokerBusy` is such a rejection; a 503 with any other code, such as `BrokerPaused`, leaves the outcome unknown.
 It applies to that request alone: an earlier, concurrent or later request may redeem the same grant, so it never proves that the operation failed.
 When it is false, including after a timeout, disconnect, malformed response or unexpected status, the outcome may be unknown.
 A 404 from an older broker throws `UnsupportedEndpoint`. The grant and response text are never copied into exceptions or `Trace`.
