@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Devolutions.Now.Policy.Evaluation</RootNamespace>
+    <AssemblyName>Devolutions.Now.Policy.Evaluation</AssemblyName>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>Devolutions.Now.Policy.Evaluation</PackageId>
+    <Version>0.0.0.0</Version>
+    <AssemblyTitle>Devolutions NOW policy evaluation</AssemblyTitle>
+    <Description>Reads and validates format 2.x policy documents for Devolutions Agent NOW policies.</Description>
+    <Authors>Devolutions Inc.</Authors>
+    <Copyright>© Devolutions Inc. All rights reserved.</Copyright>
+    <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/Devolutions/now-libraries.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Devolutions.Now.Policy.Evaluation.Tests" />
+  </ItemGroup>
+
+</Project>

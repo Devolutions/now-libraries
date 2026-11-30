@@ -1,0 +1,61 @@
+using System.Text;
+
+using Xunit;
+
+namespace Devolutions.Now.Policy.Evaluation.Tests;
+
+public sealed class PolicyReaderTests
+{
+    private const string Minimal = """
+        {"PolicyFormatVersion": "2.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 7, "PublishedAt": "2026-01-01T00:00:00Z"}, "TrustedSources": [], "Rules": []}
+        """;
+
+    // oracle: contract §metadata and §validity-window; the public properties report what the document says.
+    [Fact]
+    public void ValidDocumentExposesItsMetadataAndWindow()
+    {
+        const string Document = """
+            {"PolicyFormatVersion": "2.0.0",
+             "Metadata": {"Id": "p", "Publisher": "x", "Revision": 2147483647, "PublishedAt": "2026-01-01T00:00:00Z",
+                          "ValidFrom": "2026-02-01T00:00:00Z", "ValidUntil": "2026-03-01T00:00:00.5+01:00"},
+             "Enforcement": {"AuditMode": true}, "TrustedSources": [], "Rules": []}
+            """;
+
+        PolicyReadResult result = PolicyReader.Read(Encoding.UTF8.GetBytes(Document));
+
+        Assert.True(result.IsValid);
+        Assert.Empty(result.Errors);
+        Assert.Equal("p", result.Policy.Id);
+        Assert.Equal("x", result.Policy.Publisher);
+        Assert.Equal(int.MaxValue, result.Policy.Revision);
+        Assert.True(Timestamp.TryParse("2026-02-01T00:00:00Z", out Timestamp from));
+        Assert.True(Timestamp.TryParse("2026-02-28T23:00:00.5Z", out Timestamp until));
+        Assert.Equal(from, result.Policy.ValidFrom);
+        Assert.Equal(until, result.Policy.ValidUntil);
+        Assert.True(result.Policy.AuditMode);
+    }
+
+    // oracle: contract §document-keys and §audit-mode; an absent window is open and an absent Enforcement means audit mode is off.
+    [Fact]
+    public void AbsentOptionalKeysLeaveTheWindowOpenAndAuditModeOff()
+    {
+        PolicyReadResult result = PolicyReader.Read(Encoding.UTF8.GetBytes(Minimal));
+
+        Assert.True(result.IsValid);
+        Assert.Equal(7, result.Policy.Revision);
+        Assert.Null(result.Policy.ValidFrom);
+        Assert.Null(result.Policy.ValidUntil);
+        Assert.False(result.Policy.AuditMode);
+    }
+
+    // oracle: contract §errors, "A document with exactly one defect reports exactly that error", with the pointer of the member.
+    [Fact]
+    public void InvalidDocumentReportsErrorsAndNoPolicy()
+    {
+        PolicyReadResult result = PolicyReader.Read("""{"PolicyFormatVersion": "2.0.0", "Metadata": 1, "TrustedSources": [], "Rules": []}"""u8);
+
+        Assert.False(result.IsValid);
+        Assert.Null(result.Policy);
+        Assert.Equal([new ValidationError(ErrorCode.WrongType, "/Metadata")], result.Errors);
+    }
+}
