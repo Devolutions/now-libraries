@@ -55,7 +55,12 @@ The accepted policy is the one policy the broker holds and evaluates package req
 <a id="def-operation"></a>
 ### Operation
 
-An operation is one run of a package request that the broker started for an execution request, identified by its `OperationId` ([§operations](#operations)).
+An operation is one run of a package request that the broker started for an execution request or a bypass request, identified by its `OperationId` ([§operations](#operations)).
+
+<a id="def-bypass-token"></a>
+### Bypass token
+
+A bypass token is a single-use authorization that Devolutions Agent gives the broker for one bypass request of one Windows user ([§bypass](#bypass)); how the Agent issues it is outside this contract.
 
 <a id="def-event-channel"></a>
 ### Event channel
@@ -118,6 +123,7 @@ A body larger than the endpoint's limit, counting every byte after decoding the 
 | `GET`  | `/v2/capabilities`                    | none                                     | [§capabilities](#capabilities)            | 0                  | authenticated                            |
 | `POST` | `/v2/package-requests/evaluate`       | [§evaluate](#evaluate)                   | [§evaluate](#evaluate)                    | 262144             | authenticated                            |
 | `POST` | `/v2/package-requests/execute`        | [§execute](#execute)                     | [§execute](#execute)                      | 262144             | authenticated                            |
+| `POST` | `/v2/package-requests/execute-bypass` | [§bypass](#bypass)                       | [§bypass](#bypass)                        | 262144             | authenticated                            |
 | `GET`  | `/v2/operations/{OperationId}`        | none                                     | [§status](#status)                        | 0                  | authenticated                            |
 | `POST` | `/v2/operations/{OperationId}/cancel` | none                                     | [§cancel](#cancel)                        | 0                  | authenticated                            |
 | `GET`  | `/v2/policy/management`               | none                                     | [§management](#management)                | 0                  | authenticated                            |
@@ -161,9 +167,12 @@ This table is the closed set of error codes.
 | `AdministratorRequired` | 403         | replaces the policy from a process that is not an elevated administrator                           |
 | `RequestTooLarge`       | 413         | has a body larger than its endpoint's limit ([§endpoints](#endpoints))                             |
 | `BadRequest`            | 400         | has a malformed body ([§json](#json)), or a request object this contract does not allow            |
-| `PolicyUnavailable`     | 503         | is a package request while the broker holds no accepted policy                                     |
+| `PolicyUnavailable`     | 503         | is an evaluation or execution request while the broker holds no accepted policy                    |
 | `RequestIdConflict`     | 409         | reuses a `RequestId` for a different package request ([§execute](#execute))                        |
 | `NotRunnable`           | 422         | is allowed, but the broker will not run it ([§not-runnable](#not-runnable))                        |
+| `BypassTokenRejected`   | 403         | is a bypass request that no bypass token authorizes ([§bypass](#bypass))                           |
+| `ProtectedPackage`      | 422         | is a bypass request to uninstall Devolutions Agent, or one the broker cannot verify is not ([§bypass](#bypass)) |
+| `UnreadableRequest`     | 422         | is a bypass request that is unreadable ([§bypass-reading](#bypass-reading))                        |
 | `OperationNotFound`     | 404         | names an operation the broker does not hold for its owner ([§operations](#operations))             |
 | `StaleStoreToken`       | 409         | replaces the policy with a store token that is not current ([§replacement](#replacement))          |
 | `PolicyNotWritable`     | 409         | replaces the policy while the broker cannot write it ([§replacement](#replacement))                |
@@ -369,6 +378,53 @@ When several execution requests of one owner with one `RequestId` arrive togethe
 A client that does not know the outcome of an execution request sends the same request again with the same `RequestId`, and gets the operation that request started, if any, without starting a second one, for as long as the broker holds the operation ([§operations](#operations)).
 Once the broker no longer holds it, including after the broker restarts, the same request is evaluated again and, when allowed, starts a second operation.
 
+<a id="bypass"></a>
+## Bypass
+
+A bypass request asks the broker to run a package request that a bypass token authorizes, without evaluating it against any policy, so the broker runs it whether or not it holds an accepted policy.
+It carries the token as the value of an `X-Devolutions-Bypass-Token` header, and its body is an execution request ([§execute](#execute)) with these differences:
+
+- `Source` is optional when `Operation` is `Install` or `Update`, and the request is `BadRequest` when `Operation` is `Uninstall` and `Source` is present;
+- `OptIns` has no key other than `NoUpgrade`, and any other key is `BadRequest`;
+- `Package` has no `Architecture`, and one is `BadRequest`.
+
+The broker holds the bypass tokens the Agent gave it, each binding one bypass request and one Windows user, until the token is used up or the broker discards it; a restart of the broker discards every token, and the broker may discard one earlier, such as when it expires.
+A bypass token authorizes a bypass request when the broker holds it, the request has exactly one `X-Devolutions-Bypass-Token` header and its value is the token with exact characters, the request's body is equal to the bound request ([§equal-requests](#equal-requests)) with the same `RequestId`, and the SID of the request's owner is the bound user's.
+Its outcomes, in the order of [§errors](#errors) item 8, are:
+
+1. the replayed bypass response, when the broker holds an operation started for a bypass request of the same owner with the same token, an equal body and the same `RequestId`;
+2. `BypassTokenRejected`, when no bypass token authorizes the request;
+3. `ProtectedPackage`, when `Operation` is `Uninstall` and the request names Devolutions Agent itself or the broker cannot verify that it does not; which requests name Devolutions Agent is implementation-defined;
+4. `UnreadableRequest`, when the request is unreadable ([§bypass-reading](#bypass-reading));
+5. the bypass response.
+
+The bypass response has these members.
+
+| Member        | Present                                                    | Value                                                                            |
+| ------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `OperationId` | always                                                     | the operation's id, an identifier                                                |
+| `Status`      | always                                                     | the operation's status when the response is written ([§operations](#operations)) |
+| `EventPipe`   | when the broker created an event channel for the operation | the name of the operation's event channel pipe, as in [§execute](#execute)      |
+
+For the bypass response, the broker uses up the token and starts one operation for the request before writing the response, and the operation's owner is the request's owner.
+A used-up token never authorizes a request again, even when its operation fails or the response is lost.
+A bypass request that starts no operation does not use up its token, and its response says nothing about any other request with the same token: `BypassTokenRejected` does not tell whether another request used the token up, and `BrokerBusy`, for which the broker reads none of the body, does not tell whether an earlier request did.
+A replayed bypass response has the `OperationId` and `EventPipe` of the response to the request that started the operation, and the operation's current `Status`; the broker starts nothing for it.
+When several bypass requests with one token arrive together, the broker starts at most one operation for them, and every response to them that carries an `OperationId` carries that operation's.
+A client that does not know the outcome of a bypass request sends the same request again with the same token, and gets the operation that request started, if any, without starting a second one, for as long as the broker holds the operation ([§operations](#operations)); once it no longer holds it, the request is `BypassTokenRejected`.
+The `RequestId` of a bypass request neither conflicts with nor replays an execution request, and that of an execution request neither conflicts with nor replays a bypass request.
+
+<a id="bypass-reading"></a>
+### Reading a bypass request
+
+A bypass request with `Source` is read as the package request with the same members, without `RequestId`, under [CONTRACT.policy.md §reading](CONTRACT.policy.md#reading), and the broker runs the command that reading describes.
+A bypass request without `Source` leaves the choice of source to the manager, and is read in the same way except for the rules on `Source.Name`:
+
+- under a manager whose reading names its only source name, or the only source name of the request's operation, it is read as having that name;
+- under `Scoop`, the broker passes `Package.Id` alone, which Scoop looks up in its buckets, and the request is unreadable unless `Package.Id` is one or more ASCII letters, digits, `-`, `_` and `.`, does not end with `.`, and does not end with `.json` ignoring ASCII case;
+- under `Vcpkg`, the command uses the triplet of `Package.Id`, or Vcpkg's default triplet when it has none;
+- in every other case, the broker passes no source to the manager, which uses the sources configured for it, and no rule on `Source.Name` makes the request unreadable.
+
 <a id="operations"></a>
 ## Operations
 
@@ -395,7 +451,7 @@ A process of the operation runs too long when it runs longer than `OperationTime
 These rules decide how an operation that is not canceled ends:
 
 - when its request has `PrePostCommands` and the token the broker would run its processes with is elevated, such as when User Account Control is disabled, it runs no step and ends `Failed`, because the broker never runs a `Pre` or `Post` command with an elevated token;
-- when its request is an Update for which [CONTRACT.policy.md §managers](CONTRACT.policy.md#managers) has the broker check the recorded source, and the broker has not read records that all name its `Source.Name`, it runs no step and ends `Failed`;
+- when its request is an Update that has `Source` and for which [CONTRACT.policy.md §managers](CONTRACT.policy.md#managers) has the broker check the recorded source, and the broker has not read records that all name its `Source.Name`, it runs no step and ends `Failed`;
 - a failure to stop a process of `KillBeforeOperation` is ignored;
 - when the `Pre` command cannot be run, exits with a code other than 0 or runs too long, it runs no later step and ends `Failed`;
 - when the manager process cannot be launched or runs too long, it runs no later step and ends `Failed`;
@@ -438,6 +494,7 @@ For every operation it starts, the broker creates the pipe `\\.\pipe\` followed 
 The broker creates the pipe as the first instance of its name and allows no other instance, so creating it fails when another process created that name first.
 Any process of the operation owner's Windows user, the local system and members of the Administrators group can open the pipe, for reading only; another process of the same user can therefore read the operation's frames.
 The broker serves at most one connection on the pipe.
+For an operation started by a bypass request, the broker sends frames only on a connection from a process it authenticates ([§authentication](#authentication)) as the operation's owner ([§def-owner](#def-owner)), and closes any other connection without sending a frame; that connection is not the one it serves.
 The broker closes the channel only:
 
 - after sending `FINISH`;

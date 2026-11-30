@@ -1,4 +1,4 @@
-A policy decides which package installs, updates and uninstalls the broker runs for users, often with administrator rights.
+A policy decides which package installs, updates and uninstalls the broker runs at users' own request, often with administrator rights.
 It lets administrators hand routine software management to users without letting them install arbitrary software, such as malware from the internet.
 
 <a id="vocabulary"></a>
@@ -40,6 +40,12 @@ Elevation is a targeting choice, not an opt-in, and the format is neutral about 
 A source is where a package manager gets packages from, identified by the manager and the source's name, such as WinGet `winget`, PowerShell `PSGallery` or a Scoop bucket.
 Which sources a policy accepts is set by its trusted sources.
 *Avoid:* repository, feed, registry, bucket, except when quoting a specific manager.
+
+<a id="bypass-token"></a>
+### Bypass token
+
+A bypass token is the Agent's single-use authorization for one package operation that a DVLS administrator orders.
+*Avoid:* grant, grant token, remote grant, because an Allow rule `Grants` opt-ins.
 
 <a id="ownership"></a>
 ## Ownership of the meaning
@@ -115,6 +121,13 @@ Rules that silently never match uninstalls, and versioned Allow rules that impli
 The broker never runs pre/post commands for a request that runs elevated, whatever the policy grants and even in audit mode, because such a command is an arbitrary command run as administrator.
 An allowed request that asks for one runs nothing, and that refusal is not a decision.
 On a run as administrator, the broker resolves a source name only through machine-wide configuration, because a source is identified by its name and a name the user can redefine would point a trusted source at another server.
+
+<a id="remote-operations"></a>
+## Remote operations
+
+A policy lets users manage packages on their own; it does not govern an operation a DVLS administrator orders through the Agent, which carries a bypass token and skips the policy entirely.
+The administrator who orders it is the one who sets the policies, and having to update a policy before each remote operation would make central management cumbersome.
+The broker still refuses an unreadable remote request and keeps its broker limits, because the package id and source of a remote operation can come from the inventory the target user reports.
 
 <a id="warnings"></a>
 ## Warnings
