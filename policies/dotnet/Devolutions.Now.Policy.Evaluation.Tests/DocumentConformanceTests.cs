@@ -59,7 +59,7 @@ public sealed class DocumentConformanceTests(ITestOutputHelper output)
             }
         }
 
-        SortedSet<string> actual = [.. PolicyReader.Read(bytes).Errors.Select(Describe)];
+        List<string> actual = Sorted(PolicyReader.Read(bytes).Errors.Select(Describe));
 
         if (!testCase.TryGetProperty("expect", out JsonElement expect) || expect.ValueKind != JsonValueKind.Object)
         {
@@ -75,14 +75,14 @@ public sealed class DocumentConformanceTests(ITestOutputHelper output)
 
         if (members.Count == 1 && members.TryGetValue("errors", out JsonElement errors))
         {
-            SortedSet<string> expected = ParseErrors(errors);
-            return actual.SetEquals(expected) ? null : $"expected exactly {Format(expected)}, got {Format(actual)}";
+            List<string> expected = ParseErrors(errors);
+            return actual.SequenceEqual(expected) ? null : $"expected exactly the errors {Format(expected)}, got {Format(actual)}";
         }
 
         if (members.Count == 1 && members.TryGetValue("someOf", out JsonElement someOf))
         {
-            SortedSet<string> allowed = ParseErrors(someOf);
-            return actual.Count > 0 && actual.IsSubsetOf(allowed)
+            List<string> allowed = ParseErrors(someOf);
+            return actual.Count > 0 && actual.All(allowed.Contains)
                 ? null
                 : $"expected a non-empty subset of {Format(allowed)}, got {Format(actual)}";
         }
@@ -94,14 +94,21 @@ public sealed class DocumentConformanceTests(ITestOutputHelper output)
 
     private static string Format(IEnumerable<string> errors) => "[" + string.Join(", ", errors) + "]";
 
-    private static SortedSet<string> ParseErrors(JsonElement errors)
+    private static List<string> Sorted(IEnumerable<string> errors)
+    {
+        List<string> sorted = [.. errors];
+        sorted.Sort(StringComparer.Ordinal);
+        return sorted;
+    }
+
+    private static List<string> ParseErrors(JsonElement errors)
     {
         if (errors.ValueKind != JsonValueKind.Array)
         {
             throw new InvalidOperationException("the expected errors are not a list");
         }
 
-        SortedSet<string> parsed = [];
+        List<string> parsed = [];
         foreach (JsonElement error in errors.EnumerateArray())
         {
             string? code = error.ValueKind == JsonValueKind.Object ? ConformanceSuite.StringMember(error, "code") : null;
@@ -114,7 +121,7 @@ public sealed class DocumentConformanceTests(ITestOutputHelper output)
             parsed.Add($"{code} at \"{pointer}\"");
         }
 
-        return parsed;
+        return Sorted(parsed);
     }
 
     // oracle: policies/test-data/policy-conformance/README.md, "document keeps the case file's own spelling".

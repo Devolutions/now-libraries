@@ -330,7 +330,6 @@ internal static class PolicyGenerators
             optIns = optIns with { KillBeforeOperation = new KillBeforeOperation([]) };
         }
 
-
         return request with
         {
             Source = source is null ? request.Source : new RequestSource(source),

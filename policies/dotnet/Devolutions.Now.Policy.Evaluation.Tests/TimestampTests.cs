@@ -79,4 +79,39 @@ public sealed class TimestampTests
         Assert.Equal(Parse("2026-01-01T00:00:00Z"), Timestamp.FromDateTimeOffset(local));
         Assert.Equal(Parse("2026-01-01T00:00:00.0000001Z"), Timestamp.FromDateTimeOffset(local.AddTicks(1)));
     }
+
+    // oracle: DateTimeOffset has 100 ns ticks, so reading back drops what is below them; the instant is reported at offset zero.
+    [Theory]
+    [InlineData("2026-01-01T00:00:00Z", "2026-01-01T00:00:00.0000000+00:00")]
+    [InlineData("2026-01-01T01:30:00+01:30", "2026-01-01T00:00:00.0000000+00:00")]
+    [InlineData("2026-01-01T00:00:00.1234567Z", "2026-01-01T00:00:00.1234567+00:00")]
+    [InlineData("2026-01-01T00:00:00.123456789Z", "2026-01-01T00:00:00.1234567+00:00")]
+    [InlineData("2026-01-01T00:00:00.000000099Z", "2026-01-01T00:00:00.0000000+00:00")]
+    [InlineData("9999-12-31T23:59:59.999999999Z", "9999-12-31T23:59:59.9999999+00:00")]
+    [InlineData("0001-01-01T00:00:00Z", "0001-01-01T00:00:00.0000000+00:00")]
+    public void ToDateTimeOffsetTruncatesBelowOneHundredNanoseconds(string text, string expected)
+    {
+        DateTimeOffset value = Parse(text).ToDateTimeOffset();
+
+        Assert.Equal(DateTimeOffset.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), value);
+        Assert.Equal(TimeSpan.Zero, value.Offset);
+    }
+
+    // oracle: a Timestamp read from a DateTimeOffset gives the same instant back.
+    [Fact]
+    public void ToDateTimeOffsetUndoesFromDateTimeOffset()
+    {
+        var value = new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.FromHours(2)).AddTicks(1234567);
+
+        Assert.Equal(value, Timestamp.FromDateTimeOffset(value).ToDateTimeOffset());
+    }
+
+    // oracle: contract §timestamps allows an offset that puts the instant before year 1, which DateTimeOffset cannot hold.
+    [Fact]
+    public void ToDateTimeOffsetRejectsAnInstantOutsideItsRange()
+    {
+        Timestamp early = Parse("0001-01-01T00:00:00+23:59");
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => early.ToDateTimeOffset());
+    }
 }

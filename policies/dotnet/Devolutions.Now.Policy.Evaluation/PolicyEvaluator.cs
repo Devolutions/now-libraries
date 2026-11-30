@@ -20,7 +20,20 @@ public sealed record Decision(
     Check Check,
     IReadOnlyList<DecisionRule> Rules,
     IReadOnlyList<OptIn> OptIns,
-    bool Audited);
+    bool Audited)
+{
+    /// <summary>Returns whether <paramref name="other"/> has the same members, its lists compared by their entries.</summary>
+    public bool Equals(Decision? other)
+        => other is not null
+            && Outcome == other.Outcome
+            && Check == other.Check
+            && Audited == other.Audited
+            && ListEquality.Equal(Rules, other.Rules)
+            && ListEquality.Equal(OptIns, other.OptIns);
+
+    public override int GetHashCode()
+        => HashCode.Combine(Outcome, Check, Audited, ListEquality.Hash(Rules), ListEquality.Hash(OptIns));
+}
 
 /// <summary>Evaluates requests against policies (§evaluation).</summary>
 public static class PolicyEvaluator

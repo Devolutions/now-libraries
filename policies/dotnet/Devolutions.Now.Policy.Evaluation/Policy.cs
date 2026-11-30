@@ -17,6 +17,8 @@ public sealed class Policy
         PublishedAt = metadata.PublishedAt;
         ValidFrom = metadata.ValidFrom;
         ValidUntil = metadata.ValidUntil;
+        Description = metadata.Description;
+        SupportUrl = metadata.SupportUrl;
         AuditMode = auditMode;
         TrustedSources = trustedSources;
         Rules = rules;
@@ -39,6 +41,12 @@ public sealed class Policy
 
     /// <summary>Gets the end of the validity window, or null when it is open (§validity-window).</summary>
     public Timestamp? ValidUntil { get; }
+
+    /// <summary>Gets the <c>Description</c> of the document's metadata, or null when it has none.</summary>
+    public string? Description { get; }
+
+    /// <summary>Gets the <c>SupportUrl</c> of the document's metadata, or null when it has none.</summary>
+    public string? SupportUrl { get; }
 
     /// <summary>Gets whether audit mode is on (§audit-mode).</summary>
     public bool AuditMode { get; }
@@ -81,7 +89,9 @@ internal sealed record PolicyMetadata(
     int Revision,
     Timestamp PublishedAt,
     Timestamp? ValidFrom,
-    Timestamp? ValidUntil);
+    Timestamp? ValidUntil,
+    string? Description,
+    string? SupportUrl);
 
 /// <summary>A source selector (§source-selector).</summary>
 /// <param name="Manager">The manager the selector names.</param>

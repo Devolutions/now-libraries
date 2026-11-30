@@ -35,7 +35,8 @@ internal sealed class ConformanceSuite
     /// <summary>Gets one line per failure, naming the case.</summary>
     internal IReadOnlyList<string> Failures => _failures;
 
-    /// <summary>Finds <c>policies/test-data/policy-conformance</c> by walking up from the test assembly's directory.</summary>
+    /// <summary>Finds <c>policies/test-data/policy-conformance</c> by walking up from the test assembly's directory to the repository root, the first directory holding <c>.git</c>.</summary>
+    /// <remarks>It stops there so that a checkout above this repository never supplies the suite.</remarks>
     internal static string FindRoot()
     {
         for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
@@ -45,9 +46,15 @@ internal sealed class ConformanceSuite
             {
                 return candidate;
             }
+
+            string git = Path.Combine(directory.FullName, ".git");
+            if (Directory.Exists(git) || File.Exists(git))
+            {
+                break;
+            }
         }
 
-        throw new DirectoryNotFoundException("policies/test-data/policy-conformance is not above " + AppContext.BaseDirectory);
+        throw new DirectoryNotFoundException("policies/test-data/policy-conformance is not in the repository above " + AppContext.BaseDirectory);
     }
 
     /// <summary>Returns the exact text of the member <paramref name="key"/> of <paramref name="element"/>, as written in its file, or null when it is absent.</summary>

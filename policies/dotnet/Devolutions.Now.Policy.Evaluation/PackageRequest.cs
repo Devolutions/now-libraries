@@ -64,7 +64,13 @@ public sealed record CustomInstallLocation(string Path);
 
 /// <summary>Parameters the manager receives as they are.</summary>
 /// <param name="Values">1 to 64 strings of 1 to 512 bytes in UTF-8.</param>
-public sealed record CustomParameters(IReadOnlyList<string> Values);
+public sealed record CustomParameters(IReadOnlyList<string> Values)
+{
+    /// <summary>Returns whether <paramref name="other"/> has the same values in the same order.</summary>
+    public bool Equals(CustomParameters? other) => other is not null && ListEquality.Equal(Values, other.Values);
+
+    public override int GetHashCode() => ListEquality.Hash(Values);
+}
 
 /// <summary>Arguments the installer itself receives.</summary>
 /// <param name="Arguments">A string of 1 to 2048 bytes in UTF-8.</param>
@@ -78,7 +84,13 @@ public sealed record PrePostCommands(string? Pre = null, string? Post = null);
 
 /// <summary>Processes the broker stops before the manager process.</summary>
 /// <param name="Processes">1 to 64 image names of 1 to 128 bytes in UTF-8, without <c>*</c> or <c>?</c>.</param>
-public sealed record KillBeforeOperation(IReadOnlyList<string> Processes);
+public sealed record KillBeforeOperation(IReadOnlyList<string> Processes)
+{
+    /// <summary>Returns whether <paramref name="other"/> has the same processes in the same order.</summary>
+    public bool Equals(KillBeforeOperation? other) => other is not null && ListEquality.Equal(Processes, other.Processes);
+
+    public override int GetHashCode() => ListEquality.Hash(Processes);
+}
 
 /// <summary>The request is not well-formed under the wire contract, so it gets no decision (§request-input).</summary>
 /// <remarks>The contract leaves the form of an evaluator's report of such a request to the implementation, and this exception is the form this package gives it (§error).</remarks>

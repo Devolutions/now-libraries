@@ -14,7 +14,7 @@
     <PackageId>Devolutions.Now.Policy.Evaluation</PackageId>
     <Version>0.0.0.0</Version>
     <AssemblyTitle>Devolutions NOW policy evaluation</AssemblyTitle>
-    <Description>Reads and validates format 2.x policy documents for Devolutions Agent NOW policies.</Description>
+    <Description>Reads and validates format 2.x policy documents for Devolutions Agent NOW policies, and evaluates package requests against them.</Description>
     <Authors>Devolutions Inc.</Authors>
     <Copyright>© Devolutions Inc. All rights reserved.</Copyright>
     <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>

@@ -32,10 +32,10 @@ internal sealed class JsonValue
     internal string Text { get; private init; } = string.Empty;
 
     /// <summary>Gets the elements of an array.</summary>
-    internal List<JsonValue> Elements { get; private init; } = [];
+    internal IReadOnlyList<JsonValue> Elements { get; private init; } = [];
 
     /// <summary>Gets the members of an object in document order, repeated keys included.</summary>
-    internal List<JsonMember> Members { get; private init; } = [];
+    internal IReadOnlyList<JsonMember> Members { get; private init; } = [];
 
     internal static JsonValue Null() => new(JsonKind.Null);
 

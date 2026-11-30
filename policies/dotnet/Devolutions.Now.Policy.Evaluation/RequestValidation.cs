@@ -170,12 +170,12 @@ internal static class RequestValidation
         for (int i = 0; i < text.Length; i++)
         {
             char c = text[i];
-            if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            if (c is >= (char)0xD800 and <= (char)0xDBFF && i + 1 < text.Length && text[i + 1] is >= (char)0xDC00 and <= (char)0xDFFF)
             {
                 bytes += 4;
                 i++;
             }
-            else if (char.IsSurrogate(c))
+            else if (c is >= (char)0xD800 and <= (char)0xDFFF)
             {
                 return -1;
             }

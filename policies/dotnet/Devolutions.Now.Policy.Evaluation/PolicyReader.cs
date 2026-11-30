@@ -342,18 +342,11 @@ public static class PolicyReader
                 }
             }
 
-            if (metadata.Get("Description") is { } description)
-            {
-                AsString(description);
-            }
-
-            if (metadata.Get("SupportUrl") is { } supportUrl)
-            {
-                NonEmptyString(supportUrl);
-            }
+            string? descriptionText = metadata.Get("Description") is { } description ? AsString(description) : null;
+            string? supportUrlText = metadata.Get("SupportUrl") is { } supportUrl ? NonEmptyString(supportUrl) : null;
 
             return id is not null && publisher is not null && revision is { } r && publishedAt is { } published
-                ? new PolicyMetadata(id, publisher, r, published, validFrom, validUntil)
+                ? new PolicyMetadata(id, publisher, r, published, validFrom, validUntil, descriptionText, supportUrlText)
                 : null;
         }
 

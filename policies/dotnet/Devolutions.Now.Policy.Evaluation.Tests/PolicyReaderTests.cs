@@ -58,4 +58,39 @@ public sealed class PolicyReaderTests
         Assert.Null(result.Policy);
         Assert.Equal([new ValidationError(ErrorCode.WrongType, "/Metadata")], result.Errors);
     }
+
+    // oracle: contract §metadata; Description and SupportUrl are optional text, reported as written.
+    [Fact]
+    public void DescriptionAndSupportUrlAreExposedWhenPresent()
+    {
+        const string Document = """
+            {"PolicyFormatVersion": "2.0.0",
+             "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z",
+                          "Description": "Tools for the team", "SupportUrl": "https://support.example.com/help"},
+             "TrustedSources": [], "Rules": []}
+            """;
+
+        Policy policy = PolicyReader.Read(Encoding.UTF8.GetBytes(Document)).Policy!;
+
+        Assert.Equal("Tools for the team", policy.Description);
+        Assert.Equal("https://support.example.com/help", policy.SupportUrl);
+    }
+
+    // oracle: contract §metadata; an empty Description is valid and is not the same as an absent one.
+    [Fact]
+    public void EmptyDescriptionIsKeptAndAbsentOnesAreNull()
+    {
+        const string Empty = """
+            {"PolicyFormatVersion": "2.0.0",
+             "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z", "Description": ""},
+             "TrustedSources": [], "Rules": []}
+            """;
+
+        Assert.Equal(string.Empty, PolicyReader.Read(Encoding.UTF8.GetBytes(Empty)).Policy!.Description);
+
+        Policy absent = PolicyReader.Read(Encoding.UTF8.GetBytes(Minimal)).Policy!;
+
+        Assert.Null(absent.Description);
+        Assert.Null(absent.SupportUrl);
+    }
 }
