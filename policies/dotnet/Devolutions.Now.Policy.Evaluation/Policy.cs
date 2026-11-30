@@ -129,7 +129,11 @@ internal sealed record Selection(
     VersionCondition? Version,
     IReadOnlyList<Scope>? Scopes,
     IReadOnlyList<Architecture>? Architectures,
-    Elevation? Elevation);
+    Elevation? Elevation)
+{
+    /// <summary>The selection <c>{}</c>, which places no constraint.</summary>
+    internal static Selection Empty { get; } = new(null, null, null, null, null, null, null);
+}
 
 /// <summary>A version condition (§version-condition).</summary>
 internal sealed record VersionCondition(PolicyVersion? Minimum, PolicyVersion? Maximum, bool ExcludePrerelease);

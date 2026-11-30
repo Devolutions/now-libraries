@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Devolutions.Now.Policy.Evaluation;
 
 /// <summary>The level of a risk warning (§risk-guidance).</summary>
@@ -58,9 +60,9 @@ public enum RiskKind
 }
 
 /// <summary>A risk warning about a valid policy (§risk-guidance).</summary>
-/// <param name="Level">The level of the row, one lower for a grant or an Allow rule whose <c>Select</c> has <c>Elevation: NonElevated</c>.</param>
+/// <param name="Level">The level of the row, one lower, never below Low, for a grant or an Allow rule whose <c>Select</c> has <c>Elevation: NonElevated</c>.</param>
 /// <param name="Kind">The row.</param>
-/// <param name="Pointer">The RFC 6901 JSON Pointer to the construct: a grant key, a trusted-source entry, a rule, <c>/Enforcement/AuditMode</c>, or <c>/Metadata</c> for a missing <c>ValidUntil</c>.</param>
+/// <param name="Pointer">The RFC 6901 JSON Pointer to the construct: a grant key, a trusted-source entry, a rule, <c>/Enforcement/AuditMode</c>, or <c>/Metadata/ValidUntil</c> for a missing <c>ValidUntil</c>.</param>
 public readonly record struct RiskWarning(RiskLevel Level, RiskKind Kind, string Pointer);
 
 /// <summary>Finds the constructs of a policy that the risk guidance of the contract warns about (§risk-guidance).</summary>
@@ -69,7 +71,7 @@ public static class RiskGuidance
     /// <summary>Returns the warnings of a valid policy.</summary>
     /// <param name="policy">The policy.</param>
     /// <returns>
-    /// The warnings in the order of the top-level keys <c>Metadata</c>, <c>Enforcement</c>, <c>TrustedSources</c> and <c>Rules</c>, each list in document order, and for a rule its own rows before its grants.
+    /// The warnings in the order of the top-level keys <c>Metadata</c>, <c>Enforcement</c>, <c>TrustedSources</c> and <c>Rules</c>, each list in document order, and for a rule its own rows before its grants, which come in the order of the opt-ins table of §opt-ins whatever the order of the keys in the document.
     /// </returns>
     public static IReadOnlyList<RiskWarning> Evaluate(Policy policy)
     {
@@ -79,7 +81,7 @@ public static class RiskGuidance
 
         if (policy.ValidUntil is null)
         {
-            warnings.Add(new RiskWarning(RiskLevel.Low, RiskKind.NoValidUntil, "/Metadata"));
+            warnings.Add(new RiskWarning(RiskLevel.Low, RiskKind.NoValidUntil, "/Metadata/ValidUntil"));
         }
 
         if (policy.AuditMode)
@@ -114,69 +116,72 @@ public static class RiskGuidance
     {
         bool nonElevated = rule.Select.Elevation == Elevation.NonElevated;
 
-        foreach (RiskKind kind in Readings.RuleRows(rule.Select))
+        foreach ((RiskLevel level, RiskKind kind) in Readings.RuleRows(rule.Select))
         {
-            RiskLevel level = kind == RiskKind.AllowRuleSelectsEverything ? RiskLevel.High : RiskLevel.Medium;
             warnings.Add(new RiskWarning(Lowered(level, nonElevated), kind, rulePointer));
         }
 
-        foreach (OptInPatterns grant in rule.OptIns ?? [])
+        // OptIn declares its members in the order of the §opt-ins table, and the sort is stable.
+        foreach (OptInPatterns grant in (rule.OptIns ?? []).OrderBy(static grant => grant.OptIn))
         {
-            if (GrantRow(grant) is { } row)
+            foreach ((RiskLevel level, RiskKind kind) in GrantRows(grant))
             {
-                warnings.Add(new RiskWarning(Lowered(row.Level, nonElevated), row.Kind, $"{rulePointer}/Grants/{ClosedSet.NameOf(grant.OptIn)}"));
+                warnings.Add(new RiskWarning(Lowered(level, nonElevated), kind, $"{rulePointer}/Grants/{ClosedSet.NameOf(grant.OptIn)}"));
             }
         }
     }
 
-    private static (RiskLevel Level, RiskKind Kind)? GrantRow(OptInPatterns grant) => grant.OptIn switch
+    private static IEnumerable<(RiskLevel Level, RiskKind Kind)> GrantRows(OptInPatterns grant) => grant.OptIn switch
     {
-        OptIn.PrePostCommands => (RiskLevel.High, RiskKind.GrantPrePostCommands),
-        OptIn.InstallerArguments => (RiskLevel.High, RiskKind.GrantInstallerArguments),
-        OptIn.SkipHashCheck => (RiskLevel.High, RiskKind.GrantSkipHashCheck),
-        OptIn.Interactive => (RiskLevel.High, RiskKind.GrantInteractive),
-        OptIn.CustomParameters => Readings.HasAnyPattern(grant)
-            ? (RiskLevel.High, RiskKind.GrantCustomParametersAny)
-            : (RiskLevel.Medium, RiskKind.GrantCustomParametersPatterns),
-        OptIn.CustomInstallLocation => (RiskLevel.Medium, RiskKind.GrantCustomInstallLocation),
-        OptIn.KillBeforeOperation => (RiskLevel.Medium, RiskKind.GrantKillBeforeOperation),
-        OptIn.UninstallPrevious or OptIn.NoUpgrade => (RiskLevel.Low, RiskKind.GrantUninstallPreviousOrNoUpgrade),
-        _ => null,
+        OptIn.PrePostCommands => [(RiskLevel.High, RiskKind.GrantPrePostCommands)],
+        OptIn.InstallerArguments => [(RiskLevel.High, RiskKind.GrantInstallerArguments)],
+        OptIn.SkipHashCheck => [(RiskLevel.High, RiskKind.GrantSkipHashCheck)],
+        OptIn.Interactive => [(RiskLevel.High, RiskKind.GrantInteractive)],
+        OptIn.CustomParameters => Readings.CustomParametersRows(grant),
+        OptIn.CustomInstallLocation => [(RiskLevel.Medium, RiskKind.GrantCustomInstallLocation)],
+        OptIn.KillBeforeOperation => [(RiskLevel.Medium, RiskKind.GrantKillBeforeOperation)],
+        OptIn.UninstallPrevious or OptIn.NoUpgrade => [(RiskLevel.Low, RiskKind.GrantUninstallPreviousOrNoUpgrade)],
+        _ => throw new UnreachableException(),
     };
 
     private static RiskLevel Lowered(RiskLevel level, bool nonElevated)
         => nonElevated && level > RiskLevel.Low ? level - 1 : level;
 
-    /// <summary>
-    /// The readings of §risk-guidance that its text leaves open.
-    /// Each rests on the sentence "Each row that a construct matches gives one warning at the row's level."
-    /// </summary>
+    /// <summary>The readings of §risk-guidance that its text leaves open; each is answered in one place.</summary>
     private static class Readings
     {
         /// <summary>
-        /// Whether a <c>CustomParameters</c> grant is the "with the pattern <c>*</c>" row: at least one pattern is made only of <c>*</c>.
-        /// "With other patterns" then means none of the patterns is, so such a grant matches the High row only and not the Medium row.
+        /// The rows a <c>CustomParameters</c> grant matches.
+        /// Reading: "A pattern `*` means a pattern made only of `*` characters." and the rows "with the pattern `*`" and "with other patterns".
+        /// A grant with at least one such pattern matches the High row only, since the Medium row is read as "with no such pattern".
         /// </summary>
-        internal static bool HasAnyPattern(OptInPatterns grant) => grant.Patterns.Any(static pattern => pattern.Length > 0 && pattern.All(static c => c == '*'));
+        internal static IEnumerable<(RiskLevel Level, RiskKind Kind)> CustomParametersRows(OptInPatterns grant)
+            => grant.Patterns.Any(static pattern => pattern.All(static c => c == '*'))
+                ? [(RiskLevel.High, RiskKind.GrantCustomParametersAny)]
+                : [(RiskLevel.Medium, RiskKind.GrantCustomParametersPatterns)];
 
         /// <summary>
-        /// Whether a rule is checked at all: a disabled rule (<c>Enabled: false</c>) warns like an enabled one, because no row excludes it.
+        /// Whether a rule is checked at all.
+        /// Reading: "A rule whose `Enabled` is `false` is never applicable." (§rules) says what a disabled rule does to a request, while "Each row that a construct matches gives one warning at the row's level."
+        /// speaks of constructs, and no row excludes a disabled rule, so a disabled rule warns like an enabled one.
         /// </summary>
         internal static bool RuleWarns(Rule rule) => true;
 
         /// <summary>
-        /// The rows an Allow rule's <c>Select</c> matches: <c>{}</c> is also an Allow rule without <c>Packages</c>, so it matches both rows and gets both warnings.
+        /// The rows an Allow rule's <c>Select</c> matches.
+        /// Reading: "Each row that a construct matches gives one warning at the row's level."
+        /// <c>{}</c> is also an Allow rule without <c>Packages</c>, so it matches both rows and gets both warnings.
         /// </summary>
-        internal static IEnumerable<RiskKind> RuleRows(Selection select)
+        internal static IEnumerable<(RiskLevel Level, RiskKind Kind)> RuleRows(Selection select)
         {
-            if (select == new Selection(null, null, null, null, null, null, null))
+            if (select == Selection.Empty)
             {
-                yield return RiskKind.AllowRuleSelectsEverything;
+                yield return (RiskLevel.High, RiskKind.AllowRuleSelectsEverything);
             }
 
             if (select.Packages is null)
             {
-                yield return RiskKind.AllowRuleWithoutPackages;
+                yield return (RiskLevel.Medium, RiskKind.AllowRuleWithoutPackages);
             }
         }
     }

@@ -32,101 +32,93 @@ public sealed class RiskGuidanceTests
         return RiskGuidance.Evaluate(result.Policy);
     }
 
-    public static TheoryData<string, string, RiskWarning> GrantRows => new()
+    public static TheoryData<string, RiskWarning> GrantRows => new()
     {
         // oracle: contract §risk-guidance, table row "a grant of PrePostCommands" (High).
-        { "PrePostCommands", """ "PrePostCommands": {} """, new(RiskLevel.High, RiskKind.GrantPrePostCommands, "/Rules/0/Grants/PrePostCommands") },
+        { """ "PrePostCommands": {} """, new(RiskLevel.High, RiskKind.GrantPrePostCommands, "/Rules/0/Grants/PrePostCommands") },
         // oracle: contract §risk-guidance, table row "a grant of InstallerArguments" (High).
-        { "InstallerArguments", """ "InstallerArguments": {} """, new(RiskLevel.High, RiskKind.GrantInstallerArguments, "/Rules/0/Grants/InstallerArguments") },
+        { """ "InstallerArguments": {} """, new(RiskLevel.High, RiskKind.GrantInstallerArguments, "/Rules/0/Grants/InstallerArguments") },
         // oracle: contract §risk-guidance, table row "a grant of SkipHashCheck" (High).
-        { "SkipHashCheck", """ "SkipHashCheck": {} """, new(RiskLevel.High, RiskKind.GrantSkipHashCheck, "/Rules/0/Grants/SkipHashCheck") },
+        { """ "SkipHashCheck": {} """, new(RiskLevel.High, RiskKind.GrantSkipHashCheck, "/Rules/0/Grants/SkipHashCheck") },
         // oracle: contract §risk-guidance, table row "a grant of Interactive" (High).
-        { "Interactive", """ "Interactive": {} """, new(RiskLevel.High, RiskKind.GrantInteractive, "/Rules/0/Grants/Interactive") },
+        { """ "Interactive": {} """, new(RiskLevel.High, RiskKind.GrantInteractive, "/Rules/0/Grants/Interactive") },
         // oracle: contract §risk-guidance, table row "a CustomParameters grant with the pattern *" (High).
-        { "CustomParameters *", """ "CustomParameters": {"Patterns": ["*"]} """, new(RiskLevel.High, RiskKind.GrantCustomParametersAny, "/Rules/0/Grants/CustomParameters") },
+        { """ "CustomParameters": {"Patterns": ["*"]} """, new(RiskLevel.High, RiskKind.GrantCustomParametersAny, "/Rules/0/Grants/CustomParameters") },
         // oracle: contract §risk-guidance, table row "a CustomParameters grant with other patterns" (Medium).
-        { "CustomParameters other", """ "CustomParameters": {"Patterns": ["--quiet"]} """, new(RiskLevel.Medium, RiskKind.GrantCustomParametersPatterns, "/Rules/0/Grants/CustomParameters") },
+        { """ "CustomParameters": {"Patterns": ["--quiet"]} """, new(RiskLevel.Medium, RiskKind.GrantCustomParametersPatterns, "/Rules/0/Grants/CustomParameters") },
         // oracle: contract §risk-guidance, table row "a grant of CustomInstallLocation" (Medium).
-        { "CustomInstallLocation", """ "CustomInstallLocation": {"Patterns": ["C:\\Tools\\*"]} """, new(RiskLevel.Medium, RiskKind.GrantCustomInstallLocation, "/Rules/0/Grants/CustomInstallLocation") },
+        { """ "CustomInstallLocation": {"Patterns": ["C:\\Tools\\*"]} """, new(RiskLevel.Medium, RiskKind.GrantCustomInstallLocation, "/Rules/0/Grants/CustomInstallLocation") },
         // oracle: contract §risk-guidance, table row "a grant of KillBeforeOperation" (Medium).
-        { "KillBeforeOperation", """ "KillBeforeOperation": {} """, new(RiskLevel.Medium, RiskKind.GrantKillBeforeOperation, "/Rules/0/Grants/KillBeforeOperation") },
+        { """ "KillBeforeOperation": {} """, new(RiskLevel.Medium, RiskKind.GrantKillBeforeOperation, "/Rules/0/Grants/KillBeforeOperation") },
         // oracle: contract §risk-guidance, table row "a grant of UninstallPrevious or NoUpgrade" (Low).
-        { "UninstallPrevious", """ "UninstallPrevious": {} """, new(RiskLevel.Low, RiskKind.GrantUninstallPreviousOrNoUpgrade, "/Rules/0/Grants/UninstallPrevious") },
+        { """ "UninstallPrevious": {} """, new(RiskLevel.Low, RiskKind.GrantUninstallPreviousOrNoUpgrade, "/Rules/0/Grants/UninstallPrevious") },
         // oracle: contract §risk-guidance, table row "a grant of UninstallPrevious or NoUpgrade" (Low).
-        { "NoUpgrade", """ "NoUpgrade": {} """, new(RiskLevel.Low, RiskKind.GrantUninstallPreviousOrNoUpgrade, "/Rules/0/Grants/NoUpgrade") },
+        { """ "NoUpgrade": {} """, new(RiskLevel.Low, RiskKind.GrantUninstallPreviousOrNoUpgrade, "/Rules/0/Grants/NoUpgrade") },
     };
 
     [Theory]
     [MemberData(nameof(GrantRows))]
-    public void GrantGivesItsRowAtTheRowsLevel(string name, string grants, RiskWarning expected)
+    public void GrantGivesItsRowAtTheRowsLevel(string grants, RiskWarning expected)
     {
-        Assert.NotNull(name);
-
         Assert.Equal([expected], Warnings(Document(AllowRule(Reviewed, grants))));
     }
 
-    public static TheoryData<string, string, string, RiskWarning> LoweredRows => new()
+    public static TheoryData<string, string, RiskWarning> LoweredRows => new()
     {
         // oracle: contract §risk-guidance, "one level lower ... when its Select has Elevation: NonElevated"; a High grant row becomes Medium.
-        { "High to Medium", """ "Packages": ["a"], "Elevation": "NonElevated" """, """ "PrePostCommands": {} """, new(RiskLevel.Medium, RiskKind.GrantPrePostCommands, "/Rules/0/Grants/PrePostCommands") },
+        { """ "Packages": ["a"], "Elevation": "NonElevated" """, """ "PrePostCommands": {} """, new(RiskLevel.Medium, RiskKind.GrantPrePostCommands, "/Rules/0/Grants/PrePostCommands") },
         // oracle: contract §risk-guidance, same sentence; a Medium grant row becomes Low.
-        { "Medium to Low", """ "Packages": ["a"], "Elevation": "NonElevated" """, """ "KillBeforeOperation": {} """, new(RiskLevel.Low, RiskKind.GrantKillBeforeOperation, "/Rules/0/Grants/KillBeforeOperation") },
+        { """ "Packages": ["a"], "Elevation": "NonElevated" """, """ "KillBeforeOperation": {} """, new(RiskLevel.Low, RiskKind.GrantKillBeforeOperation, "/Rules/0/Grants/KillBeforeOperation") },
         // oracle: contract §risk-guidance, same sentence, "never below Low"; a Low grant row stays Low.
-        { "Low stays Low", """ "Packages": ["a"], "Elevation": "NonElevated" """, """ "NoUpgrade": {} """, new(RiskLevel.Low, RiskKind.GrantUninstallPreviousOrNoUpgrade, "/Rules/0/Grants/NoUpgrade") },
+        { """ "Packages": ["a"], "Elevation": "NonElevated" """, """ "NoUpgrade": {} """, new(RiskLevel.Low, RiskKind.GrantUninstallPreviousOrNoUpgrade, "/Rules/0/Grants/NoUpgrade") },
         // oracle: contract §risk-guidance, same sentence; the CustomParameters row with * is High, so it becomes Medium.
-        { "CustomParameters * to Medium", """ "Packages": ["a"], "Elevation": "NonElevated" """, """ "CustomParameters": {"Patterns": ["*"]} """, new(RiskLevel.Medium, RiskKind.GrantCustomParametersAny, "/Rules/0/Grants/CustomParameters") },
+        { """ "Packages": ["a"], "Elevation": "NonElevated" """, """ "CustomParameters": {"Patterns": ["*"]} """, new(RiskLevel.Medium, RiskKind.GrantCustomParametersAny, "/Rules/0/Grants/CustomParameters") },
         // oracle: contract §risk-guidance, same sentence; an Elevated rule is not lowered.
-        { "Elevated is not lowered", """ "Packages": ["a"], "Elevation": "Elevated" """, """ "PrePostCommands": {} """, new(RiskLevel.High, RiskKind.GrantPrePostCommands, "/Rules/0/Grants/PrePostCommands") },
+        { """ "Packages": ["a"], "Elevation": "Elevated" """, """ "PrePostCommands": {} """, new(RiskLevel.High, RiskKind.GrantPrePostCommands, "/Rules/0/Grants/PrePostCommands") },
     };
 
     [Theory]
     [MemberData(nameof(LoweredRows))]
-    public void NonElevatedRuleLowersGrantRowsOneLevelNeverBelowLow(string name, string select, string grants, RiskWarning expected)
+    public void NonElevatedRuleLowersGrantRowsOneLevelNeverBelowLow(string select, string grants, RiskWarning expected)
     {
-        Assert.NotNull(name);
-
         Assert.Equal([expected], Warnings(Document(AllowRule(select, grants))));
     }
 
-    public static TheoryData<string, string, RiskWarning[]> RuleRows => new()
+    public static TheoryData<string, RiskWarning[]> RuleRows => new()
     {
         // oracle: contract §risk-guidance, table row "an Allow rule without Packages" (Medium).
-        { "without Packages", """ "Operations": ["Install"] """, [new(RiskLevel.Medium, RiskKind.AllowRuleWithoutPackages, "/Rules/0")] },
+        { """ "Operations": ["Install"] """, [new(RiskLevel.Medium, RiskKind.AllowRuleWithoutPackages, "/Rules/0")] },
         // oracle: contract §risk-guidance, rows "an Allow rule whose Select is {}" (High) and "without Packages" (Medium), the third reading: {} matches both rows.
-        { "empty Select", string.Empty, [new(RiskLevel.High, RiskKind.AllowRuleSelectsEverything, "/Rules/0"), new(RiskLevel.Medium, RiskKind.AllowRuleWithoutPackages, "/Rules/0")] },
+        { string.Empty, [new(RiskLevel.High, RiskKind.AllowRuleSelectsEverything, "/Rules/0"), new(RiskLevel.Medium, RiskKind.AllowRuleWithoutPackages, "/Rules/0")] },
         // oracle: contract §risk-guidance, row "without Packages" (Medium) lowered by Elevation: NonElevated to Low.
-        { "without Packages, NonElevated", """ "Elevation": "NonElevated" """, [new(RiskLevel.Low, RiskKind.AllowRuleWithoutPackages, "/Rules/0")] },
+        { """ "Elevation": "NonElevated" """, [new(RiskLevel.Low, RiskKind.AllowRuleWithoutPackages, "/Rules/0")] },
         // oracle: contract §risk-guidance, row "without Packages" (Medium) is not met by a rule with Packages.
-        { "with Packages", """ "Packages": ["a"] """, [] },
+        { """ "Packages": ["a"] """, [] },
     };
 
     [Theory]
     [MemberData(nameof(RuleRows))]
-    public void AllowRuleGivesItsRows(string name, string select, RiskWarning[] expected)
+    public void AllowRuleGivesItsRows(string select, RiskWarning[] expected)
     {
-        Assert.NotNull(name);
-
         Assert.Equal(expected, Warnings(Document(AllowRule(select))));
     }
 
-    public static TheoryData<string, string, RiskWarning[]> CustomParameterReadings => new()
+    public static TheoryData<string, RiskWarning[]> CustomParameterReadings => new()
     {
         // oracle: contract §risk-guidance, first reading: a grant with a * pattern among others gives the High row only.
-        { "* among others", """ "Patterns": ["--quiet", "*"] """, [new(RiskLevel.High, RiskKind.GrantCustomParametersAny, "/Rules/0/Grants/CustomParameters")] },
+        { """ "Patterns": ["--quiet", "*"] """, [new(RiskLevel.High, RiskKind.GrantCustomParametersAny, "/Rules/0/Grants/CustomParameters")] },
         // oracle: contract §risk-guidance, "A pattern * means a pattern made only of * characters"; ** is such a pattern.
-        { "**", """ "Patterns": ["**"] """, [new(RiskLevel.High, RiskKind.GrantCustomParametersAny, "/Rules/0/Grants/CustomParameters")] },
+        { """ "Patterns": ["**"] """, [new(RiskLevel.High, RiskKind.GrantCustomParametersAny, "/Rules/0/Grants/CustomParameters")] },
         // oracle: contract §risk-guidance, same sentence; a pattern with a * and other characters is not a * pattern.
-        { "--x*", """ "Patterns": ["--x*"] """, [new(RiskLevel.Medium, RiskKind.GrantCustomParametersPatterns, "/Rules/0/Grants/CustomParameters")] },
+        { """ "Patterns": ["--x*"] """, [new(RiskLevel.Medium, RiskKind.GrantCustomParametersPatterns, "/Rules/0/Grants/CustomParameters")] },
         // oracle: contract §risk-guidance, same sentence; a * in Except is not a granted pattern.
-        { "* only in Except", """ "Patterns": ["--x"], "Except": ["*"] """, [new(RiskLevel.Medium, RiskKind.GrantCustomParametersPatterns, "/Rules/0/Grants/CustomParameters")] },
+        { """ "Patterns": ["--x"], "Except": ["*"] """, [new(RiskLevel.Medium, RiskKind.GrantCustomParametersPatterns, "/Rules/0/Grants/CustomParameters")] },
     };
 
     [Theory]
     [MemberData(nameof(CustomParameterReadings))]
-    public void CustomParametersGrantGivesOneWarning(string name, string grant, RiskWarning[] expected)
+    public void CustomParametersGrantGivesOneWarning(string grant, RiskWarning[] expected)
     {
-        Assert.NotNull(name);
-
         Assert.Equal(expected, Warnings(Document(AllowRule(Reviewed, "\"CustomParameters\": { " + grant + " }"))));
     }
 
@@ -147,20 +139,18 @@ public sealed class RiskGuidanceTests
             Warnings(Document(rule)));
     }
 
-    public static TheoryData<string, string> DenyRules => new()
+    public static TheoryData<string> DenyRules => new()
     {
         // oracle: contract §risk-guidance, rows about "an Allow rule"; a Deny rule without Packages and with an empty Select is not one.
-        { "empty Select", """{"Id": "r", "Decision": "Deny", "Select": {}}""" },
+        { """{"Id": "r", "Decision": "Deny", "Select": {}}""" },
         // oracle: contract §grants, Grants belong to Allow rules; a Deny rule's Forbids are not grants and match no row.
-        { "Forbids", """{"Id": "r", "Decision": "Deny", "Select": {"Packages": ["a"]}, "Forbids": {"PrePostCommands": {}, "SkipHashCheck": {}}}""" },
+        { """{"Id": "r", "Decision": "Deny", "Select": {"Packages": ["a"]}, "Forbids": {"PrePostCommands": {}, "SkipHashCheck": {}}}""" },
     };
 
     [Theory]
     [MemberData(nameof(DenyRules))]
-    public void DenyRuleNeverWarns(string name, string rule)
+    public void DenyRuleNeverWarns(string rule)
     {
-        Assert.NotNull(name);
-
         Assert.Empty(Warnings(Document(rule)));
     }
 
@@ -181,7 +171,7 @@ public sealed class RiskGuidanceTests
     {
         Assert.Equal(
             [
-                new RiskWarning(RiskLevel.Low, RiskKind.NoValidUntil, "/Metadata"),
+                new RiskWarning(RiskLevel.Low, RiskKind.NoValidUntil, "/Metadata/ValidUntil"),
                 new RiskWarning(RiskLevel.High, RiskKind.AuditModeOn, "/Enforcement/AuditMode"),
             ],
             Warnings(Document(string.Empty, auditMode: true, validUntil: false)));
@@ -202,7 +192,7 @@ public sealed class RiskGuidanceTests
 
         Assert.Equal(
             [
-                new RiskWarning(RiskLevel.Low, RiskKind.NoValidUntil, "/Metadata"),
+                new RiskWarning(RiskLevel.Low, RiskKind.NoValidUntil, "/Metadata/ValidUntil"),
                 new RiskWarning(RiskLevel.High, RiskKind.AuditModeOn, "/Enforcement/AuditMode"),
                 new RiskWarning(RiskLevel.High, RiskKind.TrustedAnySourceScoop, "/TrustedSources/0"),
                 new RiskWarning(RiskLevel.Medium, RiskKind.TrustedAnySourceOther, "/TrustedSources/1"),
@@ -210,7 +200,7 @@ public sealed class RiskGuidanceTests
             Warnings(Document(rule, """{"Manager": "Scoop", "AnySource": true}, {"Manager": "Winget", "AnySource": true}""", auditMode: true, validUntil: false)));
     }
 
-    // oracle: contract §risk-guidance, "Each row that a construct matches gives one warning"; warnings come in document order: Metadata, Enforcement, TrustedSources, then each rule with its own rows before its grants.
+    // oracle: the Evaluate doc comment: Metadata, Enforcement, TrustedSources, then each rule with its own rows before its grants.
     [Fact]
     public void WarningsComeInDocumentOrder()
     {
@@ -218,14 +208,31 @@ public sealed class RiskGuidanceTests
 
         Assert.Equal(
             [
-                new RiskWarning(RiskLevel.Low, RiskKind.NoValidUntil, "/Metadata"),
+                new RiskWarning(RiskLevel.Low, RiskKind.NoValidUntil, "/Metadata/ValidUntil"),
                 new RiskWarning(RiskLevel.High, RiskKind.AuditModeOn, "/Enforcement/AuditMode"),
                 new RiskWarning(RiskLevel.Medium, RiskKind.TrustedAnySourceOther, "/TrustedSources/0"),
-                new RiskWarning(RiskLevel.Low, RiskKind.GrantUninstallPreviousOrNoUpgrade, "/Rules/0/Grants/NoUpgrade"),
                 new RiskWarning(RiskLevel.High, RiskKind.GrantSkipHashCheck, "/Rules/0/Grants/SkipHashCheck"),
+                new RiskWarning(RiskLevel.Low, RiskKind.GrantUninstallPreviousOrNoUpgrade, "/Rules/0/Grants/NoUpgrade"),
                 new RiskWarning(RiskLevel.High, RiskKind.AllowRuleSelectsEverything, "/Rules/1"),
                 new RiskWarning(RiskLevel.Medium, RiskKind.AllowRuleWithoutPackages, "/Rules/1"),
             ],
             Warnings(Document(rules, """{"Manager": "Winget", "AnySource": true}""", auditMode: true, validUntil: false)));
+    }
+
+    // oracle: the Evaluate doc comment: a rule's grants come in the order of the opt-ins table of §opt-ins, whatever the order of the keys.
+    [Fact]
+    public void GrantsComeInOptInTableOrderWhateverTheKeyOrder()
+    {
+        string forward = Document(AllowRule(Reviewed, """ "Interactive": {}, "NoUpgrade": {}, "PrePostCommands": {} """));
+        string reversed = Document(AllowRule(Reviewed, """ "PrePostCommands": {}, "NoUpgrade": {}, "Interactive": {} """));
+
+        RiskWarning[] expected =
+        [
+            new(RiskLevel.High, RiskKind.GrantInteractive, "/Rules/0/Grants/Interactive"),
+            new(RiskLevel.High, RiskKind.GrantPrePostCommands, "/Rules/0/Grants/PrePostCommands"),
+            new(RiskLevel.Low, RiskKind.GrantUninstallPreviousOrNoUpgrade, "/Rules/0/Grants/NoUpgrade"),
+        ];
+        Assert.Equal(expected, Warnings(forward));
+        Assert.Equal(expected, Warnings(reversed));
     }
 }
