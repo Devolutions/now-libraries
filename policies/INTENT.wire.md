@@ -27,6 +27,16 @@ A request carries no field without an effect on what the broker runs, so that it
 A policy that replaces the active policy with the same `Id` has a higher `Revision`, so that a stale push cannot silently undo a newer policy.
 A policy with another `Id` may replace it.
 
+<a id="bypass"></a>
+## Bypass route
+
+A bypass operation has a 2.0 route of its own, so that dropping the earlier routes does not drop remote package management, and so that its request is typed for what a remote operation may ask.
+A bypass request is a 2.0 package request loosened only where remote use needs it: it may leave the source to the manager's default, and an uninstall names none, because the inventory DVLS selects from does not always name a package's source.
+A bypass response carries no decision and no policy identity, because no policy decided it.
+A bypass token authorizes exactly one operation: the broker runs the request the token binds, as the user it binds, at most once, and a token that started an operation is used up even if the run fails or its response is lost.
+A rejected bypass request proves only that it started nothing.
+This wire format defines the bypass route, its request, response and errors; how the Agent issues a bypass token and what it binds it to is the Agent's contract, which cites this one, so that the broker side can be built and tested from this repository alone.
+
 <a id="encodings"></a>
 ## Encodings
 
