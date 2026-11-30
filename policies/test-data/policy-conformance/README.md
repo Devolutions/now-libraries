@@ -1,16 +1,17 @@
 # Policy conformance suite
 
-Language-neutral cases for the 2.x policy format defined in `policies/CONTRACT.policy.md`.
-Every implementation of the contract runs the same files, so implementations that pass agree on every case here.
+Language-neutral cases for the 2.x policy format defined in `policies/CONTRACT.policy.md` and for the conversion of 1.x policies defined in `policies/CONTRACT.conversion.md`.
+Every implementation of a contract runs the same files, so implementations that pass agree on every case here.
 Every expected value comes from the contract or a published source that the case cites, never from an implementation.
 
 ## Layout
 
 - `documents/*.json`: validation cases; a document is either valid or has the listed errors.
 - `evaluation/*.json`: decision cases; a valid policy, a request and an evaluation time give one decision.
+- `conversion/*.json`: conversion cases; a 1.x input either converts to one 2.x document with the listed differences or is refused with the listed reasons.
 - `COVERAGE.*.md`: which cases check each contract section, and what is deliberately left unchecked, one file per part of the suite.
 
-A runner loads every `*.json` file of both directories, so new files need no registration.
+A runner loads every `*.json` file of the directories it runs, so new files need no registration.
 
 ## Common case fields
 
@@ -19,7 +20,7 @@ Every case is an object in the `cases` array of its file.
 | Key      | Required | Value                                                                                         |
 | -------- | -------- | --------------------------------------------------------------------------------------------- |
 | `name`   | yes      | a kebab-case name, unique across the suite                                                     |
-| `oracle` | yes      | where the expected value comes from, as `contract policies/CONTRACT.policy.md §<anchor>`, or another source kind with its reference |
+| `oracle` | yes      | where the expected value comes from, as `contract policies/CONTRACT.policy.md §<anchor>` or `contract policies/CONTRACT.conversion.md §<anchor>`, or another source kind with its reference |
 | `note`   | no       | how the expected value was derived, when the cited section alone does not make it obvious     |
 
 ## Document cases
@@ -102,3 +103,20 @@ A well-formed request can still be unreadable under the policy contract's §read
 | `audited` | a boolean                                                                                       |
 
 A runner compares all five values exactly, including list order.
+
+## Conversion cases
+
+A conversion case has its input under `document`, `text` or `base64`, with an optional `padTo`, exactly as a document case does; the input is a 1.x policy document or what stands in for one.
+
+`expect` is one of:
+
+| Value                                                               | Meaning                                                                                       |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `{ "converted": <document>, "differences": [ <difference>, ... ] }` | the converter returns this 2.x policy document and exactly these differences, in any order    |
+| `{ "refused": [ <reason>, ... ] }`                                  | the converter refuses the input with exactly these reasons, in any order                      |
+
+`differences` is always present, and is `[]` for a conversion without a difference.
+A `<difference>` or a `<reason>` is `{ "code": "<code>", "pointer": "<JSON Pointer>" }`, with the codes of the conversion contract's §differences or §reasons and an RFC 6901 pointer into the input, `""` for the whole input.
+
+A runner compares a converted document with the expected one as JSON values, as the conversion contract's §result defines: object keys in any order, list entries in the same order, strings by code point and numbers by value.
+A runner first checks that the expected document is a valid 2.x policy document and fails the case otherwise; no case has a converted document larger than the size limit.

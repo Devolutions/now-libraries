@@ -2,7 +2,9 @@
 //!
 //! The case format is defined by that directory's `README.md`.
 //! Every failing case is reported by its `name`.
-//! The test fails when `documents` or `evaluation` is missing, unreadable or has no case, and when a file or case carries a key the README does not define.
+//! The test fails when `documents`, `evaluation` or `conversion` is missing, unreadable or has no case, and when a file or case carries a key the README does not define.
+//!
+//! This crate has no converter, so a conversion case is checked for what holds without one: its shape, the codes it names, and that its expected document is a valid 2.x policy document.
 
 use core::fmt::Write as _;
 use std::collections::{BTreeSet, HashMap};
@@ -31,7 +33,7 @@ struct Kind {
     run_case: fn(&RawObject, &RawObject) -> Result<(), String>,
 }
 
-const KINDS: [Kind; 2] = [
+const KINDS: [Kind; 3] = [
     Kind {
         dir: "documents",
         file_keys: &["cases"],
@@ -44,7 +46,32 @@ const KINDS: [Kind; 2] = [
         case_keys: &["policy", "time", "request", "expect"],
         run_case: run_evaluation_case,
     },
+    Kind {
+        dir: "conversion",
+        file_keys: &["cases"],
+        case_keys: &["document", "text", "base64", "padTo", "expect"],
+        run_case: run_conversion_case,
+    },
 ];
+
+/// The difference codes of `CONTRACT.conversion.md` §differences.
+const DIFFERENCE_CODES: [&str; 12] = [
+    "RequiredOptIn",
+    "AbsentOptIn",
+    "OptInConjunction",
+    "VersionOnUninstall",
+    "SeveralExactVersions",
+    "UnsupportedVersion",
+    "EmptyVersionRange",
+    "SourceOnUninstall",
+    "LiteralAsterisk",
+    "RestrictedInstallerArguments",
+    "PriorityOrder",
+    "GrantsOverlap",
+];
+
+/// The refusal reason codes of `CONTRACT.conversion.md` §reasons.
+const REASON_CODES: [&str; 3] = ["UnsupportedFormatVersion", "InvalidDocument", "PreReleaseSetting"];
 
 #[test]
 fn conformance_suite() {
@@ -169,25 +196,7 @@ fn check_common_fields(case: &RawObject, names: &mut BTreeSet<String>) -> Result
 }
 
 fn run_document_case(_file: &RawObject, case: &RawObject) -> Result<(), String> {
-    let inputs: Vec<&str> = ["document", "text", "base64"]
-        .into_iter()
-        .filter(|key| case.contains_key(*key))
-        .collect();
-
-    let mut bytes = match inputs.as_slice() {
-        ["document"] => case["document"].get().as_bytes().to_vec(),
-        ["text"] => string_field(case, "text")?.unwrap_or_default().into_bytes(),
-        ["base64"] => decode_base64(&string_field(case, "base64")?.unwrap_or_default())?,
-        _ => return Err("needs exactly one of `document`, `text` and `base64`".to_owned()),
-    };
-
-    if let Some(pad_to) = case.get("padTo") {
-        let pad_to: usize =
-            serde_json::from_str(pad_to.get()).map_err(|error| format!("`padTo` is not a byte count: {error}"))?;
-        if bytes.len() < pad_to {
-            bytes.resize(pad_to, b' ');
-        }
-    }
+    let bytes = case_input(case)?;
 
     let actual: BTreeSet<(String, String)> = match parse_policy(&bytes) {
         Ok(_) => BTreeSet::new(),
@@ -229,6 +238,31 @@ fn run_document_case(_file: &RawObject, case: &RawObject) -> Result<(), String> 
     Err("`expect` is not one of `valid`, `errors` and `someOf`".to_owned())
 }
 
+/// Returns the input bytes of a document case or a conversion case.
+fn case_input(case: &RawObject) -> Result<Vec<u8>, String> {
+    let inputs: Vec<&str> = ["document", "text", "base64"]
+        .into_iter()
+        .filter(|key| case.contains_key(*key))
+        .collect();
+
+    let mut bytes = match inputs.as_slice() {
+        ["document"] => case["document"].get().as_bytes().to_vec(),
+        ["text"] => string_field(case, "text")?.unwrap_or_default().into_bytes(),
+        ["base64"] => decode_base64(&string_field(case, "base64")?.unwrap_or_default())?,
+        _ => return Err("needs exactly one of `document`, `text` and `base64`".to_owned()),
+    };
+
+    if let Some(pad_to) = case.get("padTo") {
+        let pad_to: usize =
+            serde_json::from_str(pad_to.get()).map_err(|error| format!("`padTo` is not a byte count: {error}"))?;
+        if bytes.len() < pad_to {
+            bytes.resize(pad_to, b' ');
+        }
+    }
+
+    Ok(bytes)
+}
+
 fn parse_errors(errors: &Value) -> Result<BTreeSet<(String, String)>, String> {
     let errors = errors.as_array().ok_or("the expected errors are not a list")?;
     errors
@@ -242,6 +276,54 @@ fn parse_errors(errors: &Value) -> Result<BTreeSet<(String, String)>, String> {
             }
         })
         .collect()
+}
+
+/// Checks what a conversion case states without converting its input.
+fn run_conversion_case(_file: &RawObject, case: &RawObject) -> Result<(), String> {
+    case_input(case)?;
+
+    let expect = case.get("expect").ok_or("no `expect`")?;
+    let expect: RawObject =
+        serde_json::from_str(expect.get()).map_err(|error| format!("`expect` is not an object: {error}"))?;
+    let mut keys: Vec<&str> = expect.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+
+    match keys.as_slice() {
+        ["converted", "differences"] => {
+            let differences = value_field(&expect, "differences")?.unwrap_or_default();
+            check_codes(&differences, &DIFFERENCE_CODES)?;
+            parse_policy(expect["converted"].get().as_bytes())
+                .map(|_| ())
+                .map_err(|errors| format!("the expected document is invalid: {errors:?}"))
+        }
+        ["refused"] => {
+            let reasons = value_field(&expect, "refused")?.unwrap_or_default();
+            let reasons = check_codes(&reasons, &REASON_CODES)?;
+            let alone = reasons
+                .iter()
+                .any(|(code, _)| code == "UnsupportedFormatVersion" || code == "InvalidDocument");
+            if reasons.is_empty() {
+                Err("a refusal has at least one reason".to_owned())
+            } else if alone && 1 < reasons.len() {
+                Err("`UnsupportedFormatVersion` and `InvalidDocument` are each the only reason of a refusal".to_owned())
+            } else {
+                Ok(())
+            }
+        }
+        _ => Err("`expect` is not one of `converted` with `differences`, and `refused`".to_owned()),
+    }
+}
+
+/// Reads a list of differences or refusal reasons, and fails when one repeats or has a code outside `known`.
+fn check_codes(list: &Value, known: &[&str]) -> Result<BTreeSet<(String, String)>, String> {
+    let pairs = parse_errors(list)?;
+    if pairs.len() != list.as_array().map_or(0, Vec::len) {
+        return Err("a pair of code and pointer is listed twice".to_owned());
+    }
+    match pairs.iter().find(|(code, _)| !known.contains(&code.as_str())) {
+        Some((code, _)) => Err(format!("unknown code `{code}`")),
+        None => Ok(pairs),
+    }
 }
 
 fn run_evaluation_case(file: &RawObject, case: &RawObject) -> Result<(), String> {

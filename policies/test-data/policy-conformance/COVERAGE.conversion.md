@@ -1,0 +1,202 @@
+# Coverage: conversion
+
+The cases in `conversion/*.json` check how a converter turns a 1.x policy document into a 2.x one, as `policies/CONTRACT.conversion.md` defines.
+Each section below names an anchor of that contract and the cases that check it; a name ending in `*` stands for every case with that prefix.
+Every expected document, difference and refusal reason is written by hand from the cited anchor, never produced by a converter.
+A case that refuses an input for one broken rule differs in that rule only from a case that converts, which is `conv-input-minimal-converts`, `conv-rule-minimal-converts` or the `*-converts` case next to it.
+
+## Cases by anchor
+
+### §result
+
+- Converted documents compare as JSON values, with list order significant: every `converted` case, and `conv-doc-trusted-sources-every-manager-in-order`, `conv-doc-rules-keep-document-order`, `conv-sel-operations-keep-their-order`, `conv-overlap-pattern-values-differ-in-order-key-dropped`.
+- Copies keep exact code points and repeated entries: `conv-doc-rule-reason-code-points-copied`, `conv-doc-metadata-every-key-copied`, `conv-grant-install-location-patterns`, `conv-ver-exact-version-*-copied`.
+- The result depends on the input bytes only: every case fixes one result for its input.
+
+### §absent
+
+- `null` means absent for the listed keys: `conv-doc-metadata-null-optional-keys-absent`, `conv-doc-audit-mode-null-no-enforcement`, `conv-doc-rule-reason-null-absent`, `conv-rule-deny-with-null-constraints-converts`, `conv-sel-packages-null-absent`, `conv-ver-null-absent`, `conv-match-version-range-null-bound-converts`, `conv-forbid-deny-null-setting-absent`, `conv-refuse-match-pre-release-null-converts`, `conv-constraints-list-null`.
+- `null` anywhere else is a wrong type: `conv-input-rules-null`, `conv-input-metadata-null`, `conv-meta-publisher-null`, `conv-enf-default-decision-null`, `conv-rule-enabled-null`, `conv-match-operations-null`, `conv-match-version-range-include-prerelease-null`, `conv-constraints-boolean-null`.
+- An empty list means absent for the listed keys: `conv-sel-empty-lists-absent`, `conv-grant-install-location-patterns-empty-list-absent`, `conv-match-packages-exact-empty-list`.
+- Rules about present keys apply after the replacements: `conv-match-only-empty-list`, `conv-match-only-null-criterion`, `conv-match-version-range-both-bounds-null`.
+
+### §lengths
+
+- Lengths count code points: `conv-meta-support-url-length-counts-code-points-converts`.
+- Entries are distinct by code points, so entries that differ in case are distinct: `conv-match-source-names-differing-in-case-distinct-converts`, `conv-rule-ids-differing-in-case-convert`.
+
+### §input and §document-keys
+
+- Encoding, size, byte order mark, malformed input and repeated keys: `conv-input-*`.
+- Required keys, unknown keys and key case: `conv-input-missing-*`, `conv-input-unknown-top-level-key`, `conv-input-2x-key-trusted-sources-unknown`, `conv-input-key-differing-in-case-unknown`, `conv-input-rules-not-a-list`.
+- `Rules` may be empty: `conv-input-minimal-converts`.
+
+### §format-version
+
+- 1.x format versions and their bounds: `conv-version-*-converts`.
+- Every other value: `conv-version-*-unsupported`.
+
+### §identifiers
+
+- `conv-id-policy-*` for `Metadata.Id` and `conv-id-rule-*` for a rule's `Id`.
+
+### §metadata
+
+- Required keys, unknown keys and types: `conv-meta-missing-*`, `conv-meta-unknown-key`, `conv-id-policy-number`, `conv-meta-description-number`.
+- `Publisher`: `conv-meta-publisher-*`.
+- `Revision`: `conv-meta-revision-*`.
+- Timestamps and the validity window: `conv-meta-published-at-*`, `conv-meta-valid-from-not-a-timestamp`, `conv-meta-window-*`.
+- `SupportUrl`: `conv-meta-support-url-*`.
+
+### §enforcement
+
+- `conv-enf-*`.
+
+### §rules
+
+- Keys, types and bounds: `conv-rule-*`.
+- Rule ids are unique, with exact characters: `conv-rule-duplicate-id`, `conv-rule-ids-differing-in-case-convert`.
+- A Deny rule has no `Constraints`: `conv-rule-deny-with-constraints`, `conv-rule-deny-with-empty-constraints`, with control `conv-rule-deny-with-null-constraints-converts`.
+
+### §match
+
+- At least one key, unknown keys and types: `conv-match-empty`, `conv-match-unknown-key`, `conv-match-not-an-object`, `conv-match-boolean-criterion-*`, `conv-refuse-pre-release-wrong-type-invalid`.
+- `Operations`, `Scopes`, `Architectures`, `ExecutionElevation`: `conv-match-operations-*`, `conv-match-scopes-*`, `conv-match-architectures-*`, `conv-match-elevation-*`.
+- `Managers` and `SourceNames`: `conv-match-managers-*`, `conv-match-source-names-*`.
+- `PackageIdentifiers`: `conv-match-packages-*`.
+- `Version`, `Exact` and `Range`, with range bounds: `conv-match-version-*`.
+
+### §constraints
+
+- `conv-constraints-*`.
+
+### §pre-release-flag
+
+- `AllowPreRelease` `true` and `IncludePrerelease` do not depend on the flag: `conv-refuse-allow-pre-release-true-converts`, `conv-refuse-include-prerelease-converts`, `conv-grant-constraints-all-true-every-grant`.
+
+### §converted-document, §converted-metadata and §converted-trusted-sources
+
+- Top-level keys and `Enforcement`: `conv-doc-audit-mode-*`, `conv-doc-default-allow-with-audit-mode`.
+- Metadata copies: `conv-doc-metadata-*`.
+- Trusted sources: `conv-doc-trusted-sources-every-manager-in-order`, and every `converted` case.
+
+### §converted-rules
+
+- Order of rules: `conv-doc-rules-keep-document-order`, `conv-doc-default-allow-default-rule-last`, `conv-sel-source-names-deny-split-between-neighbours`.
+- `Enabled`, `Reason`, `Grants` and `Forbids` presence: `conv-doc-rule-*`, `conv-doc-deny-rule-no-forbids`, `conv-doc-allow-rule-all-rows-closed-no-grants`.
+- A disabled rule converts and gives its differences: `conv-sel-source-names-disabled-allow-difference`, `conv-grant-disabled-rule-differences`, `conv-forbid-deny-disabled-differences`, `conv-require-allow-requires-disabled-omitted`.
+
+### §omitted-rules
+
+- Allow rule with a `true` opt-in setting: `conv-require-allow-*`.
+- `Version` with only `Uninstall`: `conv-ver-uninstall-only-*`, `conv-ver-with-source-names-uninstall-only-omitted`.
+- Allow rule whose `Version` has no 2.x form: `conv-ver-exact-not-a-version-allow-omitted`, `conv-ver-exact-several-allow-omitted`, `conv-ver-range-empty-allow-omitted`.
+- Allow rule with `SourceNames` and only `Uninstall`: `conv-sel-source-names-allow-uninstall-only-omitted`.
+
+### §converted-operations
+
+- Kept operations and their order: `conv-ver-operations-*`, `conv-ver-with-source-names-no-source-difference`.
+- `SourceNames` without an uninstall: `conv-sel-source-names-install-only`, `conv-sel-source-names-install-update-deny`.
+- Allow rule loses `Uninstall`: `conv-sel-source-names-allow-*`.
+- Deny rule is split, and what its uninstall rule keeps: `conv-sel-source-names-deny-*`, `conv-sel-two-split-rules`.
+- Id of the uninstall rule: `conv-sel-uninstall-rule-id-*`, `conv-sel-source-names-deny-uninstall-only`.
+
+### §converted-select
+
+- Each condition and its value: `conv-sel-*`.
+- An opt-in setting adds no condition: `conv-grant-match-false-only-key-select-empty`, `conv-forbid-deny-false-only-key`.
+
+### §converted-version
+
+- `Range` and `Prerelease`: `conv-ver-range-*`.
+- Single `Exact` entry that is a version: `conv-ver-exact-single-version*`, `conv-ver-exact-version-*-copied`.
+- No 2.x form on a Deny rule: `conv-ver-exact-not-a-version-*-deny-widened`, `conv-ver-exact-several-deny-widened`, `conv-ver-range-empty-deny-widened`.
+
+### §converted-grants
+
+- Open and closed rows: `conv-grant-no-constraints-every-grant`, `conv-grant-constraint-*-false-closes-row`, `conv-grant-match-*-false-closes-row`, `conv-grant-match-false-and-constraint-true-row-closed`.
+- `CustomInstallLocation` patterns: `conv-grant-install-location-*`.
+- Pattern list, `Except` and `InstallerArguments`: `conv-grant-allowed-parameters-*`, `conv-grant-denied-parameters-except`, `conv-grant-literal-asterisk-*`.
+- Lists on a closed row: `conv-grant-parameter-lists-row-closed*`, `conv-grant-install-location-patterns-row-closed`.
+
+### §converted-forbids
+
+- Each row, two rows, and `false` settings: `conv-forbid-deny-*`.
+- Both converted rules of a split Deny rule: `conv-sel-source-names-deny-split-keeps-other-keys`.
+
+### §converted-default
+
+- Default rule and its id: `conv-doc-default-*`.
+
+### §rule-pairs
+
+- Each disjointness clause with a neighbour that is not disjoint: `conv-pair-operations-*`, `conv-pair-managers-*`, `conv-pair-source-*`, `conv-pair-same-source-name-other-manager`, `conv-pair-version-*`, `conv-pair-scopes-*`, `conv-pair-architectures-*`, `conv-pair-elevation-*`.
+- A clause needs the condition in both rules: `conv-pair-operations-one-side-absent`, `conv-pair-different-conditions-not-disjoint`.
+- Folded forms and pattern heads: `conv-pair-packages-*`.
+- Disabled rules are not compared: `conv-prio-disabled-*`, `conv-overlap-disabled-*`.
+
+### §priority-order
+
+- Priority numbers decide, not rule order: `conv-prio-allow-*`, `conv-prio-equal-priority-no-difference`, `conv-prio-document-order-irrelevant`.
+- Omitted rules: `conv-prio-omitted-*`.
+- Kept apart by opt-ins: `conv-prio-apart-*`, `conv-prio-not-apart-*`.
+- Converted rules of a split Deny rule: `conv-prio-uninstall-rule-of-split-deny`, `conv-prio-split-deny-both-converted-rules-disjoint`.
+
+### §grants-overlap
+
+- Nested grants stay unchanged: `conv-overlap-equal-grants`, `conv-overlap-nested-*`, `conv-overlap-earlier-rule-without-grants-nested`, `conv-overlap-pattern-value-*`, `conv-overlap-pattern-values-equal`.
+- Grants that are not nested are reduced, in rule order and against settled grants: `conv-overlap-not-nested-*`, `conv-overlap-document-order-not-priority`, `conv-overlap-third-rule-includes-both-settled`, `conv-overlap-compares-with-settled-grants`, `conv-overlap-two-earlier-rules`, `conv-overlap-reduced-to-no-grants`.
+- Pattern values: `conv-overlap-pattern-values-differ-*`, `conv-overlap-pattern-common-value-kept`, `conv-overlap-custom-parameters-values-differ`.
+- Rules left out: `conv-overlap-default-allow-unchanged`, `conv-overlap-disabled-*`, `conv-overlap-omitted-rule-ignored`, `conv-overlap-deny-rule-ignored`, `conv-overlap-packages-heads-differ-disjoint`.
+
+### §differences
+
+- Each code has a case where it applies and a neighbour where it does not.
+  `RequiredOptIn`: `conv-require-allow-*`, `conv-grant-match-*-false-closes-row`.
+  `AbsentOptIn` and `OptInConjunction`: `conv-forbid-deny-*`.
+  `VersionOnUninstall`, `SeveralExactVersions`, `UnsupportedVersion`, `EmptyVersionRange`: `conv-ver-*`.
+  `SourceOnUninstall`: `conv-sel-source-names-*`, `conv-ver-with-source-names-*`.
+  `LiteralAsterisk`: `conv-grant-literal-asterisk-*`, `conv-grant-parameter-lists-row-closed*`.
+  `RestrictedInstallerArguments`: `conv-grant-denied-*`, `conv-grant-allowed-*`, `conv-grant-restricted-arguments-*`.
+  `PriorityOrder`: `conv-prio-*`, `conv-pair-*`.
+  `GrantsOverlap`: `conv-overlap-*`.
+- Rows apply to disabled and omitted rules, and pointers use the rule's index in the input: `conv-require-allow-omitted-others-kept`, `conv-require-allow-omitted-reports-other-rows`, `conv-ver-uninstall-only-and-several-exact-both-differences`, `conv-grant-disabled-rule-differences`.
+- Each pair of code and pointer is listed once: `conv-prio-two-denies-one-difference`, `conv-forbid-deny-three-true-one-difference`.
+
+### §reasons and §report
+
+- `UnsupportedFormatVersion` and its precedence over the rest of §input: `conv-version-*-unsupported`, `conv-version-unsupported-whatever-else`, `conv-refuse-unsupported-version-only-reason`.
+- `InvalidDocument` for an input over the size limit, malformed or repeating a key, whatever its format version: `conv-input-size-over-limit*`, `conv-input-*-malformed`, `conv-input-malformed-other-version`, `conv-input-duplicate-*`.
+- `InvalidDocument` is the only reason, listed once: `conv-refuse-invalid-document-*`.
+- `PreReleaseSetting`, both pointers, every rule, whatever `Enabled`: `conv-refuse-match-pre-release-*`, `conv-refuse-allow-pre-release-false`, `conv-refuse-disabled-rule-*`, `conv-refuse-both-settings-one-rule`, `conv-refuse-several-rules-every-reason`, `conv-refuse-default-allow`.
+- A refusal carries no difference: `conv-refuse-no-differences-with-refusal`.
+
+## Readings these cases rely on
+
+- A `Match` setting `false` on an Allow rule closes its row and gives no difference, because `RequiredOptIn` names only a setting that is `true` and `AbsentOptIn` only a Deny rule.
+- An omitted or disabled rule is still a rule of the 1.x document, so its `Id` is taken when an uninstall rule or the default rule gets its id.
+- `UnsupportedVersion` applies only to an `Exact` with a single entry; an `Exact` with several entries gives `SeveralExactVersions` alone, whatever its entries are.
+- `RestrictedInstallerArguments` reads "admit" as §constraints-meaning does, so a `DeniedCustomParameters` pattern and an `AllowedCustomParameters` entry compare ignoring case, and a `*` in an `AllowedCustomParameters` entry admits nothing but itself.
+- A rule without `Operations` and with `SourceNames` or `Version` has `Operations` in its converted rule, in the order `Install`, `Update`, `Uninstall` less the removed ones.
+
+## Verified by review only
+
+- §meaning: what a 1.x document decides for a request; no case evaluates a request.
+- §faithfulness: a converted document never allows, unaudited, a request whose 1.x outcome is not an unaudited `Allow`, and a conversion without a difference decides every request as the 1.x document does.
+  The cases fix the converted document and the differences, and the contract's rules, not a case, carry the argument that this document decides as stated.
+- §rule-pairs: two rules that the test finds disjoint are applicable to no common request, which holds only while every canonical form of `CONTRACT.policy.md` §package-identity changes a name in its letter case and its runs of `-`, `_` and `.` alone.
+- §broker-use: which files the broker converts, and the management state after a refusal.
+- §converted-metadata: what a broker answers to a replacement by the converted document.
+
+## Met by the suite as a whole
+
+- §validity: a runner checks that every expected converted document is a valid 2.x policy document.
+- §agreement: both implementations passing these cases, which fix the converted document, the differences and the refusal reasons, is the evidence that they agree.
+- §differences and §reasons are closed sets: every case uses only listed codes, so a runner comparing exactly also rejects other codes.
+
+## Left unchecked
+
+- A converted document larger than the size limit, because the case format cannot hold an input that large without padding, and padding does not reach the converted document.
+- Simple uppercase mapping outside ASCII in folded forms, and lists near their largest sizes other than those of §match, are checked with small inputs only.
+- An input that breaks several rules of §input at once is checked only for `InvalidDocument` being listed once.
+- Count bounds are checked at their limits for `Managers`, `SourceNames`, `PackageIdentifiers.Patterns` and `Version.Exact`; `PackageIdentifiers.Exact` shares the bound of `Patterns` and is checked for its characters and lengths only.

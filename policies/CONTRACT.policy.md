@@ -432,6 +432,7 @@ The other packages the command installs, updates, rebuilds or removes along the 
 Unless the manager's reading states otherwise, an identifier `name@version`, where that `@` is its last `@` and is not its first character, names `name` and selects the version, and any other identifier names one package, itself.
 A package name compares in the canonical form its manager's reading gives it, and a pattern's characters between `*` are put in that name's canonical form before matching.
 Unless the manager's reading states otherwise, the canonical form maps ASCII letters to lowercase.
+Every canonical form changes a name only in the case of its letters and in its runs of `-`, `_` and `.`, which [CONTRACT.conversion.md §rule-pairs](CONTRACT.conversion.md#rule-pairs) relies on.
 For each package name, the `Packages` patterns match when one matches it in canonical form, are unknown when none does but one would when case is ignored ([§text-comparison](#text-comparison)), and do not match otherwise.
 `Packages` matches when the patterns match every package name, does not match when, for every package name, the patterns do not match it, and is unknown otherwise, so a name they would match only ignoring case makes it unknown.
 So an Allow rule's selection matches only when it covers every package the identifier names, and a Deny rule's selection matches when it covers any of them, whatever their case.

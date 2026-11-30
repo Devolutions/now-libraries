@@ -587,7 +587,7 @@ This table is the closed set of `InvalidReason` values.
 | `UnsupportedPath`       | has a path whose form or extension the broker does not read                              |
 | `InsecureStorage`       | or its location fails the broker's storage security checks                               |
 | `InvalidDocument`       | is not a valid policy document ([CONTRACT.policy.md §errors](CONTRACT.policy.md#errors)) |
-| `Unconvertible`         | holds a policy in an earlier format that the broker cannot convert exactly               |
+| `Unconvertible`         | holds a policy in an earlier format that the broker refuses to convert                   |
 | `MonitoringUnavailable` | cannot be watched for changes, so the broker does not rely on it                         |
 
 This table is the closed set of `ReadOnlyReason` values.

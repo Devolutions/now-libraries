@@ -1,0 +1,121 @@
+{
+  "cases": [
+    {
+      "name": "conv-refuse-match-pre-release-true-allow",
+      "oracle": "contract policies/CONTRACT.conversion.md §reasons",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "a1", "Priority": 1, "Decision": "Allow", "Match": {"PreRelease": true}}]},
+      "expect": {"refused": [{"code": "PreReleaseSetting", "pointer": "/Rules/0/Match/PreRelease"}]}
+    },
+    {
+      "name": "conv-refuse-match-pre-release-false-allow",
+      "oracle": "contract policies/CONTRACT.conversion.md §reasons",
+      "note": "Whatever its value.",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "a1", "Priority": 1, "Decision": "Allow", "Match": {"PreRelease": false}}]},
+      "expect": {"refused": [{"code": "PreReleaseSetting", "pointer": "/Rules/0/Match/PreRelease"}]}
+    },
+    {
+      "name": "conv-refuse-match-pre-release-true-deny",
+      "oracle": "contract policies/CONTRACT.conversion.md §reasons",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "d1", "Priority": 1, "Decision": "Deny", "Match": {"Operations": ["Install"], "PreRelease": true}}]},
+      "expect": {"refused": [{"code": "PreReleaseSetting", "pointer": "/Rules/0/Match/PreRelease"}]}
+    },
+    {
+      "name": "conv-refuse-match-pre-release-false-deny",
+      "oracle": "contract policies/CONTRACT.conversion.md §reasons",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "d1", "Priority": 1, "Decision": "Deny", "Match": {"PreRelease": false}}]},
+      "expect": {"refused": [{"code": "PreReleaseSetting", "pointer": "/Rules/0/Match/PreRelease"}]}
+    },
+    {
+      "name": "conv-refuse-match-pre-release-null-converts",
+      "oracle": "contract policies/CONTRACT.conversion.md §absent",
+      "note": "A null PreRelease is absent, so no pointer names it and no reason applies.",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "d1", "Priority": 1, "Decision": "Deny", "Match": {"Operations": ["Install"], "PreRelease": null}}]},
+      "expect": {"converted": {"PolicyFormatVersion": "2.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "TrustedSources": [{"Manager": "Winget", "AnySource": true}, {"Manager": "PowerShell", "AnySource": true}, {"Manager": "PowerShell7", "AnySource": true}, {"Manager": "Apt", "AnySource": true}, {"Manager": "Bun", "AnySource": true}, {"Manager": "Cargo", "AnySource": true}, {"Manager": "Chocolatey", "AnySource": true}, {"Manager": "Dnf", "AnySource": true}, {"Manager": "Dotnet", "AnySource": true}, {"Manager": "Flatpak", "AnySource": true}, {"Manager": "Homebrew", "AnySource": true}, {"Manager": "Npm", "AnySource": true}, {"Manager": "Pacman", "AnySource": true}, {"Manager": "Pip", "AnySource": true}, {"Manager": "Scoop", "AnySource": true}, {"Manager": "Snap", "AnySource": true}, {"Manager": "Vcpkg", "AnySource": true}], "Rules": [{"Id": "d1", "Decision": "Deny", "Select": {"Operations": ["Install"]}}]}, "differences": []}
+    },
+    {
+      "name": "conv-refuse-allow-pre-release-false",
+      "oracle": "contract policies/CONTRACT.conversion.md §reasons",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "a1", "Priority": 1, "Decision": "Allow", "Match": {"Operations": ["Install"]}, "Constraints": {"AllowPreRelease": false}}]},
+      "expect": {"refused": [{"code": "PreReleaseSetting", "pointer": "/Rules/0/Constraints/AllowPreRelease"}]}
+    },
+    {
+      "name": "conv-refuse-allow-pre-release-true-converts",
+      "oracle": "contract policies/CONTRACT.conversion.md §pre-release-flag",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "a1", "Priority": 1, "Decision": "Allow", "Match": {"Operations": ["Install"]}, "Constraints": {"AllowPreRelease": true}}]},
+      "expect": {"converted": {"PolicyFormatVersion": "2.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "TrustedSources": [{"Manager": "Winget", "AnySource": true}, {"Manager": "PowerShell", "AnySource": true}, {"Manager": "PowerShell7", "AnySource": true}, {"Manager": "Apt", "AnySource": true}, {"Manager": "Bun", "AnySource": true}, {"Manager": "Cargo", "AnySource": true}, {"Manager": "Chocolatey", "AnySource": true}, {"Manager": "Dnf", "AnySource": true}, {"Manager": "Dotnet", "AnySource": true}, {"Manager": "Flatpak", "AnySource": true}, {"Manager": "Homebrew", "AnySource": true}, {"Manager": "Npm", "AnySource": true}, {"Manager": "Pacman", "AnySource": true}, {"Manager": "Pip", "AnySource": true}, {"Manager": "Scoop", "AnySource": true}, {"Manager": "Snap", "AnySource": true}, {"Manager": "Vcpkg", "AnySource": true}], "Rules": [{"Id": "a1", "Decision": "Allow", "Select": {"Operations": ["Install"]}, "Grants": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Patterns": ["*"]}, "CustomParameters": {"Patterns": ["*"]}, "InstallerArguments": {}, "PrePostCommands": {}, "KillBeforeOperation": {}, "UninstallPrevious": {}, "NoUpgrade": {}}}]}, "differences": []}
+    },
+    {
+      "name": "conv-refuse-include-prerelease-converts",
+      "oracle": "contract policies/CONTRACT.conversion.md §pre-release-flag",
+      "note": "IncludePrerelease tests the version, not the flag.",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "a1", "Priority": 1, "Decision": "Allow", "Match": {"Operations": ["Install"], "Version": {"Range": {"MinVersion": "1.0.0", "IncludePrerelease": false}}}}]},
+      "expect": {"converted": {"PolicyFormatVersion": "2.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "TrustedSources": [{"Manager": "Winget", "AnySource": true}, {"Manager": "PowerShell", "AnySource": true}, {"Manager": "PowerShell7", "AnySource": true}, {"Manager": "Apt", "AnySource": true}, {"Manager": "Bun", "AnySource": true}, {"Manager": "Cargo", "AnySource": true}, {"Manager": "Chocolatey", "AnySource": true}, {"Manager": "Dnf", "AnySource": true}, {"Manager": "Dotnet", "AnySource": true}, {"Manager": "Flatpak", "AnySource": true}, {"Manager": "Homebrew", "AnySource": true}, {"Manager": "Npm", "AnySource": true}, {"Manager": "Pacman", "AnySource": true}, {"Manager": "Pip", "AnySource": true}, {"Manager": "Scoop", "AnySource": true}, {"Manager": "Snap", "AnySource": true}, {"Manager": "Vcpkg", "AnySource": true}], "Rules": [{"Id": "a1", "Decision": "Allow", "Select": {"Operations": ["Install"], "Version": {"Minimum": "1.0.0", "Prerelease": "Exclude"}}, "Grants": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Patterns": ["*"]}, "CustomParameters": {"Patterns": ["*"]}, "InstallerArguments": {}, "PrePostCommands": {}, "KillBeforeOperation": {}, "UninstallPrevious": {}, "NoUpgrade": {}}}]}, "differences": []}
+    },
+    {
+      "name": "conv-refuse-disabled-rule-match-pre-release",
+      "oracle": "contract policies/CONTRACT.conversion.md §reasons",
+      "note": "PreReleaseSetting applies whatever the rule's Enabled.",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "d1", "Priority": 1, "Decision": "Deny", "Match": {"PreRelease": true}, "Enabled": false}]},
+      "expect": {"refused": [{"code": "PreReleaseSetting", "pointer": "/Rules/0/Match/PreRelease"}]}
+    },
+    {
+      "name": "conv-refuse-disabled-rule-allow-pre-release-false",
+      "oracle": "contract policies/CONTRACT.conversion.md §reasons",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "a1", "Priority": 1, "Decision": "Allow", "Match": {"Operations": ["Install"]}, "Constraints": {"AllowPreRelease": false}, "Enabled": false}]},
+      "expect": {"refused": [{"code": "PreReleaseSetting", "pointer": "/Rules/0/Constraints/AllowPreRelease"}]}
+    },
+    {
+      "name": "conv-refuse-both-settings-one-rule",
+      "oracle": "contract policies/CONTRACT.conversion.md §report",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "a1", "Priority": 1, "Decision": "Allow", "Match": {"PreRelease": true}, "Constraints": {"AllowPreRelease": false}}]},
+      "expect": {"refused": [{"code": "PreReleaseSetting", "pointer": "/Rules/0/Match/PreRelease"}, {"code": "PreReleaseSetting", "pointer": "/Rules/0/Constraints/AllowPreRelease"}]}
+    },
+    {
+      "name": "conv-refuse-several-rules-every-reason",
+      "oracle": "contract policies/CONTRACT.conversion.md §report",
+      "note": "Every reason that applies is listed, with the index of its rule in the input.",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "a1", "Priority": 1, "Decision": "Allow", "Match": {"Operations": ["Install"]}, "Constraints": {"AllowPreRelease": false}}, {"Id": "d1", "Priority": 2, "Decision": "Deny", "Match": {"Operations": ["Install"]}}, {"Id": "d2", "Priority": 3, "Decision": "Deny", "Match": {"PreRelease": false}}, {"Id": "a2", "Priority": 4, "Decision": "Allow", "Match": {"Operations": ["Install"]}, "Constraints": {"AllowPreRelease": false}}]},
+      "expect": {"refused": [{"code": "PreReleaseSetting", "pointer": "/Rules/0/Constraints/AllowPreRelease"}, {"code": "PreReleaseSetting", "pointer": "/Rules/2/Match/PreRelease"}, {"code": "PreReleaseSetting", "pointer": "/Rules/3/Constraints/AllowPreRelease"}]}
+    },
+    {
+      "name": "conv-refuse-no-differences-with-refusal",
+      "oracle": "contract policies/CONTRACT.conversion.md §report",
+      "note": "A refusal carries no difference, although RequiredOptIn would apply to the first rule.",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "a1", "Priority": 1, "Decision": "Allow", "Match": {"Interactive": true}}, {"Id": "d1", "Priority": 2, "Decision": "Deny", "Match": {"PreRelease": true}}]},
+      "expect": {"refused": [{"code": "PreReleaseSetting", "pointer": "/Rules/1/Match/PreRelease"}]}
+    },
+    {
+      "name": "conv-refuse-default-allow",
+      "oracle": "contract policies/CONTRACT.conversion.md §report",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Allow"}, "Rules": [{"Id": "a1", "Priority": 1, "Decision": "Allow", "Match": {"Operations": ["Install"]}, "Constraints": {"AllowPreRelease": false}}]},
+      "expect": {"refused": [{"code": "PreReleaseSetting", "pointer": "/Rules/0/Constraints/AllowPreRelease"}]}
+    },
+    {
+      "name": "conv-refuse-invalid-document-only-reason",
+      "oracle": "contract policies/CONTRACT.conversion.md §report",
+      "note": "PreReleaseSetting applies only to a 1.x document, and InvalidDocument is the only reason of its refusal.",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "d1", "Priority": 1, "Decision": "Deny", "Match": {"PreRelease": true}}], "Extra": 1},
+      "expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}
+    },
+    {
+      "name": "conv-refuse-invalid-document-listed-once",
+      "oracle": "contract policies/CONTRACT.conversion.md §report",
+      "note": "Several broken rules of §input still give one InvalidDocument reason.",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 0, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "d1", "Priority": 1, "Decision": "Deny", "Match": {"Operations": ["Repair"]}}, {"Id": "d1", "Priority": 1, "Decision": "Deny", "Match": {}}], "Extra": 1},
+      "expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}
+    },
+    {
+      "name": "conv-refuse-unsupported-version-only-reason",
+      "oracle": "contract policies/CONTRACT.conversion.md §report",
+      "document": {"PolicyFormatVersion": "2.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "d1", "Priority": 1, "Decision": "Deny", "Match": {"PreRelease": true}}]},
+      "expect": {"refused": [{"code": "UnsupportedFormatVersion", "pointer": "/PolicyFormatVersion"}]}
+    },
+    {
+      "name": "conv-refuse-pre-release-wrong-type-invalid",
+      "oracle": "contract policies/CONTRACT.conversion.md §match",
+      "note": "A PreRelease that is not a boolean breaks §match, so the input is not a 1.x document.",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "d1", "Priority": 1, "Decision": "Deny", "Match": {"PreRelease": "true"}}]},
+      "expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}
+    }
+  ]
+}
