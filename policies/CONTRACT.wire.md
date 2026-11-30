@@ -172,7 +172,7 @@ This table is the closed set of error codes.
 | `NotRunnable`           | 422         | is allowed, but the broker will not run it ([§not-runnable](#not-runnable))                        |
 | `BypassTokenRejected`   | 403         | is a bypass request that no bypass token authorizes ([§bypass](#bypass))                           |
 | `ProtectedPackage`      | 422         | is a bypass request to uninstall Devolutions Agent, or one the broker cannot verify is not ([§bypass](#bypass)) |
-| `UnreadableRequest`     | 422         | is a bypass request that is unreadable ([§bypass-reading](#bypass-reading))                        |
+| `BypassRequestUnreadable` | 422       | is a bypass request that is unreadable ([§bypass-reading](#bypass-reading))                        |
 | `OperationNotFound`     | 404         | names an operation the broker does not hold for its owner ([§operations](#operations))             |
 | `StaleStoreToken`       | 409         | replaces the policy with a store token that is not current ([§replacement](#replacement))          |
 | `PolicyNotWritable`     | 409         | replaces the policy while the broker cannot write it ([§replacement](#replacement))                |
@@ -388,15 +388,22 @@ It carries the token as the value of an `X-Devolutions-Bypass-Token` header, and
 - `OptIns` has no key other than `NoUpgrade`, and any other key is `BadRequest`;
 - `Package` has no `Architecture`, and one is `BadRequest`.
 
-The broker holds the bypass tokens the Agent gave it, each binding one bypass request and one Windows user, until the token is used up or the broker discards it; a restart of the broker discards every token, and the broker may discard one earlier, such as when it expires.
-A bypass token authorizes a bypass request when the broker holds it, the request has exactly one `X-Devolutions-Bypass-Token` header and its value is the token with exact characters, the request's body is equal to the bound request ([§equal-requests](#equal-requests)) with the same `RequestId`, and the SID of the request's owner is the bound user's.
-Its outcomes, in the order of [§errors](#errors) item 8, are:
+A bypass token is a string of 1 to 2048 ASCII letters, digits, `.`, `_`, `~`, `:` and `-` whose first character is an ASCII letter or digit.
+The Agent gives the broker each token with the bypass request it binds, `RequestId` included, and the SID of the Windows user it binds.
+The broker holds a token until the token is used up or the broker discards it; a restart of the broker discards every token, and the broker may discard one earlier, such as when it expires.
+A bypass token authorizes a bypass request when the broker holds it, the request has exactly one `X-Devolutions-Bypass-Token` header and that header's field value ([RFC 9110 §5.5][rfc9110-field-values]) is the token with exact characters, the request's body is equal to the bound request ([§equal-requests](#equal-requests)) with the same `RequestId`, and the SID of the request's owner is the bound user's.
+In a bypass request, `RequestId` is the one the token binds, which the Agent chooses rather than the owner.
+No response and no event channel frame carries a bypass token.
+The outcomes of a bypass request, in the order of [§errors](#errors) item 8, are:
 
-1. the replayed bypass response, when the broker holds an operation started for a bypass request of the same owner with the same token, an equal body and the same `RequestId`;
+1. the replayed bypass response, when the request has exactly one `X-Devolutions-Bypass-Token` header and the broker holds an operation started for a bypass request of the same owner whose header carried the same token, with an equal body and the same `RequestId`;
 2. `BypassTokenRejected`, when no bypass token authorizes the request;
-3. `ProtectedPackage`, when `Operation` is `Uninstall` and the request names Devolutions Agent itself or the broker cannot verify that it does not; which requests name Devolutions Agent is implementation-defined;
-4. `UnreadableRequest`, when the request is unreadable ([§bypass-reading](#bypass-reading));
+3. `ProtectedPackage`, when `Operation` is `Uninstall` and the request names Devolutions Agent, or the broker cannot read the product code of the installed Devolutions Agent;
+4. `BypassRequestUnreadable`, when the request is unreadable ([§bypass-reading](#bypass-reading));
 5. the bypass response.
+
+An Uninstall names Devolutions Agent when its `Manager` and `Package.Id` are `Winget` and `Devolutions.Agent`, or `Chocolatey` and `devo-agent`, comparing `Package.Id` ignoring ASCII case after removing its text from its first `#` and then its text from its last `@`, or when its `Manager` is `Winget` and its `Package.Id` contains the product code of the installed Devolutions Agent in hyphenated form, ignoring ASCII case.
+An install or update of Devolutions Agent is not `ProtectedPackage`.
 
 The bypass response has these members.
 
@@ -407,10 +414,11 @@ The bypass response has these members.
 | `EventPipe`   | when the broker created an event channel for the operation | the name of the operation's event channel pipe, as in [§execute](#execute)      |
 
 For the bypass response, the broker uses up the token and starts one operation for the request before writing the response, and the operation's owner is the request's owner.
+The broker runs every process of the operation with a token of the bound user that is elevated exactly when `Elevation` is `Elevated`; when it cannot, the operation runs no step and ends `Failed`.
 A used-up token never authorizes a request again, even when its operation fails or the response is lost.
 A bypass request that starts no operation does not use up its token, and its response says nothing about any other request with the same token: `BypassTokenRejected` does not tell whether another request used the token up, and `BrokerBusy`, for which the broker reads none of the body, does not tell whether an earlier request did.
 A replayed bypass response has the `OperationId` and `EventPipe` of the response to the request that started the operation, and the operation's current `Status`; the broker starts nothing for it.
-When several bypass requests with one token arrive together, the broker starts at most one operation for them, and every response to them that carries an `OperationId` carries that operation's.
+When several bypass requests with one token arrive together, the broker starts at most one operation for them, every response to them that carries an `OperationId` carries that operation's, and each of them that has the owner, body and `RequestId` of the one that started it gets the bypass response or the replayed bypass response.
 A client that does not know the outcome of a bypass request sends the same request again with the same token, and gets the operation that request started, if any, without starting a second one, for as long as the broker holds the operation ([§operations](#operations)); once it no longer holds it, the request is `BypassTokenRejected`.
 The `RequestId` of a bypass request neither conflicts with nor replays an execution request, and that of an execution request neither conflicts with nor replays a bypass request.
 
@@ -418,12 +426,14 @@ The `RequestId` of a bypass request neither conflicts with nor replays an execut
 ### Reading a bypass request
 
 A bypass request with `Source` is read as the package request with the same members, without `RequestId`, under [CONTRACT.policy.md §reading](CONTRACT.policy.md#reading), and the broker runs the command that reading describes.
-A bypass request without `Source` leaves the choice of source to the manager, and is read in the same way except for the rules on `Source.Name`:
+A bypass request is not evaluated, so an unreadable one gets the error `BypassRequestUnreadable` rather than a decision.
+A bypass request without `Source` leaves the choice of source to the manager.
+It is read in the same way, with the `Source.Name` this list gives it, or with none; a case of a reading that tests `Source.Name` applies only when the request has one, and a case that tests only other members still applies:
 
-- under a manager whose reading names its only source name, or the only source name of the request's operation, it is read as having that name;
-- under `Scoop`, the broker passes `Package.Id` alone, which Scoop looks up in its buckets, and the request is unreadable unless `Package.Id` is one or more ASCII letters, digits, `-`, `_` and `.`, does not end with `.`, and does not end with `.json` ignoring ASCII case;
-- under `Vcpkg`, the command uses the triplet of `Package.Id`, or Vcpkg's default triplet when it has none;
-- in every other case, the broker passes no source to the manager, which uses the sources configured for it, and no rule on `Source.Name` makes the request unreadable.
+- under a manager whose reading names its only source name, or the only source name of the request's operation, `Source.Name` is that name, and the broker runs the command for it;
+- under `Scoop`, the request has no `Source.Name`, the broker passes `Package.Id` alone, which Scoop looks up in its buckets, and the request is unreadable unless `Package.Id` is one or more ASCII letters, digits, `-`, `_` and `.`, contains no `...`, does not end with `.`, and does not end with `.json` ignoring ASCII case;
+- under `Vcpkg`, the request has no `Source.Name`, the broker passes `Package.Id` as it is, so the command uses its triplet, or Vcpkg's default triplet when it has none, and the architecture is unknown;
+- in every other case, the request has no `Source.Name`, and the broker passes no source to the manager, which uses the sources configured for it.
 
 <a id="operations"></a>
 ## Operations
@@ -490,15 +500,15 @@ Sending a cancel request again has no other effect.
 <a id="event-channel"></a>
 ## Event channel
 
-For every operation it starts, the broker creates the pipe `\\.\pipe\` followed by the response's `EventPipe` before writing the execution response, unless creating the pipe fails, in which case the response has no `EventPipe`.
+For every operation it starts, the broker creates the pipe `\\.\pipe\` followed by the response's `EventPipe` before writing the execution or bypass response, unless creating the pipe fails, in which case the response has no `EventPipe`.
 The broker creates the pipe as the first instance of its name and allows no other instance, so creating it fails when another process created that name first.
-Any process of the operation owner's Windows user, the local system and members of the Administrators group can open the pipe, for reading only; another process of the same user can therefore read the operation's frames.
+Any process of the operation owner's Windows user, the local system and members of the Administrators group can open the pipe, for reading only; another process of the same user can therefore read the frames of an operation started by an execution request.
 The broker serves at most one connection on the pipe.
 For an operation started by a bypass request, the broker sends frames only on a connection from a process it authenticates ([§authentication](#authentication)) as the operation's owner ([§def-owner](#def-owner)), and closes any other connection without sending a frame; that connection is not the one it serves.
 The broker closes the channel only:
 
 - after sending `FINISH`;
-- when no client has connected 60 seconds after the operation's status became terminal;
+- when no connection it serves has opened 60 seconds after the operation's status became terminal;
 - when writing a frame has made no progress for 30 seconds;
 - when the client closes its end;
 - when the broker stops.
@@ -646,6 +656,7 @@ A client that does not know the outcome of a replacement reads the policy manage
 
 [rfc6901]: https://www.rfc-editor.org/rfc/rfc6901
 [rfc8259]: https://www.rfc-editor.org/rfc/rfc8259
+[rfc9110-field-values]: https://www.rfc-editor.org/rfc/rfc9110#section-5.5
 [rfc9112]: https://www.rfc-editor.org/rfc/rfc9112
 [taskkill]: https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/taskkill
 [unicode16]: https://www.unicode.org/versions/Unicode16.0.0/
