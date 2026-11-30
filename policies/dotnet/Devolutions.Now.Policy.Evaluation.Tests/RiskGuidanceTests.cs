@@ -56,6 +56,7 @@ public sealed class RiskGuidanceTests
         { """ "NoUpgrade": {} """, new(RiskLevel.Low, RiskKind.GrantUninstallPreviousOrNoUpgrade, "/Rules/0/Grants/NoUpgrade") },
     };
 
+    // oracle: mutant a wrong RiskKind or pointer in a warning; the contract states the level of each row, and the kind and pointer are the RiskKind and RiskWarning.Pointer documentation's.
     [Theory]
     [MemberData(nameof(GrantRows))]
     public void GrantGivesItsRowAtTheRowsLevel(string grants, RiskWarning expected)
@@ -77,6 +78,7 @@ public sealed class RiskGuidanceTests
         { """ "Packages": ["a"], "Elevation": "Elevated" """, """ "PrePostCommands": {} """, new(RiskLevel.High, RiskKind.GrantPrePostCommands, "/Rules/0/Grants/PrePostCommands") },
     };
 
+    // oracle: mutant a wrong RiskKind or pointer in a warning; the contract states the level of each row, and the kind and pointer are the RiskKind and RiskWarning.Pointer documentation's.
     [Theory]
     [MemberData(nameof(LoweredRows))]
     public void NonElevatedRuleLowersGrantRowsOneLevelNeverBelowLow(string select, string grants, RiskWarning expected)
@@ -88,7 +90,8 @@ public sealed class RiskGuidanceTests
     {
         // oracle: contract §risk-guidance, table row "an Allow rule without Packages" (Medium).
         { """ "Operations": ["Install"] """, [new(RiskLevel.Medium, RiskKind.AllowRuleWithoutPackages, "/Rules/0")] },
-        // oracle: contract §risk-guidance, rows "an Allow rule whose Select is {}" (High) and "without Packages" (Medium), reading RiskGuidance.Readings.RuleRows: {} matches both rows.
+        // oracle: contract §risk-guidance, rows "an Allow rule whose Select is {}" (High) and "without Packages" (Medium).
+        // oracle: mutant the reading RiskGuidance.Readings.RuleRows, which gives both rows for {}; the contract does not say whether {} matches the second row.
         { string.Empty, [new(RiskLevel.High, RiskKind.AllowRuleSelectsEverything, "/Rules/0"), new(RiskLevel.Medium, RiskKind.AllowRuleWithoutPackages, "/Rules/0")] },
         // oracle: contract §risk-guidance, row "without Packages" (Medium) lowered by Elevation: NonElevated to Low.
         { """ "Elevation": "NonElevated" """, [new(RiskLevel.Low, RiskKind.AllowRuleWithoutPackages, "/Rules/0")] },
@@ -96,6 +99,7 @@ public sealed class RiskGuidanceTests
         { """ "Packages": ["a"] """, [] },
     };
 
+    // oracle: mutant a wrong RiskKind or pointer in a warning; the contract states the level of each row, and the kind and pointer are the RiskKind and RiskWarning.Pointer documentation's.
     [Theory]
     [MemberData(nameof(RuleRows))]
     public void AllowRuleGivesItsRows(string select, RiskWarning[] expected)
@@ -105,7 +109,7 @@ public sealed class RiskGuidanceTests
 
     public static TheoryData<string, RiskWarning[]> CustomParameterReadings => new()
     {
-        // oracle: contract §risk-guidance, reading RiskGuidance.Readings.CustomParametersRows: a grant with a * pattern among others gives the High row only.
+        // oracle: mutant the reading RiskGuidance.Readings.CustomParametersRows, which gives the High row only for a * pattern among others; the contract does not say whether the Medium row also applies.
         { """ "Patterns": ["--quiet", "*"] """, [new(RiskLevel.High, RiskKind.GrantCustomParametersAny, "/Rules/0/Grants/CustomParameters")] },
         // oracle: contract §risk-guidance, "A pattern * means a pattern made only of * characters"; ** is such a pattern.
         { """ "Patterns": ["**"] """, [new(RiskLevel.High, RiskKind.GrantCustomParametersAny, "/Rules/0/Grants/CustomParameters")] },
@@ -115,6 +119,7 @@ public sealed class RiskGuidanceTests
         { """ "Patterns": ["--x"], "Except": ["*"] """, [new(RiskLevel.Medium, RiskKind.GrantCustomParametersPatterns, "/Rules/0/Grants/CustomParameters")] },
     };
 
+    // oracle: mutant a wrong RiskKind or pointer in a warning; the contract states the level of each row, and the kind and pointer are the RiskKind and RiskWarning.Pointer documentation's.
     [Theory]
     [MemberData(nameof(CustomParameterReadings))]
     public void CustomParametersGrantGivesOneWarning(string grant, RiskWarning[] expected)
@@ -122,7 +127,8 @@ public sealed class RiskGuidanceTests
         Assert.Equal(expected, Warnings(Document(AllowRule(Reviewed, "\"CustomParameters\": { " + grant + " }"))));
     }
 
-    // oracle: contract §risk-guidance, reading RiskGuidance.Readings.RuleWarns: a disabled rule matches the same rows at the same level.
+    // oracle: mutant the reading RiskGuidance.Readings.RuleWarns, under which a disabled rule matches the same rows at the same level; the contract does not say whether a disabled rule warns.
+    // oracle: mutant the order and the pointer of the warnings, as RiskGuidance.Evaluate and RiskWarning.Pointer document them.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -155,6 +161,7 @@ public sealed class RiskGuidanceTests
     }
 
     // oracle: contract §risk-guidance, rows "an AnySource trusted source for Scoop" (High) and "for another manager" (Medium).
+    // oracle: mutant a wrong RiskKind or pointer in a warning; the contract states the level of each row, and the kind and pointer are the RiskKind and RiskWarning.Pointer documentation's.
     [Theory]
     [InlineData("Scoop", RiskLevel.High, RiskKind.TrustedAnySourceScoop)]
     [InlineData("Winget", RiskLevel.Medium, RiskKind.TrustedAnySourceOther)]
@@ -165,7 +172,8 @@ public sealed class RiskGuidanceTests
         Assert.Equal([new RiskWarning(level, kind, "/TrustedSources/1")], Warnings(Document(string.Empty, trusted)));
     }
 
-    // oracle: contract §risk-guidance, rows "Enforcement.AuditMode set to true" (High) and "no Metadata.ValidUntil" (Low); the /Metadata/ValidUntil pointer is the RiskWarning.Pointer doc comment's.
+    // oracle: contract §risk-guidance, rows "Enforcement.AuditMode set to true" (High) and "no Metadata.ValidUntil" (Low).
+    // oracle: mutant the pointers, including /Metadata/ValidUntil for a missing member, and the order of the two warnings, as RiskWarning.Pointer and RiskGuidance.Evaluate document them.
     [Fact]
     public void AuditModeAndMissingValidUntilGiveTheirRows()
     {
@@ -185,6 +193,7 @@ public sealed class RiskGuidanceTests
     }
 
     // oracle: contract §risk-guidance, "For a row about a grant or an Allow rule" is lowered; the rows about a trusted source, audit mode and ValidUntil are not, whatever the rules select.
+    // oracle: mutant the order and the pointers of the four warnings, as RiskGuidance.Evaluate and RiskWarning.Pointer document them.
     [Fact]
     public void NonElevatedRuleDoesNotLowerRowsThatAreNotAboutAGrantOrAnAllowRule()
     {
@@ -200,7 +209,7 @@ public sealed class RiskGuidanceTests
             Warnings(Document(rule, """{"Manager": "Scoop", "AnySource": true}, {"Manager": "Winget", "AnySource": true}""", auditMode: true, validUntil: false)));
     }
 
-    // oracle: the Evaluate doc comment: Metadata, Enforcement, TrustedSources, then each rule with its own rows before its grants.
+    // oracle: mutant the order Metadata, Enforcement, TrustedSources, then each rule with its own rows before its grants, as the RiskGuidance.Evaluate documentation states it; the contract specifies no order.
     [Fact]
     public void WarningsComeInDocumentOrder()
     {
@@ -219,7 +228,7 @@ public sealed class RiskGuidanceTests
             Warnings(Document(rules, """{"Manager": "Winget", "AnySource": true}""", auditMode: true, validUntil: false)));
     }
 
-    // oracle: the Evaluate doc comment: a rule's grants come in the order of the opt-ins table of §opt-ins, whatever the order of the keys.
+    // oracle: mutant the order of a rule's grants, the opt-ins table order of CONTRACT.policy.md §opt-ins, as the RiskGuidance.Evaluate documentation states it; the contract specifies no order for warnings, so the order is the code's.
     [Fact]
     public void GrantsComeInOptInTableOrderWhateverTheKeyOrder()
     {
