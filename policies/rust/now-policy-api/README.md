@@ -71,11 +71,12 @@ Error codes
 Two `ErrorCode` values share HTTP 503 and mean different things.
 
 `BrokerBusy` means the broker is at its connection limit, overall or for the caller's user.
-The broker sends it when it admits the connection, before routing the request, so the request starts no work and consumes no grant.
+The broker sends it after reading the request line and headers but before routing the request, so that request starts no work and consumes no grant.
+It says nothing about other requests: another request may still redeem the same grant.
 It is a valid rejection on every route, including grant execution.
 
 `BrokerPaused` means the broker cannot serve the request in its current state, for example because no valid active policy is available.
-Of the two, only `BrokerBusy` guarantees that the request started no work.
+Of the two, only `BrokerBusy` guarantees that the rejected request started no work.
 
 `ErrorCode` is a closed enumeration: a client that predates a code fails to parse an error body that carries it.
 New codes are appended so the declared order, and the .NET enum's numeric values, of existing codes never change.

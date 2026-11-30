@@ -753,7 +753,7 @@ public class BrokerClientTests
     [InlineData(415, "UnsupportedMediaType")]
     [InlineData(422, "ValidationFailed")]
     [InlineData(501, "UnsupportedEndpoint")]
-    // oracle: scaffold
+    // oracle: contract Devolutions/devolutions-gateway@ee1c8587065a:crates/agent-channel-proto/CONTRACT.package-management.md §broker-grant-errors
     [InlineData(503, "BrokerBusy")]
     public async Task ExecuteGrant_maps_table_rejection_to_no_work_started(int status, string code)
     {
@@ -780,7 +780,7 @@ public class BrokerClientTests
     [InlineData(500, "InternalError", "")]
     [InlineData(404, "NotFound", "")]
     [InlineData(503, "InternalError", "")]
-    // oracle: scaffold
+    // oracle: contract Devolutions/devolutions-gateway@ee1c8587065a:crates/agent-channel-proto/CONTRACT.package-management.md §broker-grant-errors
     [InlineData(503, "BrokerPaused", "")]
     [InlineData(504, "BadRequest", "")]
     public async Task ExecuteGrant_keeps_outcome_unknown_for_other_rejections(int status, string code, string extra)
