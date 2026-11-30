@@ -101,6 +101,33 @@
       "expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}
     },
     {
+      "name": "conv-input-nesting-65-levels-other-version",
+      "oracle": "contract policies/CONTRACT.conversion.md §reasons",
+      "note": "Control: conv-input-nesting-64-levels-other-version. Nesting deeper than 64 levels is malformed (CONTRACT.policy.md §json), so UnsupportedFormatVersion cannot apply.",
+      "text": "{\"PolicyFormatVersion\": \"3.0.0\", \"Metadata\": {\"Id\": \"p\", \"Publisher\": \"x\", \"Revision\": 1, \"PublishedAt\": \"2026-01-01T00:00:00Z\"}, \"Enforcement\": {\"DefaultDecision\": \"Deny\"}, \"Rules\": [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+      "expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}
+    },
+    {
+      "name": "conv-input-nesting-64-levels-other-version",
+      "oracle": "contract policies/CONTRACT.conversion.md §reasons",
+      "note": "The top-level object is level 1, so the innermost list is at level 64 and the input is not malformed.",
+      "text": "{\"PolicyFormatVersion\": \"3.0.0\", \"Metadata\": {\"Id\": \"p\", \"Publisher\": \"x\", \"Revision\": 1, \"PublishedAt\": \"2026-01-01T00:00:00Z\"}, \"Enforcement\": {\"DefaultDecision\": \"Deny\"}, \"Rules\": [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+      "expect": {"refused": [{"code": "UnsupportedFormatVersion", "pointer": "/PolicyFormatVersion"}]}
+    },
+    {
+      "name": "conv-input-unpaired-surrogate-other-version",
+      "oracle": "contract policies/CONTRACT.conversion.md §reasons",
+      "note": "Control: conv-input-surrogate-pair-other-version. A string with an unpaired surrogate is malformed (CONTRACT.policy.md §json).",
+      "text": "{\"PolicyFormatVersion\": \"3.0.0\", \"Metadata\": {\"Id\": \"p\", \"Publisher\": \"\\ud800\", \"Revision\": 1, \"PublishedAt\": \"2026-01-01T00:00:00Z\"}, \"Enforcement\": {\"DefaultDecision\": \"Deny\"}, \"Rules\": []}",
+      "expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}
+    },
+    {
+      "name": "conv-input-surrogate-pair-other-version",
+      "oracle": "contract policies/CONTRACT.conversion.md §reasons",
+      "text": "{\"PolicyFormatVersion\": \"3.0.0\", \"Metadata\": {\"Id\": \"p\", \"Publisher\": \"\\ud83d\\ude00\", \"Revision\": 1, \"PublishedAt\": \"2026-01-01T00:00:00Z\"}, \"Enforcement\": {\"DefaultDecision\": \"Deny\"}, \"Rules\": []}",
+      "expect": {"refused": [{"code": "UnsupportedFormatVersion", "pointer": "/PolicyFormatVersion"}]}
+    },
+    {
       "name": "conv-input-unknown-top-level-key",
       "oracle": "contract policies/CONTRACT.conversion.md §input",
       "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [], "Extra": 1},
@@ -444,6 +471,25 @@
       "oracle": "contract policies/CONTRACT.conversion.md §metadata",
       "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00.123456789+05:30"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": []},
       "expect": {"converted": {"PolicyFormatVersion": "2.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00.123456789+05:30"}, "TrustedSources": [{"Manager": "Winget", "AnySource": true}, {"Manager": "PowerShell", "AnySource": true}, {"Manager": "PowerShell7", "AnySource": true}, {"Manager": "Apt", "AnySource": true}, {"Manager": "Bun", "AnySource": true}, {"Manager": "Cargo", "AnySource": true}, {"Manager": "Chocolatey", "AnySource": true}, {"Manager": "Dnf", "AnySource": true}, {"Manager": "Dotnet", "AnySource": true}, {"Manager": "Flatpak", "AnySource": true}, {"Manager": "Homebrew", "AnySource": true}, {"Manager": "Npm", "AnySource": true}, {"Manager": "Pacman", "AnySource": true}, {"Manager": "Pip", "AnySource": true}, {"Manager": "Scoop", "AnySource": true}, {"Manager": "Snap", "AnySource": true}, {"Manager": "Vcpkg", "AnySource": true}], "Rules": []}, "differences": []}
+    },
+    {
+      "name": "conv-meta-published-at-offset-24-hours",
+      "oracle": "contract policies/CONTRACT.conversion.md §metadata",
+      "note": "Control: conv-meta-published-at-offset-23-59-converts. An offset is at most 23:59 (CONTRACT.policy.md §timestamps).",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00+24:00"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": []},
+      "expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}
+    },
+    {
+      "name": "conv-meta-published-at-offset-60-minutes",
+      "oracle": "contract policies/CONTRACT.conversion.md §metadata",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00-00:60"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": []},
+      "expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}
+    },
+    {
+      "name": "conv-meta-published-at-offset-23-59-converts",
+      "oracle": "contract policies/CONTRACT.conversion.md §metadata",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00+23:59"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": []},
+      "expect": {"converted": {"PolicyFormatVersion": "2.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00+23:59"}, "TrustedSources": [{"Manager": "Winget", "AnySource": true}, {"Manager": "PowerShell", "AnySource": true}, {"Manager": "PowerShell7", "AnySource": true}, {"Manager": "Apt", "AnySource": true}, {"Manager": "Bun", "AnySource": true}, {"Manager": "Cargo", "AnySource": true}, {"Manager": "Chocolatey", "AnySource": true}, {"Manager": "Dnf", "AnySource": true}, {"Manager": "Dotnet", "AnySource": true}, {"Manager": "Flatpak", "AnySource": true}, {"Manager": "Homebrew", "AnySource": true}, {"Manager": "Npm", "AnySource": true}, {"Manager": "Pacman", "AnySource": true}, {"Manager": "Pip", "AnySource": true}, {"Manager": "Scoop", "AnySource": true}, {"Manager": "Snap", "AnySource": true}, {"Manager": "Vcpkg", "AnySource": true}], "Rules": []}, "differences": []}
     },
     {
       "name": "conv-meta-valid-from-not-a-timestamp",
@@ -1185,6 +1231,13 @@
       "oracle": "contract policies/CONTRACT.conversion.md §constraints",
       "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "r1", "Priority": 1, "Decision": "Allow", "Match": {"Operations": ["Install"]}, "Constraints": {}}]},
       "expect": {"converted": {"PolicyFormatVersion": "2.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "TrustedSources": [{"Manager": "Winget", "AnySource": true}, {"Manager": "PowerShell", "AnySource": true}, {"Manager": "PowerShell7", "AnySource": true}, {"Manager": "Apt", "AnySource": true}, {"Manager": "Bun", "AnySource": true}, {"Manager": "Cargo", "AnySource": true}, {"Manager": "Chocolatey", "AnySource": true}, {"Manager": "Dnf", "AnySource": true}, {"Manager": "Dotnet", "AnySource": true}, {"Manager": "Flatpak", "AnySource": true}, {"Manager": "Homebrew", "AnySource": true}, {"Manager": "Npm", "AnySource": true}, {"Manager": "Pacman", "AnySource": true}, {"Manager": "Pip", "AnySource": true}, {"Manager": "Scoop", "AnySource": true}, {"Manager": "Snap", "AnySource": true}, {"Manager": "Vcpkg", "AnySource": true}], "Rules": [{"Id": "r1", "Decision": "Allow", "Select": {"Operations": ["Install"]}, "Grants": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Patterns": ["*"]}, "CustomParameters": {"Patterns": ["*"]}, "InstallerArguments": {}, "PrePostCommands": {}, "KillBeforeOperation": {}, "UninstallPrevious": {}, "NoUpgrade": {}}}]}, "differences": []}
+    },
+    {
+      "name": "conv-constraints-empty-list",
+      "oracle": "contract policies/CONTRACT.conversion.md §absent",
+      "note": "Control: conv-constraints-empty-object-converts. An empty list is absent only for the keys §absent lists, and `Constraints` is not one of them.",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "r1", "Priority": 1, "Decision": "Allow", "Match": {"Operations": ["Install"]}, "Constraints": []}]},
+      "expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}
     },
     {
       "name": "conv-constraints-unknown-key",

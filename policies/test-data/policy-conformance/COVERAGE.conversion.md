@@ -17,7 +17,8 @@ A case that refuses an input for one broken rule differs in that rule only from 
 
 - `null` means absent for the listed keys: `conv-doc-metadata-null-optional-keys-absent`, `conv-doc-audit-mode-null-no-enforcement`, `conv-doc-rule-reason-null-absent`, `conv-rule-deny-with-null-constraints-converts`, `conv-sel-packages-null-absent`, `conv-ver-null-absent`, `conv-match-version-range-null-bound-converts`, `conv-forbid-deny-null-setting-absent`, `conv-refuse-match-pre-release-null-converts`, `conv-constraints-list-null`.
 - `null` anywhere else is a wrong type: `conv-input-rules-null`, `conv-input-metadata-null`, `conv-meta-publisher-null`, `conv-enf-default-decision-null`, `conv-rule-enabled-null`, `conv-match-operations-null`, `conv-match-version-range-include-prerelease-null`, `conv-constraints-boolean-null`.
-- An empty list means absent for the listed keys: `conv-sel-empty-lists-absent`, `conv-grant-install-location-patterns-empty-list-absent`, `conv-match-packages-exact-empty-list`.
+- An empty list means absent for the listed keys: `conv-sel-empty-lists-absent`, `conv-grant-install-location-patterns-empty-list-absent`.
+- An empty list anywhere else is a wrong type or breaks its count: `conv-constraints-empty-list`, `conv-match-packages-exact-empty-list`.
 - Rules about present keys apply after the replacements: `conv-match-only-empty-list`, `conv-match-only-null-criterion`, `conv-match-version-range-both-bounds-null`.
 
 ### §lengths
@@ -166,7 +167,7 @@ A case that refuses an input for one broken rule differs in that rule only from 
 ### §reasons and §report
 
 - `UnsupportedFormatVersion` and its precedence over the rest of §input: `conv-version-*-unsupported`, `conv-version-unsupported-whatever-else`, `conv-refuse-unsupported-version-only-reason`.
-- `InvalidDocument` for an input over the size limit, malformed or repeating a key, whatever its format version: `conv-input-size-over-limit*`, `conv-input-*-malformed`, `conv-input-malformed-other-version`, `conv-input-duplicate-*`.
+- `InvalidDocument` for an input over the size limit, malformed or repeating a key, whatever its format version: `conv-input-size-over-limit*`, `conv-input-*-malformed`, `conv-input-malformed-other-version`, `conv-input-nesting-*`, `conv-input-unpaired-surrogate-other-version`, `conv-input-surrogate-pair-other-version`, `conv-input-duplicate-*`.
 - `InvalidDocument` is the only reason, listed once: `conv-refuse-invalid-document-*`.
 - `PreReleaseSetting`, both pointers, every rule, whatever `Enabled`: `conv-refuse-match-pre-release-*`, `conv-refuse-allow-pre-release-false`, `conv-refuse-disabled-rule-*`, `conv-refuse-both-settings-one-rule`, `conv-refuse-several-rules-every-reason`, `conv-refuse-default-allow`.
 - A refusal carries no difference: `conv-refuse-no-differences-with-refusal`.
@@ -197,6 +198,7 @@ A case that refuses an input for one broken rule differs in that rule only from 
 ## Left unchecked
 
 - A converted document larger than the size limit, because the case format cannot hold an input that large without padding, and padding does not reach the converted document.
-- Simple uppercase mapping outside ASCII in folded forms, and lists near their largest sizes other than those of §match, are checked with small inputs only.
+- Simple uppercase mapping outside ASCII is checked in folded forms for two characters only, and not in the comparison of source names.
+- Lists near their largest sizes other than those of §match are checked with small inputs only.
 - An input that breaks several rules of §input at once is checked only for `InvalidDocument` being listed once.
 - Count bounds are checked at their limits for `Managers`, `SourceNames`, `PackageIdentifiers.Patterns` and `Version.Exact`; `PackageIdentifiers.Exact` shares the bound of `Patterns` and is checked for its characters and lengths only.
