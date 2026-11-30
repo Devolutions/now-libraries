@@ -1,0 +1,147 @@
+{
+  "cases": [
+    {
+      "name": "validate-resp-empty-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §validation",
+      "note": "An empty list: the document is valid.",
+      "type": "ValidationResponse",
+      "input": {"Errors": []},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "validate-resp-code-documenttoolarge-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-errors",
+      "note": "Each error code of CONTRACT.policy.md §errors.",
+      "type": "ValidationResponse",
+      "input": {"Errors": [{"Code": "DocumentTooLarge", "Pointer": ""}]},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "validate-resp-code-malformeddocument-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-errors",
+      "note": "Each error code of CONTRACT.policy.md §errors.",
+      "type": "ValidationResponse",
+      "input": {"Errors": [{"Code": "MalformedDocument", "Pointer": ""}]},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "validate-resp-code-duplicatekey-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-errors",
+      "note": "Each error code of CONTRACT.policy.md §errors.",
+      "type": "ValidationResponse",
+      "input": {"Errors": [{"Code": "DuplicateKey", "Pointer": "/Metadata"}]},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "validate-resp-code-unsupportedformatversion-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-errors",
+      "note": "Each error code of CONTRACT.policy.md §errors.",
+      "type": "ValidationResponse",
+      "input": {"Errors": [{"Code": "UnsupportedFormatVersion", "Pointer": "/Metadata"}]},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "validate-resp-code-missingkey-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-errors",
+      "note": "Each error code of CONTRACT.policy.md §errors.",
+      "type": "ValidationResponse",
+      "input": {"Errors": [{"Code": "MissingKey", "Pointer": "/Metadata"}]},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "validate-resp-code-unknownkey-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-errors",
+      "note": "Each error code of CONTRACT.policy.md §errors.",
+      "type": "ValidationResponse",
+      "input": {"Errors": [{"Code": "UnknownKey", "Pointer": "/Metadata"}]},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "validate-resp-code-conflictingkeys-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-errors",
+      "note": "Each error code of CONTRACT.policy.md §errors.",
+      "type": "ValidationResponse",
+      "input": {"Errors": [{"Code": "ConflictingKeys", "Pointer": "/Metadata"}]},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "validate-resp-code-wrongtype-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-errors",
+      "note": "Each error code of CONTRACT.policy.md §errors.",
+      "type": "ValidationResponse",
+      "input": {"Errors": [{"Code": "WrongType", "Pointer": "/Metadata"}]},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "validate-resp-code-invalidvalue-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-errors",
+      "note": "Each error code of CONTRACT.policy.md §errors.",
+      "type": "ValidationResponse",
+      "input": {"Errors": [{"Code": "InvalidValue", "Pointer": "/Metadata"}]},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "validate-resp-code-duplicateruleid-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-errors",
+      "note": "Each error code of CONTRACT.policy.md §errors.",
+      "type": "ValidationResponse",
+      "input": {"Errors": [{"Code": "DuplicateRuleId", "Pointer": "/Metadata"}]},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "validate-resp-missing-errors-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §validation",
+      "note": "Control: validate-resp-empty-valid without `Errors`.",
+      "type": "ValidationResponse",
+      "input": {},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "validate-resp-errors-null-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §validation",
+      "note": "Control: validate-resp-empty-valid with `Errors` `null`.",
+      "type": "ValidationResponse",
+      "input": {"Errors": null},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "validate-resp-unknown-member-ignored",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "validate-resp-empty-valid plus `Valid`, which the client ignores.",
+      "type": "ValidationResponse",
+      "input": {"Errors": [], "Valid": true},
+      "expect": {"accepted": true, "serializesAs": {"Errors": []}}
+    },
+    {
+      "name": "replace-resp-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §replacement",
+      "type": "ReplacementResponse",
+      "input": {"Management": {"State": "Active", "Path": "C:\\ProgramData\\Devolutions\\Agent\\policy.json", "StoreToken": "a1B2.c3_d4~e5:f6-g7", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "replace-resp-state-missing-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §replacement",
+      "note": "Control: replace-resp-valid with the `Missing` state of mgmt-missing-valid, itself well-formed; the replacement response's `State` is `Active`.",
+      "type": "ReplacementResponse",
+      "input": {"Management": {"State": "Missing", "Path": "C:\\ProgramData\\Devolutions\\Agent\\policy.json", "StoreToken": "s1"}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "replace-resp-state-invalid-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §replacement",
+      "note": "Control: replace-resp-valid with the `Invalid` state of mgmt-invalid-document-valid, itself well-formed; the replacement response's `State` is `Active`.",
+      "type": "ReplacementResponse",
+      "input": {"Management": {"State": "Invalid", "Path": "C:\\ProgramData\\Devolutions\\Agent\\policy.json", "StoreToken": "s2", "InvalidReason": "InvalidDocument", "Errors": [{"Code": "MissingKey", "Pointer": "/Metadata"}]}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "replace-resp-missing-management-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §replacement",
+      "note": "Control: replace-resp-valid without `Management`.",
+      "type": "ReplacementResponse",
+      "input": {},
+      "expect": {"rejected": true}
+    }
+  ]
+}

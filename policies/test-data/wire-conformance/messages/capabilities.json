@@ -1,0 +1,252 @@
+{
+  "cases": [
+    {
+      "name": "caps-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "One manager capability with every value and one with empty lists; the control for this file.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "caps-no-managers-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Which managers the list holds is implementation-defined, so it may be empty.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": []},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "caps-missing-serverversion-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid without `ServerVersion`; the response has every member of its table.",
+      "type": "CapabilitiesResponse",
+      "input": {"OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-missing-operationtimeoutseconds-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid without `OperationTimeoutSeconds`; the response has every member of its table.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-missing-managers-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid without `Managers`; the response has every member of its table.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-manager-missing-manager-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid with the second manager capability lacking `Manager`.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-manager-missing-operations-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid with the second manager capability lacking `Operations`.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-manager-missing-scopes-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid with the second manager capability lacking `Scopes`.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-manager-missing-architectures-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid with the second manager capability lacking `Architectures`.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-manager-missing-optins-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid with the second manager capability lacking `OptIns`.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-server-version-128-bytes-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "32 four-byte characters: 128 bytes in UTF-8, the upper bound.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "caps-server-version-129-bytes-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-server-version-128-bytes-valid plus `a`: 129 bytes in 33 characters.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀a", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-server-version-empty-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid with an empty `ServerVersion`; it has at least 1 byte.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-timeout-1-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "A bound of 1 to 2147483647.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 1, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "caps-timeout-2147483647-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "A bound of 1 to 2147483647.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 2147483647, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "caps-timeout-0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid with `OperationTimeoutSeconds` 0, outside 1 to 2147483647.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 0, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-timeout-2147483648-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid with `OperationTimeoutSeconds` 2147483648, outside 1 to 2147483647.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 2147483648, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-timeout-minus-1-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid with `OperationTimeoutSeconds` -1, outside 1 to 2147483647.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": -1, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-timeout-fraction-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid with `OperationTimeoutSeconds` 1.5, which is not an integer.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 1.5, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-timeout-string-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid with `OperationTimeoutSeconds` as a string.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": "3600", "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-duplicate-manager-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid with both entries naming `Winget`; each entry names a different manager.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Winget", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-manager-lowercase-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: caps-valid with the manager `scoop`, which differs from `Scoop` in case.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-manager-unbuilt-identifier-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "`Apt` is a manager identifier of CONTRACT.policy.md §managers; what the list holds is implementation-defined.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Apt", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "caps-operations-empty-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid. `Operations` is a non-empty list.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": [], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-operation-lowercase-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: caps-valid with the operation `install`.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["install"], "Scopes": [], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-scope-unknown-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid with the scope `System`, which is not a scope.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": ["System"], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-architecture-lowercase-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: caps-valid with the architecture `x64`.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": ["x64"], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-opt-in-unknown-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid with `Silent`, which is not an `OptIns` key.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": ["Silent"]}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-elevation-in-scopes-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "Control: caps-valid with `Elevated` in `Scopes`; it is an elevation, not a scope.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": ["Elevated"], "Architectures": [], "OptIns": []}]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-unknown-member-ignored",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "caps-valid plus `Features`, which the client ignores.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}], "Features": ["x"]},
+      "expect": {"accepted": true, "serializesAs": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]}}
+    },
+    {
+      "name": "caps-unknown-manager-member-ignored",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "caps-valid plus `Sources` in a manager capability, a nested member the client ignores.",
+      "type": "CapabilitiesResponse",
+      "input": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": [], "Sources": ["main"]}]},
+      "expect": {"accepted": true, "serializesAs": {"ServerVersion": "2026.1.0", "OperationTimeoutSeconds": 3600, "Managers": [{"Manager": "Winget", "Operations": ["Install", "Update", "Uninstall"], "Scopes": ["User", "Machine"], "Architectures": ["X86", "X64", "Arm64", "Neutral"], "OptIns": ["Interactive", "SkipHashCheck", "CustomInstallLocation", "CustomParameters", "InstallerArguments", "PrePostCommands", "KillBeforeOperation", "UninstallPrevious", "NoUpgrade"]}, {"Manager": "Scoop", "Operations": ["Install"], "Scopes": [], "Architectures": [], "OptIns": []}]}}
+    }
+  ]
+}

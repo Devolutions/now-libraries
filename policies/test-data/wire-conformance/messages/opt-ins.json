@@ -1,0 +1,529 @@
+{
+  "cases": [
+    {
+      "name": "optin-absent-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "A request without `OptIns` asks for none; it round-trips without `OptIns`.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-empty-object-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "`OptIns` `{}` asks for none and round-trips as `{}`.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "OptIns": {}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-only-interactive-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "pkg-minimal-valid with one opt-in key; every key is well-formed with every manager.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "OptIns": {"Interactive": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-only-skiphashcheck-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "pkg-minimal-valid with one opt-in key; every key is well-formed with every manager.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "OptIns": {"SkipHashCheck": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-only-custominstalllocation-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "pkg-minimal-valid with one opt-in key; every key is well-formed with every manager.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "OptIns": {"CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-only-customparameters-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "pkg-minimal-valid with one opt-in key; every key is well-formed with every manager.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "OptIns": {"CustomParameters": {"Values": ["--locale", "en-US"]}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-only-installerarguments-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "pkg-minimal-valid with one opt-in key; every key is well-formed with every manager.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "OptIns": {"InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-only-prepostcommands-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "pkg-minimal-valid with one opt-in key; every key is well-formed with every manager.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "OptIns": {"PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-only-killbeforeoperation-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "pkg-minimal-valid with one opt-in key; every key is well-formed with every manager.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "OptIns": {"KillBeforeOperation": {"Processes": ["tool.exe"]}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-only-uninstallprevious-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "pkg-minimal-valid with one opt-in key; every key is well-formed with every manager.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "OptIns": {"UninstallPrevious": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-only-noupgrade-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "pkg-minimal-valid with one opt-in key; every key is well-formed with every manager.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "OptIns": {"NoUpgrade": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-unknown-key-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid. `Silent` is not a key of the opt-ins table.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}, "Silent": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-key-other-case-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: optin-only-interactive-valid with the key spelled `interactive`, which is not a key of the table.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "OptIns": {"interactive": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-list-instead-of-object-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: optin-only-interactive-valid with `OptIns` written as a list of names; it is an object, so a list is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "OptIns": ["Interactive"]},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-interactive-true-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid. The value of `Interactive` is `{}`; `true` is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": true, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-skiphashcheck-true-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid. The value of `SkipHashCheck` is `{}`; `true` is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": true, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-uninstallprevious-true-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid. The value of `UninstallPrevious` is `{}`; `true` is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": true, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-noupgrade-true-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid. The value of `NoUpgrade` is `{}`; `true` is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": true}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-interactive-member-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid. The value of `Interactive` is `{}`, so a member in it is unknown.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {"Enabled": true}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-interactive-null-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid. `null` is a value of the wrong type (CONTRACT.policy.md §json), not a way to leave the key out.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": null, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-custominstalllocation-empty-object-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid with `CustomInstallLocation` set to `{}`, which lacks its required member.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-customparameters-empty-object-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid with `CustomParameters` set to `{}`, which lacks its required member.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-installerarguments-empty-object-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid with `InstallerArguments` set to `{}`, which lacks its required member.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-killbeforeoperation-empty-object-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid with `KillBeforeOperation` set to `{}`, which lacks its required member.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-prepostcommands-neither-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid. `PrePostCommands` has at least one of `Pre` and `Post`.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-prepostcommands-pre-only-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-prepostcommands-post-only-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-prepostcommands-pre-null-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: optin-prepostcommands-post-only-valid plus `Pre` `null`; an optional member is absent rather than `null`.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": null, "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-prepostcommands-unknown-member-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid. `PrePostCommands` has only `Pre` and `Post`.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post", "Shell": "cmd"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-custominstalllocation-unknown-member-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid. `CustomInstallLocation` has one member, `Path`.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool", "Create": true}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-installerarguments-missing-mode-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid. `Mode` is a required member of `InstallerArguments`.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-installerarguments-missing-arguments-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid. `Arguments` is a required member of `InstallerArguments`.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-installerarguments-mode-replace-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Replace"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-installerarguments-mode-lowercase-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: pkg-full-valid. `append` differs from `Append` in case.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-installerarguments-mode-integer-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid with `Mode` the integer 0 instead of a string.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": 0}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-installerarguments-mode-other-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid. `Mode` is `Append` or `Replace`.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Prepend"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-custominstalllocation-path-2048-bytes-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "1024 two-byte characters: 2048 bytes in UTF-8, the upper bound.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-custominstalllocation-path-2049-bytes-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: optin-custominstalllocation-path-2048-bytes-valid plus `a`: 2049 bytes in 1025 characters.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééa"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-custominstalllocation-path-empty-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid. The string has at least 1 byte.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": ""}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-installerarguments-arguments-2048-bytes-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "1024 two-byte characters: 2048 bytes in UTF-8, the upper bound.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-installerarguments-arguments-2049-bytes-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: optin-installerarguments-arguments-2048-bytes-valid plus `a`: 2049 bytes in 1025 characters.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééa", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-installerarguments-arguments-empty-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid. The string has at least 1 byte.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-prepostcommands-pre-2048-bytes-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "1024 two-byte characters: 2048 bytes in UTF-8, the upper bound.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-prepostcommands-pre-2049-bytes-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: optin-prepostcommands-pre-2048-bytes-valid plus `a`: 2049 bytes in 1025 characters.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééa", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-prepostcommands-pre-empty-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid. The string has at least 1 byte.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-prepostcommands-post-2048-bytes-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "1024 two-byte characters: 2048 bytes in UTF-8, the upper bound.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-prepostcommands-post-2049-bytes-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: optin-prepostcommands-post-2048-bytes-valid plus `a`: 2049 bytes in 1025 characters.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééa"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-prepostcommands-post-empty-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid. The string has at least 1 byte.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": ""}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-customparameters-value-512-bytes-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "256 two-byte characters: 512 bytes in UTF-8, the upper bound of one value.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-customparameters-value-513-bytes-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: optin-customparameters-value-512-bytes-valid plus `a`: 513 bytes in 257 characters.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééa"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-customparameters-value-empty-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid with an empty second value; each value has at least 1 byte.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", ""]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-customparameters-64-values-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "64 values, the upper bound.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--p0", "--p1", "--p2", "--p3", "--p4", "--p5", "--p6", "--p7", "--p8", "--p9", "--p10", "--p11", "--p12", "--p13", "--p14", "--p15", "--p16", "--p17", "--p18", "--p19", "--p20", "--p21", "--p22", "--p23", "--p24", "--p25", "--p26", "--p27", "--p28", "--p29", "--p30", "--p31", "--p32", "--p33", "--p34", "--p35", "--p36", "--p37", "--p38", "--p39", "--p40", "--p41", "--p42", "--p43", "--p44", "--p45", "--p46", "--p47", "--p48", "--p49", "--p50", "--p51", "--p52", "--p53", "--p54", "--p55", "--p56", "--p57", "--p58", "--p59", "--p60", "--p61", "--p62", "--p63"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-customparameters-65-values-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: optin-customparameters-64-values-valid plus one value.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--p0", "--p1", "--p2", "--p3", "--p4", "--p5", "--p6", "--p7", "--p8", "--p9", "--p10", "--p11", "--p12", "--p13", "--p14", "--p15", "--p16", "--p17", "--p18", "--p19", "--p20", "--p21", "--p22", "--p23", "--p24", "--p25", "--p26", "--p27", "--p28", "--p29", "--p30", "--p31", "--p32", "--p33", "--p34", "--p35", "--p36", "--p37", "--p38", "--p39", "--p40", "--p41", "--p42", "--p43", "--p44", "--p45", "--p46", "--p47", "--p48", "--p49", "--p50", "--p51", "--p52", "--p53", "--p54", "--p55", "--p56", "--p57", "--p58", "--p59", "--p60", "--p61", "--p62", "--p63", "--p64"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-customparameters-no-values-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid. `Values` has at least 1 entry.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": []}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-customparameters-values-string-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid with `Values` a string instead of a list.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": "--locale en-US"}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-customparameters-repeated-values-kept",
+      "oracle": "contract policies/CONTRACT.wire.md §equal-requests",
+      "note": "A list may repeat an entry, and its order is part of the request's value (§json, §equal-requests), so it round-trips with both entries in order.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--x", "--y", "--x"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-kill-image-128-bytes-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "64 two-byte characters: 128 bytes in UTF-8, the upper bound of an image name.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-kill-image-129-bytes-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: optin-kill-image-128-bytes-valid plus `a`: 129 bytes in 65 characters.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééa"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-kill-image-empty-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid with an empty image name; each has at least 1 byte.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": [""]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-kill-image-asterisk-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid with `*` in the image name.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool*.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-kill-image-question-mark-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid with `?` in the image name.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool?.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-kill-image-space-and-non-ascii-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "An image name excludes only `*` and `?`, so a space and non-ASCII letters are in its domain.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["My Tööl.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-kill-64-images-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "64 image names, the upper bound.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["p0.exe", "p1.exe", "p2.exe", "p3.exe", "p4.exe", "p5.exe", "p6.exe", "p7.exe", "p8.exe", "p9.exe", "p10.exe", "p11.exe", "p12.exe", "p13.exe", "p14.exe", "p15.exe", "p16.exe", "p17.exe", "p18.exe", "p19.exe", "p20.exe", "p21.exe", "p22.exe", "p23.exe", "p24.exe", "p25.exe", "p26.exe", "p27.exe", "p28.exe", "p29.exe", "p30.exe", "p31.exe", "p32.exe", "p33.exe", "p34.exe", "p35.exe", "p36.exe", "p37.exe", "p38.exe", "p39.exe", "p40.exe", "p41.exe", "p42.exe", "p43.exe", "p44.exe", "p45.exe", "p46.exe", "p47.exe", "p48.exe", "p49.exe", "p50.exe", "p51.exe", "p52.exe", "p53.exe", "p54.exe", "p55.exe", "p56.exe", "p57.exe", "p58.exe", "p59.exe", "p60.exe", "p61.exe", "p62.exe", "p63.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "optin-kill-65-images-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: optin-kill-64-images-valid plus one image name.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["p0.exe", "p1.exe", "p2.exe", "p3.exe", "p4.exe", "p5.exe", "p6.exe", "p7.exe", "p8.exe", "p9.exe", "p10.exe", "p11.exe", "p12.exe", "p13.exe", "p14.exe", "p15.exe", "p16.exe", "p17.exe", "p18.exe", "p19.exe", "p20.exe", "p21.exe", "p22.exe", "p23.exe", "p24.exe", "p25.exe", "p26.exe", "p27.exe", "p28.exe", "p29.exe", "p30.exe", "p31.exe", "p32.exe", "p33.exe", "p34.exe", "p35.exe", "p36.exe", "p37.exe", "p38.exe", "p39.exe", "p40.exe", "p41.exe", "p42.exe", "p43.exe", "p44.exe", "p45.exe", "p46.exe", "p47.exe", "p48.exe", "p49.exe", "p50.exe", "p51.exe", "p52.exe", "p53.exe", "p54.exe", "p55.exe", "p56.exe", "p57.exe", "p58.exe", "p59.exe", "p60.exe", "p61.exe", "p62.exe", "p63.exe", "p64.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-kill-no-images-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §opt-ins",
+      "note": "Control: pkg-full-valid. `Processes` has at least 1 entry.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": []}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "optin-kill-repeated-images-kept",
+      "oracle": "contract policies/CONTRACT.wire.md §equal-requests",
+      "note": "A list may repeat an entry, and its order is part of the request's value, so it round-trips unchanged.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["b.exe", "a.exe", "b.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"accepted": true}
+    }
+  ]
+}
