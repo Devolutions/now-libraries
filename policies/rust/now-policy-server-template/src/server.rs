@@ -937,6 +937,7 @@ mod tests {
         }
     }
 
+    // oracle: contract Devolutions/devolutions-gateway@8dd59fddce71:crates/agent-channel-proto/CONTRACT.package-management.md §broker-grant-errors
     #[test]
     fn grant_execution_openapi_requires_the_grant_header_and_documents_rejections() {
         let api = serde_json::to_value(openapi()).expect("OpenAPI should serialize");
