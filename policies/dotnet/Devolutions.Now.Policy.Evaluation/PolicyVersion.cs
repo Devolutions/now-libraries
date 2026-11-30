@@ -129,6 +129,36 @@ internal sealed class PolicyVersion : IComparable<PolicyVersion>
         };
     }
 
+    /// <summary>Returns whether <paramref name="text"/> is a version as Semantic Versioning 2.0.0 defines it: three release components, no <c>v</c>, no leading zeros.</summary>
+    internal static bool IsSemanticVersion(string text)
+    {
+        string? build = null;
+        int plus = text.IndexOf('+');
+        if (plus >= 0)
+        {
+            build = text[(plus + 1)..];
+            text = text[..plus];
+        }
+
+        string core = text;
+        string? prerelease = null;
+        int dash = text.IndexOf('-');
+        if (dash >= 0)
+        {
+            core = text[..dash];
+            prerelease = text[(dash + 1)..];
+        }
+
+        static bool IsIdentifier(string identifier) => identifier.Length > 0 && identifier.All(static c => IsAsciiLetterOrDigit(c) || c == '-');
+        static bool HasLeadingZero(string identifier) => identifier.Length > 1 && identifier[0] == '0';
+
+        string[] components = core.Split('.');
+        return components.Length == 3
+            && components.All(static component => IsNumeric(component) && component.Length > 0 && !HasLeadingZero(component))
+            && (prerelease is null || prerelease.Split('.').All(static identifier => IsIdentifier(identifier) && !(IsNumeric(identifier) && HasLeadingZero(identifier))))
+            && (build is null || build.Split('.').All(IsIdentifier));
+    }
+
     private static bool IsAsciiDigit(char c) => c is >= '0' and <= '9';
 
     private static bool IsAsciiLetterOrDigit(char c) => IsAsciiDigit(c) || c is >= 'a' and <= 'z' || c is >= 'A' and <= 'Z';
