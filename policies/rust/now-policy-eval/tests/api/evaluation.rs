@@ -463,6 +463,32 @@ fn package_patterns(
     );
 }
 
+/// Whether `pattern` matches the whole of `value`, computed from the definition of a pattern over every split of `value`.
+fn matches_by_definition(pattern: &[u8], value: &[u8]) -> bool {
+    match pattern.split_first() {
+        None => value.is_empty(),
+        Some((b'*', rest)) => (0..=value.len()).any(|taken| matches_by_definition(rest, &value[taken..])),
+        Some((c, rest)) => value.first() == Some(c) && matches_by_definition(rest, &value[1..]),
+    }
+}
+
+proptest::proptest! {
+    #[test]
+    fn package_patterns_match_as_defined(pattern in "[ab*]{1,10}", id in "[ab]{1,14}") {
+        // oracle: contract policies/CONTRACT.policy.md §patterns
+        // A two-letter alphabet makes near-matches and repeated prefixes common.
+        let rules = format!(r#"[{{"Id":"a","Decision":"Allow","Select":{{"Packages":["{pattern}"]}}}}]"#);
+        let mut subject = winget_install();
+        subject.package.id.clone_from(&id);
+        let expected = if matches_by_definition(pattern.as_bytes(), id.as_bytes()) {
+            Check::AllowRules
+        } else {
+            Check::DefaultDeny
+        };
+        proptest::prop_assert_eq!(check_of(&rules, &subject), expected);
+    }
+}
+
 #[test]
 fn npm_alias_covered_by_two_patterns_is_allowed() {
     // oracle: contract policies/CONTRACT.policy.md §package-identity

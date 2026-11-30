@@ -66,27 +66,63 @@ pub(crate) fn map_pattern_segments(pattern: &str, canonical: impl Fn(&str) -> St
 }
 
 /// Matches `value` against `pattern`, where `*` matches any sequence of zero or more characters.
+///
+/// The text before the first `*` must start `value` and the text after the last `*` must end it.
+/// Each text between two `*` is then found at its leftmost place after the previous one, which is enough because a later `*` can absorb whatever an earlier placement skipped.
+// UNTESTED: the work is linear in the lengths of `pattern` and `value`.
+// A policy can hold thousands of patterns, each matched against every value of a request, so a matcher that backtracks over long near-matches lets a policy within the size limit tie up the evaluator.
+// Keep every search over `value` linear, as `find` is, when changing this function.
 fn wildcard_matches(pattern: &[char], value: &[char]) -> bool {
-    // Greedy matching that backtracks only to the most recent `*`, which is enough because a later `*` can absorb whatever an earlier one could.
-    let mut p = 0;
-    let mut v = 0;
-    let mut star: Option<(usize, usize)> = None;
+    let mut segments = pattern.split(|c| *c == '*');
+    let first = segments.next().unwrap_or_default();
+    let Some(last) = segments.next_back() else {
+        return pattern == value;
+    };
 
-    while v < value.len() {
-        if p < pattern.len() && pattern[p] == '*' {
-            star = Some((p, v));
-            p += 1;
-        } else if p < pattern.len() && pattern[p] == value[v] {
-            p += 1;
-            v += 1;
-        } else if let Some((star_p, star_v)) = star {
-            p = star_p + 1;
-            v = star_v + 1;
-            star = Some((star_p, star_v + 1));
-        } else {
-            return false;
+    let Some(middle) = value.strip_prefix(first).and_then(|rest| rest.strip_suffix(last)) else {
+        return false;
+    };
+
+    let mut rest = middle;
+    for segment in segments {
+        match find(rest, segment) {
+            Some(end) => rest = &rest[end..],
+            None => return false,
         }
     }
+    true
+}
 
-    pattern[p..].iter().all(|c| *c == '*')
+/// Returns the end of the leftmost occurrence of `needle` in `haystack`, searching in linear time (Knuth-Morris-Pratt).
+fn find(haystack: &[char], needle: &[char]) -> Option<usize> {
+    if needle.is_empty() {
+        return Some(0);
+    }
+
+    // `border[i]` is the length of the longest proper prefix of `needle[..=i]` that is also its suffix.
+    let mut border = vec![0; needle.len()];
+    let mut len = 0;
+    for i in 1..needle.len() {
+        while len > 0 && needle[i] != needle[len] {
+            len = border[len - 1];
+        }
+        if needle[i] == needle[len] {
+            len += 1;
+        }
+        border[i] = len;
+    }
+
+    let mut matched = 0;
+    for (i, c) in haystack.iter().enumerate() {
+        while matched > 0 && *c != needle[matched] {
+            matched = border[matched - 1];
+        }
+        if *c == needle[matched] {
+            matched += 1;
+            if matched == needle.len() {
+                return Some(i + 1);
+            }
+        }
+    }
+    None
 }
