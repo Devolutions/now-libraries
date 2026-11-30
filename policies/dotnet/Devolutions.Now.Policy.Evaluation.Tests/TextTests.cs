@@ -59,7 +59,7 @@ public sealed class TextTests
     // oracle: contract §patterns; `*` matches zero or more characters, the pattern matches the whole value, and a character is a code point.
     [Theory]
     [InlineData("abc", "abc", true)]
-    [InlineData("abc", "abd", false)]
+    [InlineData("abc", "abx", false)]
     [InlineData("*", "", true)]
     [InlineData("*", "anything", true)]
     [InlineData("a*", "", false)]
