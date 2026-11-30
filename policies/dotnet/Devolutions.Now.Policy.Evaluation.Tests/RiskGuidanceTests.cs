@@ -98,7 +98,7 @@ public sealed class RiskGuidanceTests
         { """ "Packages": ["a"] """, [] },
     };
 
-    // oracle: mutant a wrong RiskKind or pointer in a warning; the contract states the level of each row, and the kind and pointer are the RiskKind and RiskWarning.Pointer documentation's.
+    // oracle: mutant a wrong RiskKind or pointer in a warning, and the order of a rule's own rows, as RiskGuidance.Evaluate documents it; the contract states the level of each row, and the kind and pointer are the RiskKind and RiskWarning.Pointer documentation's.
     [Theory]
     [MemberData(nameof(RuleRows))]
     public void AllowRuleGivesItsRows(string select, RiskWarning[] expected)

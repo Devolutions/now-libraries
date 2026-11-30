@@ -147,7 +147,7 @@ public static class RiskGuidance
     private static RiskLevel Lowered(RiskLevel level, bool nonElevated)
         => nonElevated && level > RiskLevel.Low ? level - 1 : level;
 
-    /// <summary>The readings of §risk-guidance that its text leaves open; each is answered in one place.</summary>
+    /// <summary>The readings of §risk-guidance that a later wording of the contract may change; each is answered in one place.</summary>
     private static class Readings
     {
         /// <summary>
