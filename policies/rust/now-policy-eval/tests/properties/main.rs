@@ -111,10 +111,13 @@ proptest! {
         request in arbitrary_request(),
         time in generators::time(),
     ) {
-        // oracle: contract policies/CONTRACT.policy.md §decision
+        // oracle: contract policies/CONTRACT.policy.md §request-input
+        // oracle: contract policies/CONTRACT.wire.md §package-request
         // A request that is not well-formed gets an error, and every other one gets a decision, whatever its text.
         // The outcome of a decision follows the check and audit flag.
-        if let Ok(decision) = evaluate(&policy.parse(&policy.default_ids()), &request, time) {
+        let result = evaluate(&policy.parse(&policy.default_ids()), &request, time);
+        prop_assert_eq!(result.is_ok(), is_well_formed(&request), "{:?}", result);
+        if let Ok(decision) = result {
             let allowed = decision.check == Check::AllowRules || decision.audited;
             prop_assert_eq!(decision.outcome == Outcome::Allow, allowed);
         }
@@ -151,6 +154,33 @@ fn with_extra_rule(
 fn comparable(mut decision: Decision) -> Decision {
     decision.rules.sort_by(|a, b| a.id.cmp(&b.id));
     decision
+}
+
+/// Whether `request` is well-formed under the wire contract's tables, for the members [`arbitrary_request`] sets.
+fn is_well_formed(request: &Request) -> bool {
+    let within = |text: &str, max: usize| (1..=max).contains(&text.len());
+    let package_id_character = |c: char| c.is_ascii_alphanumeric() || "._+@/:[],#$%{}-".contains(c);
+    let parameters = request
+        .opt_ins
+        .custom_parameters
+        .as_ref()
+        .map_or(&[][..], |p| &p.values[..]);
+    !(request.scope == Some(Scope::Machine) && request.elevation == Elevation::NonElevated)
+        && within(&request.source.name, 128)
+        && within(&request.package.id, 256)
+        && request.package.id.chars().all(package_id_character)
+        && request
+            .package
+            .version
+            .as_deref()
+            .is_none_or(|version| within(version, 128))
+        && request
+            .opt_ins
+            .custom_install_location
+            .as_ref()
+            .is_none_or(|location| within(&location.path, 2048))
+        && (1..=64).contains(&parameters.len())
+        && parameters.iter().all(|value| within(value, 512))
 }
 
 /// Requests whose strings are arbitrary text, mostly in the shape of real requests, and whose other members come from their closed sets.
