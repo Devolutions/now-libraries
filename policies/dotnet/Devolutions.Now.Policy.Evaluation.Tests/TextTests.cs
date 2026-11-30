@@ -5,12 +5,13 @@ namespace Devolutions.Now.Policy.Evaluation.Tests;
 public sealed class TextTests
 {
     // oracle: contract §text-comparison; simple uppercase mappings of UnicodeData.txt, Unicode 16.0.0.
-    // U+0131 maps to U+0049, U+10428 to U+10400 (a pair of UTF-16 units each), and U+212A KELVIN SIGN and U+00DF have no simple uppercase.
+    // U+0131 maps to U+0049, U+10428 to U+10400 (a pair of UTF-16 units each), U+1E943 to U+1E921 (the last mapping of the file), and U+212A KELVIN SIGN and U+00DF have no simple uppercase.
     [Theory]
     [InlineData("a", "A", true)]
     [InlineData("\u00E9", "\u00C9", true)]
     [InlineData("\u0131", "I", true)]
     [InlineData("\U00010428", "\U00010400", true)]
+    [InlineData("\U0001E943", "\U0001E921", true)]
     [InlineData("x\U00010428y", "X\U00010400Y", true)]
     [InlineData("\u212A", "k", false)]
     [InlineData("\u212A", "K", false)]
@@ -71,6 +72,9 @@ public sealed class TextTests
     [InlineData("*aab*", "aaab", true)]
     [InlineData("*ab*ab*c", "abxabxabc", true)]
     [InlineData("*ab*ab*c", "abxac", false)]
+    [InlineData("*a*a*", "a", false)]
+    [InlineData("*a*a*", "aa", true)]
+    [InlineData("*aabaaaa*", "aabaaabaaaa", true)]
     [InlineData("A*", "a", false)]
     [InlineData("\U00010428*", "\U00010428\U00010428", true)]
     public void ExactPatternsMatchTheWholeValue(string pattern, string value, bool expected)
