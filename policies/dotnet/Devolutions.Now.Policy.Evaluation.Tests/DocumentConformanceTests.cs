@@ -94,9 +94,10 @@ public sealed class DocumentConformanceTests(ITestOutputHelper output)
 
     private static string Format(IEnumerable<string> errors) => "[" + string.Join(", ", errors) + "]";
 
+    // The runner compares errors as sets: a repeated error is the same error, as in the Rust runner.
     private static List<string> Sorted(IEnumerable<string> errors)
     {
-        List<string> sorted = [.. errors];
+        List<string> sorted = [.. errors.Distinct(StringComparer.Ordinal)];
         sorted.Sort(StringComparer.Ordinal);
         return sorted;
     }

@@ -10,528 +10,752 @@ namespace Devolutions.Now.Policy.Evaluation.Tests;
 /// <remarks>The shared suite checks each rule with one request; these cases check the rule with other spellings of the input.</remarks>
 public sealed class RequestReadingTests
 {
-    public static TheoryData<string, PackageRequest> UnreadableRequestsByCharacters => new()
+    public static TheoryData<PackageRequest> UnreadableRequestsByCharactersCases => new()
     {
-        { "custom parameter with line feed", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["/a\nb"]) }) },
-        { "custom parameter with carriage return", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["/a\rb"]) }) },
-        { "custom parameter with nul", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["/a\0b"]) }) },
-        { "installer arguments with line feed", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { InstallerArguments = new("/a\nb", InstallerArgumentsMode.Append) }) },
-        { "installer arguments with carriage return", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { InstallerArguments = new("/a\rb", InstallerArgumentsMode.Append) }) },
-        { "installer arguments with nul", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { InstallerArguments = new("/a\0b", InstallerArgumentsMode.Append) }) },
-        { "source name with nul", Req("Uninstall", "Dotnet", "nuget\0org", "dotnet-ef") },
-        { "source name with line feed", Req("Uninstall", "Dotnet", "nuget\norg", "dotnet-ef") },
-        { "source name with carriage return", Req("Uninstall", "Dotnet", "nuget\rorg", "dotnet-ef") },
-        { "winget id with percent", Req("Uninstall", "Winget", "winget", "Contoso%Tool") },
-        { "winget id starting with dash", Req("Uninstall", "Winget", "winget", "-Contoso") },
-        { "dotnet id starting with dash", Req("Install", "Dotnet", "nuget.org", "-dotnet-ef", "8.0.0") },
-        { "winget location with percent", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\%x") }) },
-        { "winget installer arguments with pipe", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { InstallerArguments = new("/a|b", InstallerArgumentsMode.Append) }) },
-        { "winget installer arguments with pipe on uninstall", Req("Uninstall", "Winget", "winget", "Contoso.Tool", optIns: new RequestOptIns { InstallerArguments = new("/a|b", InstallerArgumentsMode.Append) }) },
-        { "winget source name with wide space", Req("Install", "Winget", "my\u3000source", "Contoso.Tool") },
-        { "winget non ascii source name", Req("Uninstall", "Winget", "D\u00E9p\u00F4t", "Contoso.Tool") },
-        { "winget source name starting with underscore", Req("Uninstall", "Winget", "_source", "Contoso.Tool") },
+        // custom parameter with line feed
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["/a\nb"]) }) },
+        // custom parameter with carriage return
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["/a\rb"]) }) },
+        // custom parameter with nul
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["/a\0b"]) }) },
+        // installer arguments with line feed
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { InstallerArguments = new("/a\nb", InstallerArgumentsMode.Append) }) },
+        // installer arguments with carriage return
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { InstallerArguments = new("/a\rb", InstallerArgumentsMode.Append) }) },
+        // installer arguments with nul
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { InstallerArguments = new("/a\0b", InstallerArgumentsMode.Append) }) },
+        // source name with nul
+        { Req("Uninstall", "Dotnet", "nuget\0org", "dotnet-ef") },
+        // source name with line feed
+        { Req("Uninstall", "Dotnet", "nuget\norg", "dotnet-ef") },
+        // source name with carriage return
+        { Req("Uninstall", "Dotnet", "nuget\rorg", "dotnet-ef") },
+        // winget id with percent
+        { Req("Uninstall", "Winget", "winget", "Contoso%Tool") },
+        // winget id starting with dash
+        { Req("Uninstall", "Winget", "winget", "-Contoso") },
+        // dotnet id starting with dash
+        { Req("Install", "Dotnet", "nuget.org", "-dotnet-ef", "8.0.0") },
+        // winget location with percent
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\%x") }) },
+        // winget installer arguments with pipe
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { InstallerArguments = new("/a|b", InstallerArgumentsMode.Append) }) },
+        // winget installer arguments with pipe on uninstall
+        { Req("Uninstall", "Winget", "winget", "Contoso.Tool", optIns: new RequestOptIns { InstallerArguments = new("/a|b", InstallerArgumentsMode.Append) }) },
+        // winget source name with wide space
+        { Req("Install", "Winget", "my\u3000source", "Contoso.Tool") },
+        // winget non ascii source name
+        { Req("Uninstall", "Winget", "D\u00E9p\u00F4t", "Contoso.Tool") },
+        // winget source name starting with underscore
+        { Req("Uninstall", "Winget", "_source", "Contoso.Tool") },
     };
 
     // oracle: contract CONTRACT.policy.md §reading
     // oracle: contract CONTRACT.policy.md §manager-winget
     [Theory]
-    [MemberData(nameof(UnreadableRequestsByCharacters))]
-    public void UnreadableRequestsByCharactersTest(string description, PackageRequest request)
+    [MemberData(nameof(UnreadableRequestsByCharactersCases))]
+    public void UnreadableRequestsByCharacters(PackageRequest request)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.UnreadableRequest, CheckOf(GrantAll, request));
     }
 
-    public static TheoryData<string, PackageRequest> SourceNamesThatLookLikeAnotherAreUnreadable => new()
+    public static TheoryData<PackageRequest> SourceNamesThatLookLikeAnotherAreUnreadableCases => new()
     {
-        { "leading space", Req("Uninstall", "Dotnet", " nuget", "dotnet-ef") },
-        { "trailing tab", Req("Uninstall", "Dotnet", "nuget\t", "dotnet-ef") },
-        { "trailing no break space", Req("Uninstall", "Dotnet", "nuget\u00A0", "dotnet-ef") },
-        { "leading ideographic space", Req("Uninstall", "Dotnet", "\u3000nuget", "dotnet-ef") },
-        { "trailing next line", Req("Uninstall", "Dotnet", "nuget\u0085", "dotnet-ef") },
-        { "zero width space", Req("Uninstall", "Dotnet", "nu\u200Bget", "dotnet-ef") },
-        { "soft hyphen", Req("Uninstall", "Dotnet", "nu\u00ADget", "dotnet-ef") },
-        { "mongolian vowel separator", Req("Uninstall", "Dotnet", "nu\u180Eget", "dotnet-ef") },
-        { "variation selector", Req("Uninstall", "Dotnet", "nuget\uFE0F", "dotnet-ef") },
-        { "tag character", Req("Uninstall", "Dotnet", "nu\U000E0041get", "dotnet-ef") },
+        // leading space
+        { Req("Uninstall", "Dotnet", " nuget", "dotnet-ef") },
+        // trailing tab
+        { Req("Uninstall", "Dotnet", "nuget\t", "dotnet-ef") },
+        // trailing no break space
+        { Req("Uninstall", "Dotnet", "nuget\u00A0", "dotnet-ef") },
+        // leading ideographic space
+        { Req("Uninstall", "Dotnet", "\u3000nuget", "dotnet-ef") },
+        // trailing next line
+        { Req("Uninstall", "Dotnet", "nuget\u0085", "dotnet-ef") },
+        // zero width space
+        { Req("Uninstall", "Dotnet", "nu\u200Bget", "dotnet-ef") },
+        // soft hyphen
+        { Req("Uninstall", "Dotnet", "nu\u00ADget", "dotnet-ef") },
+        // mongolian vowel separator
+        { Req("Uninstall", "Dotnet", "nu\u180Eget", "dotnet-ef") },
+        // variation selector
+        { Req("Uninstall", "Dotnet", "nuget\uFE0F", "dotnet-ef") },
+        // tag character
+        { Req("Uninstall", "Dotnet", "nu\U000E0041get", "dotnet-ef") },
     };
 
     // oracle: contract CONTRACT.policy.md §reading
     // oracle: spec Unicode 16.0.0 PropList.txt White_Space
     // oracle: spec Unicode 16.0.0 DerivedCoreProperties.txt Default_Ignorable_Code_Point
     [Theory]
-    [MemberData(nameof(SourceNamesThatLookLikeAnotherAreUnreadable))]
-    public void SourceNamesThatLookLikeAnotherAreUnreadableTest(string description, PackageRequest request)
+    [MemberData(nameof(SourceNamesThatLookLikeAnotherAreUnreadableCases))]
+    public void SourceNamesThatLookLikeAnotherAreUnreadable(PackageRequest request)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.UnreadableRequest, CheckOf(GrantAll, request));
     }
 
-    public static TheoryData<string, PackageRequest> DistinctSourceNamesAreReadable => new()
+    public static TheoryData<PackageRequest> DistinctSourceNamesAreReadableCases => new()
     {
-        { "inner space", Req("Uninstall", "Dotnet", "my source", "dotnet-ef") },
-        { "inner ideographic space", Req("Uninstall", "Dotnet", "my\u3000source", "dotnet-ef") },
-        { "non ascii", Req("Uninstall", "Dotnet", "D\u00E9p\u00F4t", "dotnet-ef") },
-        { "length 128", Req("Uninstall", "Dotnet", new string('s', 128), "dotnet-ef") },
+        // inner space
+        { Req("Uninstall", "Dotnet", "my source", "dotnet-ef") },
+        // inner ideographic space
+        { Req("Uninstall", "Dotnet", "my\u3000source", "dotnet-ef") },
+        // non ascii
+        { Req("Uninstall", "Dotnet", "D\u00E9p\u00F4t", "dotnet-ef") },
+        // length 128
+        { Req("Uninstall", "Dotnet", new string('s', 128), "dotnet-ef") },
     };
 
     // oracle: contract CONTRACT.policy.md §reading
     [Theory]
-    [MemberData(nameof(DistinctSourceNamesAreReadable))]
-    public void DistinctSourceNamesAreReadableTest(string description, PackageRequest request)
+    [MemberData(nameof(DistinctSourceNamesAreReadableCases))]
+    public void DistinctSourceNamesAreReadable(PackageRequest request)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.AllowRules, CheckOf(GrantAll, request));
     }
 
-    public static TheoryData<string, PackageRequest> UnreadableRequestsThroughManagers => new()
+    public static TheoryData<PackageRequest> UnreadableRequestsThroughManagersCases => new()
     {
-        { "apt", Req("Install", "Apt", "main", "git", "1.0") },
-        { "dnf", Req("Install", "Dnf", "fedora", "git", "1.0") },
-        { "flatpak", Req("Install", "Flatpak", "flathub", "org.gimp.GIMP", "1.0") },
-        { "homebrew", Req("Install", "Homebrew", "homebrew/core", "git", "1.0") },
-        { "pacman", Req("Install", "Pacman", "core", "git", "1.0") },
-        { "snap", Req("Install", "Snap", "snapcraft", "git", "1.0") },
-        { "custom parameters through chocolatey", Req("Install", "Chocolatey", "chocolatey", "git", "1.0", elevated: true, optIns: new RequestOptIns { CustomParameters = new(["--force"]) }) },
-        { "custom parameters through powershell", Req("Install", "PowerShell", "PSGallery", "Pester", "1.0", optIns: new RequestOptIns { CustomParameters = new(["-Force"]) }) },
-        { "custom parameters through npm", Req("Install", "Npm", "npm", "react", "1.0.0", optIns: new RequestOptIns { CustomParameters = new(["--force"]) }) },
-        { "custom parameters through cargo", Req("Install", "Cargo", "crates.io", "serde", "1.0.0", optIns: new RequestOptIns { CustomParameters = new(["--force"]) }) },
-        { "custom parameters through pip", Req("Install", "Pip", "pip", "requests", "2.31", optIns: new RequestOptIns { CustomParameters = new(["--force"]) }) },
-        { "custom parameters through dotnet", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomParameters = new(["--force"]) }) },
-        { "custom parameters through vcpkg", Req("Install", "Vcpkg", "x64-windows", "zlib", optIns: new RequestOptIns { CustomParameters = new(["--force"]) }) },
-        { "installer arguments through scoop", Req("Install", "Scoop", "main", "git", optIns: new RequestOptIns { InstallerArguments = new("/q", InstallerArgumentsMode.Append) }) },
-        { "installer arguments through chocolatey", Req("Install", "Chocolatey", "chocolatey", "git", "1.0", elevated: true, optIns: new RequestOptIns { InstallerArguments = new("/q", InstallerArgumentsMode.Append) }) },
-        { "installer arguments through powershell", Req("Install", "PowerShell", "PSGallery", "Pester", "1.0", optIns: new RequestOptIns { InstallerArguments = new("/q", InstallerArgumentsMode.Append) }) },
-        { "version through scoop", Req("Install", "Scoop", "main", "git", "1.0") },
-        { "version through vcpkg", Req("Install", "Vcpkg", "x64-windows", "zlib", "1.0") },
-        { "other npm source", Req("Install", "Npm", "registry", "react", "1.0.0") },
-        { "other bun source", Req("Install", "Bun", "npm", "react", "1.0.0") },
-        { "other cargo source", Req("Install", "Cargo", "crates", "serde", "1.0.0") },
-        { "other pip source", Req("Install", "Pip", "pypi", "requests", "1.0") },
-        { "other dotnet source on install", Req("Install", "Dotnet", "nuget", "dotnet-ef", "8.0.0") },
-        { "npm source with non ascii case", Req("Install", "Npm", "\u1E3Fpm", "react", "1.0.0") },
-        { "powershell wildcard source", Req("Install", "PowerShell", "PS*Gallery", "Pester", "1.0") },
-        { "powershell source starting with dot", Req("Install", "PowerShell", ".PSGallery", "Pester", "1.0") },
-        { "powershell7 source with bang", Req("Install", "PowerShell7", "PSGallery!", "Pester", "1.0") },
-        { "powershell non ascii source", Req("Install", "PowerShell", "D\u00E9p\u00F4t", "Pester", "1.0") },
-        { "powershell version range", Req("Install", "PowerShell", "PSGallery", "Pester", "[5.0,6.0)") },
-        { "powershell id with bracket", Req("Install", "PowerShell", "PSGallery", "Pester[1]", "5.0") },
-        { "chocolatey install with other source characters", Req("Install", "Chocolatey", "choco!", "git", "2.4", elevated: true) },
-        { "bun version that is not semantic", Req("Install", "Bun", "Bun", "react", "18.2") },
-        { "bun version with leading zero", Req("Install", "Bun", "Bun", "react", "18.02.0") },
-        { "bun alias is not an identifier", Req("Install", "Bun", "Bun", "my-react:react", "18.2.0") },
-        { "npm identifier outside the registry", Req("Install", "Npm", "npm", "github:user/repo", "1.0.0") },
-        { "npm version with caret", Req("Install", "Npm", "npm", "react", "^18.2.0") },
+        // apt
+        { Req("Install", "Apt", "main", "git", "1.0") },
+        // dnf
+        { Req("Install", "Dnf", "fedora", "git", "1.0") },
+        // flatpak
+        { Req("Install", "Flatpak", "flathub", "org.gimp.GIMP", "1.0") },
+        // homebrew
+        { Req("Install", "Homebrew", "homebrew/core", "git", "1.0") },
+        // pacman
+        { Req("Install", "Pacman", "core", "git", "1.0") },
+        // snap
+        { Req("Install", "Snap", "snapcraft", "git", "1.0") },
+        // custom parameters through chocolatey
+        { Req("Install", "Chocolatey", "chocolatey", "git", "1.0", elevated: true, optIns: new RequestOptIns { CustomParameters = new(["--force"]) }) },
+        // custom parameters through powershell
+        { Req("Install", "PowerShell", "PSGallery", "Pester", "1.0", optIns: new RequestOptIns { CustomParameters = new(["-Force"]) }) },
+        // custom parameters through npm
+        { Req("Install", "Npm", "npm", "react", "1.0.0", optIns: new RequestOptIns { CustomParameters = new(["--force"]) }) },
+        // custom parameters through cargo
+        { Req("Install", "Cargo", "crates.io", "serde", "1.0.0", optIns: new RequestOptIns { CustomParameters = new(["--force"]) }) },
+        // custom parameters through pip
+        { Req("Install", "Pip", "pip", "requests", "2.31", optIns: new RequestOptIns { CustomParameters = new(["--force"]) }) },
+        // custom parameters through dotnet
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomParameters = new(["--force"]) }) },
+        // custom parameters through vcpkg
+        { Req("Install", "Vcpkg", "x64-windows", "zlib", optIns: new RequestOptIns { CustomParameters = new(["--force"]) }) },
+        // installer arguments through scoop
+        { Req("Install", "Scoop", "main", "git", optIns: new RequestOptIns { InstallerArguments = new("/q", InstallerArgumentsMode.Append) }) },
+        // installer arguments through chocolatey
+        { Req("Install", "Chocolatey", "chocolatey", "git", "1.0", elevated: true, optIns: new RequestOptIns { InstallerArguments = new("/q", InstallerArgumentsMode.Append) }) },
+        // installer arguments through powershell
+        { Req("Install", "PowerShell", "PSGallery", "Pester", "1.0", optIns: new RequestOptIns { InstallerArguments = new("/q", InstallerArgumentsMode.Append) }) },
+        // version through scoop
+        { Req("Install", "Scoop", "main", "git", "1.0") },
+        // version through vcpkg
+        { Req("Install", "Vcpkg", "x64-windows", "zlib", "1.0") },
+        // other npm source
+        { Req("Install", "Npm", "registry", "react", "1.0.0") },
+        // other bun source
+        { Req("Install", "Bun", "npm", "react", "1.0.0") },
+        // other cargo source
+        { Req("Install", "Cargo", "crates", "serde", "1.0.0") },
+        // other pip source
+        { Req("Install", "Pip", "pypi", "requests", "1.0") },
+        // other dotnet source on install
+        { Req("Install", "Dotnet", "nuget", "dotnet-ef", "8.0.0") },
+        // npm source with non ascii case
+        { Req("Install", "Npm", "\u1E3Fpm", "react", "1.0.0") },
+        // powershell wildcard source
+        { Req("Install", "PowerShell", "PS*Gallery", "Pester", "1.0") },
+        // powershell source starting with dot
+        { Req("Install", "PowerShell", ".PSGallery", "Pester", "1.0") },
+        // powershell7 source with bang
+        { Req("Install", "PowerShell7", "PSGallery!", "Pester", "1.0") },
+        // powershell non ascii source
+        { Req("Install", "PowerShell", "D\u00E9p\u00F4t", "Pester", "1.0") },
+        // powershell version range
+        { Req("Install", "PowerShell", "PSGallery", "Pester", "[5.0,6.0)") },
+        // powershell id with bracket
+        { Req("Install", "PowerShell", "PSGallery", "Pester[1]", "5.0") },
+        // chocolatey install with other source characters
+        { Req("Install", "Chocolatey", "choco!", "git", "2.4", elevated: true) },
+        // bun version that is not semantic
+        { Req("Install", "Bun", "Bun", "react", "18.2") },
+        // bun version with leading zero
+        { Req("Install", "Bun", "Bun", "react", "18.02.0") },
+        // bun alias is not an identifier
+        { Req("Install", "Bun", "Bun", "my-react:react", "18.2.0") },
+        // npm identifier outside the registry
+        { Req("Install", "Npm", "npm", "github:user/repo", "1.0.0") },
+        // npm version with caret
+        { Req("Install", "Npm", "npm", "react", "^18.2.0") },
     };
 
     // oracle: contract CONTRACT.policy.md §managers
     [Theory]
-    [MemberData(nameof(UnreadableRequestsThroughManagers))]
-    public void UnreadableRequestsThroughManagersTest(string description, PackageRequest request)
+    [MemberData(nameof(UnreadableRequestsThroughManagersCases))]
+    public void UnreadableRequestsThroughManagers(PackageRequest request)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.UnreadableRequest, CheckOf(GrantAll, request));
     }
 
-    public static TheoryData<string, PackageRequest> ReadableRequestsThroughManagers => new()
+    public static TheoryData<PackageRequest> ReadableRequestsThroughManagersCases => new()
     {
-        { "npm source in ascii upper case", Req("Install", "Npm", "NPM", "react", "1.0.0") },
-        { "bun source in lower case", Req("Install", "Bun", "bun", "react", "1.0.0") },
-        { "cargo source in mixed case", Req("Install", "Cargo", "Crates.IO", "serde", "1.0.0") },
-        { "pip source in upper case", Req("Install", "Pip", "PIP", "requests", "2.31") },
-        { "dotnet source in upper case", Req("Install", "Dotnet", "NuGet.org", "dotnet-ef", "8.0.0") },
-        { "npm channel like version", Req("Install", "Npm", "npm", "react", "1.0.0-next.1") },
-        { "powershell source with space dot dash underscore", Req("Install", "PowerShell", "My Repo_1.2-x", "Pester", "5.0") },
-        { "scoop custom parameters", Req("Install", "Scoop", "main", "git", optIns: new RequestOptIns { CustomParameters = new(["--verbose"]) }) },
-        { "chocolatey uninstall with any source", Req("Uninstall", "Chocolatey", "any source!", "git", elevated: true) },
-        { "bun semantic version", Req("Install", "Bun", "Bun", "react", "18.2.0-rc.1+build.5") },
+        // npm source in ascii upper case
+        { Req("Install", "Npm", "NPM", "react", "1.0.0") },
+        // bun source in lower case
+        { Req("Install", "Bun", "bun", "react", "1.0.0") },
+        // cargo source in mixed case
+        { Req("Install", "Cargo", "Crates.IO", "serde", "1.0.0") },
+        // pip source in upper case
+        { Req("Install", "Pip", "PIP", "requests", "2.31") },
+        // dotnet source in upper case
+        { Req("Install", "Dotnet", "NuGet.org", "dotnet-ef", "8.0.0") },
+        // npm channel like version
+        { Req("Install", "Npm", "npm", "react", "1.0.0-next.1") },
+        // powershell source with space dot dash underscore
+        { Req("Install", "PowerShell", "My Repo_1.2-x", "Pester", "5.0") },
+        // scoop custom parameters
+        { Req("Install", "Scoop", "main", "git", optIns: new RequestOptIns { CustomParameters = new(["--verbose"]) }) },
+        // chocolatey uninstall with any source
+        { Req("Uninstall", "Chocolatey", "any source!", "git", elevated: true) },
+        // bun semantic version
+        { Req("Install", "Bun", "Bun", "react", "18.2.0-rc.1+build.5") },
     };
 
     // oracle: contract CONTRACT.policy.md §managers
     [Theory]
-    [MemberData(nameof(ReadableRequestsThroughManagers))]
-    public void ReadableRequestsThroughManagersTest(string description, PackageRequest request)
+    [MemberData(nameof(ReadableRequestsThroughManagersCases))]
+    public void ReadableRequestsThroughManagers(PackageRequest request)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.AllowRules, CheckOf(GrantAll, request));
     }
 
-    public static TheoryData<string, PackageRequest> UnreadableRequestsThroughScoop => new()
+    public static TheoryData<PackageRequest> UnreadableRequestsThroughScoopCases => new()
     {
-        { "install location", Req("Install", "Scoop", "main", "git", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps") }) },
-        { "id ending with dot", Req("Install", "Scoop", "main", "git.") },
-        { "bucket with json id", Req("Install", "Scoop", "main", "git.json") },
-        { "manifest url in another case", Req("Install", "Scoop", "https://example.test/git.json", "HTTPS://example.test/git.json") },
-        { "parameter that is not an option", Req("Install", "Scoop", "main", "git", optIns: new RequestOptIns { CustomParameters = new(["value"]) }) },
-        { "parameter with space", Req("Install", "Scoop", "main", "git", optIns: new RequestOptIns { CustomParameters = new(["--x=a b"]) }) },
+        // install location
+        { Req("Install", "Scoop", "main", "git", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps") }) },
+        // id ending with dot
+        { Req("Install", "Scoop", "main", "git.") },
+        // bucket with json id
+        { Req("Install", "Scoop", "main", "git.json") },
+        // manifest url in another case
+        { Req("Install", "Scoop", "https://example.test/git.json", "HTTPS://example.test/git.json") },
+        // parameter that is not an option
+        { Req("Install", "Scoop", "main", "git", optIns: new RequestOptIns { CustomParameters = new(["value"]) }) },
+        // parameter with space
+        { Req("Install", "Scoop", "main", "git", optIns: new RequestOptIns { CustomParameters = new(["--x=a b"]) }) },
     };
 
     // oracle: contract CONTRACT.policy.md §manager-scoop
     [Theory]
-    [MemberData(nameof(UnreadableRequestsThroughScoop))]
-    public void UnreadableRequestsThroughScoopTest(string description, PackageRequest request)
+    [MemberData(nameof(UnreadableRequestsThroughScoopCases))]
+    public void UnreadableRequestsThroughScoop(PackageRequest request)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.UnreadableRequest, CheckOf(GrantAll, request));
     }
 
-    public static TheoryData<string, PackageRequest> ManifestUrlsWithAnotherSpellingAreUnreadable => new()
+    public static TheoryData<PackageRequest> ManifestUrlsWithAnotherSpellingAreUnreadableCases => new()
     {
-        { "percent encoded character", Req("Install", "Scoop", "https://example.test/a%20b.json", "https://example.test/a%20b.json") },
-        { "percent in the host", Req("Install", "Scoop", "https://exa%6dple.test/git.json", "https://exa%6dple.test/git.json") },
-        { "fragment", Req("Install", "Scoop", "https://example.test/git.json#frag", "https://example.test/git.json#frag") },
-        { "empty fragment", Req("Install", "Scoop", "https://example.test/git.json#", "https://example.test/git.json#") },
-        { "port", Req("Install", "Scoop", "https://example.test:8080/git.json", "https://example.test:8080/git.json") },
-        { "port in upper case scheme", Req("Install", "Scoop", "HTTPS://example.test:8080/git.json", "HTTPS://example.test:8080/git.json") },
-        { "empty port", Req("Install", "Scoop", "http://example.test:/git.json", "http://example.test:/git.json") },
-        { "empty host", Req("Install", "Scoop", "https:///git.json", "https:///git.json") },
-        { "empty host without path", Req("Install", "Scoop", "HTTPS://", "HTTPS://") },
-        { "ipv4 host", Req("Install", "Scoop", "https://192.168.0.1/git.json", "https://192.168.0.1/git.json") },
-        { "ipv4 host in upper case scheme", Req("Install", "Scoop", "HTTPS://192.168.0.1/git.json", "HTTPS://192.168.0.1/git.json") },
-        { "ipv4 host without path", Req("Install", "Scoop", "http://10.0.0.1", "http://10.0.0.1") },
-        { "decimal host", Req("Install", "Scoop", "https://3232235777/git.json", "https://3232235777/git.json") },
-        { "final label starting with a digit", Req("Install", "Scoop", "https://example.1com/git.json", "https://example.1com/git.json") },
-        { "hexadecimal host", Req("Install", "Scoop", "https://0x7f.0x0.0x0.0x1/git.json", "https://0x7f.0x0.0x0.0x1/git.json") },
-        { "host ending with a dot", Req("Install", "Scoop", "https://example.test./git.json", "https://example.test./git.json") },
-        { "host ending with a dot without path", Req("Install", "Scoop", "http://example.test.", "http://example.test.") },
-        { "dot segment", Req("Install", "Scoop", "https://example.test/./git.json", "https://example.test/./git.json") },
-        { "dot dot segment", Req("Install", "Scoop", "https://example.test/a/../git.json", "https://example.test/a/../git.json") },
-        { "last segment is a dot", Req("Install", "Scoop", "https://example.test/git.json/.", "https://example.test/git.json/.") },
-        { "last segment is dot dot", Req("Install", "Scoop", "https://example.test/..", "https://example.test/..") },
-        { "empty segment before a dot segment", Req("Install", "Scoop", "https://example.test//./git.json", "https://example.test//./git.json") },
+        // percent encoded character
+        { Req("Install", "Scoop", "https://example.test/a%20b.json", "https://example.test/a%20b.json") },
+        // percent in the host
+        { Req("Install", "Scoop", "https://exa%6dple.test/git.json", "https://exa%6dple.test/git.json") },
+        // fragment
+        { Req("Install", "Scoop", "https://example.test/git.json#frag", "https://example.test/git.json#frag") },
+        // empty fragment
+        { Req("Install", "Scoop", "https://example.test/git.json#", "https://example.test/git.json#") },
+        // port
+        { Req("Install", "Scoop", "https://example.test:8080/git.json", "https://example.test:8080/git.json") },
+        // port in upper case scheme
+        { Req("Install", "Scoop", "HTTPS://example.test:8080/git.json", "HTTPS://example.test:8080/git.json") },
+        // empty port
+        { Req("Install", "Scoop", "http://example.test:/git.json", "http://example.test:/git.json") },
+        // empty host
+        { Req("Install", "Scoop", "https:///git.json", "https:///git.json") },
+        // empty host without path
+        { Req("Install", "Scoop", "HTTPS://", "HTTPS://") },
+        // ipv4 host
+        { Req("Install", "Scoop", "https://192.168.0.1/git.json", "https://192.168.0.1/git.json") },
+        // ipv4 host in upper case scheme
+        { Req("Install", "Scoop", "HTTPS://192.168.0.1/git.json", "HTTPS://192.168.0.1/git.json") },
+        // ipv4 host without path
+        { Req("Install", "Scoop", "http://10.0.0.1", "http://10.0.0.1") },
+        // decimal host
+        { Req("Install", "Scoop", "https://3232235777/git.json", "https://3232235777/git.json") },
+        // final label starting with a digit
+        { Req("Install", "Scoop", "https://example.1com/git.json", "https://example.1com/git.json") },
+        // hexadecimal host
+        { Req("Install", "Scoop", "https://0x7f.0x0.0x0.0x1/git.json", "https://0x7f.0x0.0x0.0x1/git.json") },
+        // host ending with a dot
+        { Req("Install", "Scoop", "https://example.test./git.json", "https://example.test./git.json") },
+        // host ending with a dot without path
+        { Req("Install", "Scoop", "http://example.test.", "http://example.test.") },
+        // dot segment
+        { Req("Install", "Scoop", "https://example.test/./git.json", "https://example.test/./git.json") },
+        // dot dot segment
+        { Req("Install", "Scoop", "https://example.test/a/../git.json", "https://example.test/a/../git.json") },
+        // last segment is a dot
+        { Req("Install", "Scoop", "https://example.test/git.json/.", "https://example.test/git.json/.") },
+        // last segment is dot dot
+        { Req("Install", "Scoop", "https://example.test/..", "https://example.test/..") },
+        // empty segment before a dot segment
+        { Req("Install", "Scoop", "https://example.test//./git.json", "https://example.test//./git.json") },
     };
 
     // oracle: contract CONTRACT.policy.md §manager-scoop
     [Theory]
-    [MemberData(nameof(ManifestUrlsWithAnotherSpellingAreUnreadable))]
-    public void ManifestUrlsWithAnotherSpellingAreUnreadableTest(string description, PackageRequest request)
+    [MemberData(nameof(ManifestUrlsWithAnotherSpellingAreUnreadableCases))]
+    public void ManifestUrlsWithAnotherSpellingAreUnreadable(PackageRequest request)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.UnreadableRequest, CheckOf(GrantAll, request));
     }
 
-    public static TheoryData<string, PackageRequest> ManifestUrlsWithoutAnotherSpellingAreReadable => new()
+    public static TheoryData<PackageRequest> ManifestUrlsWithoutAnotherSpellingAreReadableCases => new()
     {
-        { "colon in the path", Req("Install", "Scoop", "https://example.test/a:b.json", "https://example.test/a:b.json") },
-        { "colon in a later segment", Req("Install", "Scoop", "https://example.test/dir/c:/git.json", "https://example.test/dir/c:/git.json") },
-        { "scheme in upper case", Req("Install", "Scoop", "HTTP://example.test/git.json", "HTTP://example.test/git.json") },
-        { "dots in the host", Req("Install", "Scoop", "https://sub.example.test/git.json", "https://sub.example.test/git.json") },
-        { "digit inside a non final label", Req("Install", "Scoop", "https://1.example.test/git.json", "https://1.example.test/git.json") },
-        { "digit inside a label", Req("Install", "Scoop", "https://exam1ple.test/git.json", "https://exam1ple.test/git.json") },
-        { "final label ending with a digit", Req("Install", "Scoop", "https://example.t3st/git.json", "https://example.t3st/git.json") },
-        { "numeric text after the host", Req("Install", "Scoop", "https://example.test/1/git.json", "https://example.test/1/git.json") },
-        { "segment starting with a dot", Req("Install", "Scoop", "https://example.test/.x/git.json", "https://example.test/.x/git.json") },
-        { "dots inside a segment", Req("Install", "Scoop", "https://example.test/x..y/git.json", "https://example.test/x..y/git.json") },
-        { "segment of three dots", Req("Install", "Scoop", "https://example.test/.../git.json", "https://example.test/.../git.json") },
-        { "segment ending with a dot", Req("Install", "Scoop", "https://example.test/a./git.json", "https://example.test/a./git.json") },
+        // colon in the path
+        { Req("Install", "Scoop", "https://example.test/a:b.json", "https://example.test/a:b.json") },
+        // colon in a later segment
+        { Req("Install", "Scoop", "https://example.test/dir/c:/git.json", "https://example.test/dir/c:/git.json") },
+        // scheme in upper case
+        { Req("Install", "Scoop", "HTTP://example.test/git.json", "HTTP://example.test/git.json") },
+        // dots in the host
+        { Req("Install", "Scoop", "https://sub.example.test/git.json", "https://sub.example.test/git.json") },
+        // digit inside a non final label
+        { Req("Install", "Scoop", "https://1.example.test/git.json", "https://1.example.test/git.json") },
+        // digit inside a label
+        { Req("Install", "Scoop", "https://exam1ple.test/git.json", "https://exam1ple.test/git.json") },
+        // final label ending with a digit
+        { Req("Install", "Scoop", "https://example.t3st/git.json", "https://example.t3st/git.json") },
+        // numeric text after the host
+        { Req("Install", "Scoop", "https://example.test/1/git.json", "https://example.test/1/git.json") },
+        // segment starting with a dot
+        { Req("Install", "Scoop", "https://example.test/.x/git.json", "https://example.test/.x/git.json") },
+        // dots inside a segment
+        { Req("Install", "Scoop", "https://example.test/x..y/git.json", "https://example.test/x..y/git.json") },
+        // segment of three dots
+        { Req("Install", "Scoop", "https://example.test/.../git.json", "https://example.test/.../git.json") },
+        // segment ending with a dot
+        { Req("Install", "Scoop", "https://example.test/a./git.json", "https://example.test/a./git.json") },
     };
 
     // oracle: contract CONTRACT.policy.md §manager-scoop
     [Theory]
-    [MemberData(nameof(ManifestUrlsWithoutAnotherSpellingAreReadable))]
-    public void ManifestUrlsWithoutAnotherSpellingAreReadableTest(string description, PackageRequest request)
+    [MemberData(nameof(ManifestUrlsWithoutAnotherSpellingAreReadableCases))]
+    public void ManifestUrlsWithoutAnotherSpellingAreReadable(PackageRequest request)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.AllowRules, CheckOf(GrantAll, request));
     }
 
-    public static TheoryData<string, PackageRequest> UnreadableRequestsThroughAManagerThatCannotCarryThem => new()
+    public static TheoryData<PackageRequest> UnreadableRequestsThroughAManagerThatCannotCarryThemCases => new()
     {
-        { "vcpkg architecture", Req("Install", "Vcpkg", "x64-windows", "zlib", architecture: "X64") },
-        { "vcpkg source that is not a triplet", Req("Install", "Vcpkg", "x64 windows", "zlib") },
-        { "vcpkg id with triplet in other case", Req("Install", "Vcpkg", "x64-windows", "zlib:X64-windows") },
-        { "npm elevated", Req("Install", "Npm", "npm", "react", "1.0.0", elevated: true) },
-        { "npm skip hash check", Req("Install", "Npm", "npm", "react", "1.0.0", optIns: new RequestOptIns { SkipHashCheck = true }) },
-        { "npm install location", Req("Install", "Npm", "npm", "react", "1.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps") }) },
-        { "npm architecture", Req("Install", "Npm", "npm", "react", "1.0.0", architecture: "X64") },
-        { "npm id with percent", Req("Install", "Npm", "npm", "re%act", "1.0.0") },
-        { "cargo elevated", Req("Install", "Cargo", "crates.io", "serde", "1.0.0", elevated: true) },
-        { "cargo pre post commands", Req("Install", "Cargo", "crates.io", "serde", "1.0.0", optIns: new RequestOptIns { PrePostCommands = new("x", null) }) },
-        { "cargo kill before operation", Req("Install", "Cargo", "crates.io", "serde", "1.0.0", optIns: new RequestOptIns { KillBeforeOperation = new(["a.exe"]) }) },
-        { "cargo location with batch character", Req("Install", "Cargo", "crates.io", "serde", "1.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\%x") }) },
-        { "cargo uninstall with version", Req("Uninstall", "Cargo", "crates.io", "serde", "1.0.0") },
-        { "cargo id with dot", Req("Install", "Cargo", "crates.io", "serde.json", "1.0.0") },
-        { "pip id ending with dash", Req("Install", "Pip", "pip", "requests-", "2.31") },
-        { "pip uninstall with version", Req("Uninstall", "Pip", "pip", "requests", "2.31") },
-        { "dotnet machine scope", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", scope: "Machine", elevated: true) },
-        { "dotnet uninstall with architecture", Req("Uninstall", "Dotnet", "nuget.org", "dotnet-ef", architecture: "X64") },
-        { "chocolatey user scope", Req("Install", "Chocolatey", "chocolatey", "git", "2.4", scope: "User", elevated: true) },
-        { "chocolatey arm64", Req("Install", "Chocolatey", "chocolatey", "git", "2.4", architecture: "Arm64", elevated: true) },
-        { "chocolatey install location", Req("Install", "Chocolatey", "chocolatey", "git", "2.4", elevated: true, optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps") }) },
-        { "chocolatey id ending with nupkg", Req("Install", "Chocolatey", "chocolatey", "git.NUPKG", "2.4", elevated: true) },
-        { "chocolatey id all", Req("Install", "Chocolatey", "chocolatey", "ALL", "2.4", elevated: true) },
+        // vcpkg architecture
+        { Req("Install", "Vcpkg", "x64-windows", "zlib", architecture: "X64") },
+        // vcpkg source that is not a triplet
+        { Req("Install", "Vcpkg", "x64 windows", "zlib") },
+        // vcpkg id with triplet in other case
+        { Req("Install", "Vcpkg", "x64-windows", "zlib:X64-windows") },
+        // npm elevated
+        { Req("Install", "Npm", "npm", "react", "1.0.0", elevated: true) },
+        // npm skip hash check
+        { Req("Install", "Npm", "npm", "react", "1.0.0", optIns: new RequestOptIns { SkipHashCheck = true }) },
+        // npm install location
+        { Req("Install", "Npm", "npm", "react", "1.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps") }) },
+        // npm architecture
+        { Req("Install", "Npm", "npm", "react", "1.0.0", architecture: "X64") },
+        // npm id with percent
+        { Req("Install", "Npm", "npm", "re%act", "1.0.0") },
+        // cargo elevated
+        { Req("Install", "Cargo", "crates.io", "serde", "1.0.0", elevated: true) },
+        // cargo pre post commands
+        { Req("Install", "Cargo", "crates.io", "serde", "1.0.0", optIns: new RequestOptIns { PrePostCommands = new("x", null) }) },
+        // cargo kill before operation
+        { Req("Install", "Cargo", "crates.io", "serde", "1.0.0", optIns: new RequestOptIns { KillBeforeOperation = new(["a.exe"]) }) },
+        // cargo location with batch character
+        { Req("Install", "Cargo", "crates.io", "serde", "1.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\%x") }) },
+        // cargo uninstall with version
+        { Req("Uninstall", "Cargo", "crates.io", "serde", "1.0.0") },
+        // cargo id with dot
+        { Req("Install", "Cargo", "crates.io", "serde.json", "1.0.0") },
+        // pip id ending with dash
+        { Req("Install", "Pip", "pip", "requests-", "2.31") },
+        // pip uninstall with version
+        { Req("Uninstall", "Pip", "pip", "requests", "2.31") },
+        // dotnet machine scope
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", scope: "Machine", elevated: true) },
+        // dotnet uninstall with architecture
+        { Req("Uninstall", "Dotnet", "nuget.org", "dotnet-ef", architecture: "X64") },
+        // chocolatey user scope
+        { Req("Install", "Chocolatey", "chocolatey", "git", "2.4", scope: "User", elevated: true) },
+        // chocolatey arm64
+        { Req("Install", "Chocolatey", "chocolatey", "git", "2.4", architecture: "Arm64", elevated: true) },
+        // chocolatey install location
+        { Req("Install", "Chocolatey", "chocolatey", "git", "2.4", elevated: true, optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps") }) },
+        // chocolatey id ending with nupkg
+        { Req("Install", "Chocolatey", "chocolatey", "git.NUPKG", "2.4", elevated: true) },
+        // chocolatey id all
+        { Req("Install", "Chocolatey", "chocolatey", "ALL", "2.4", elevated: true) },
     };
 
     // oracle: contract CONTRACT.policy.md §managers
     [Theory]
-    [MemberData(nameof(UnreadableRequestsThroughAManagerThatCannotCarryThem))]
-    public void UnreadableRequestsThroughAManagerThatCannotCarryThemTest(string description, PackageRequest request)
+    [MemberData(nameof(UnreadableRequestsThroughAManagerThatCannotCarryThemCases))]
+    public void UnreadableRequestsThroughAManagerThatCannotCarryThem(PackageRequest request)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.UnreadableRequest, CheckOf(GrantAll, request));
     }
 
-    public static TheoryData<string, PackageRequest, OptIn[]> WingetOptInsAreUsedWhenPresent => new()
+    public static TheoryData<PackageRequest, OptIn[]> WingetOptInsAreUsedWhenPresentCases => new()
     {
-        { "custom parameter", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["/quiet"]) }), [OptIn.CustomParameters] },
-        { "pre operation command", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { PrePostCommands = new("cmd", null) }), [OptIn.PrePostCommands] },
-        { "post operation command", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { PrePostCommands = new(null, "cmd") }), [OptIn.PrePostCommands] },
-        { "every opt in in table order", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { Interactive = true, SkipHashCheck = true, CustomInstallLocation = new("C:\\Apps"), CustomParameters = new(["/quiet"]), InstallerArguments = new("/quiet", InstallerArgumentsMode.Append), PrePostCommands = new("cmd", null), KillBeforeOperation = new(["tool.exe"]), UninstallPrevious = true, NoUpgrade = true }), [OptIn.Interactive, OptIn.SkipHashCheck, OptIn.CustomInstallLocation, OptIn.CustomParameters, OptIn.InstallerArguments, OptIn.PrePostCommands, OptIn.KillBeforeOperation, OptIn.UninstallPrevious, OptIn.NoUpgrade] },
+        // custom parameter
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["/quiet"]) }), [OptIn.CustomParameters] },
+        // pre operation command
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { PrePostCommands = new("cmd", null) }), [OptIn.PrePostCommands] },
+        // post operation command
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { PrePostCommands = new(null, "cmd") }), [OptIn.PrePostCommands] },
+        // every opt in in table order
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { Interactive = true, SkipHashCheck = true, CustomInstallLocation = new("C:\\Apps"), CustomParameters = new(["/quiet"]), InstallerArguments = new("/quiet", InstallerArgumentsMode.Append), PrePostCommands = new("cmd", null), KillBeforeOperation = new(["tool.exe"]), UninstallPrevious = true, NoUpgrade = true }), [OptIn.Interactive, OptIn.SkipHashCheck, OptIn.CustomInstallLocation, OptIn.CustomParameters, OptIn.InstallerArguments, OptIn.PrePostCommands, OptIn.KillBeforeOperation, OptIn.UninstallPrevious, OptIn.NoUpgrade] },
     };
 
     // oracle: contract CONTRACT.policy.md §opt-ins
     [Theory]
-    [MemberData(nameof(WingetOptInsAreUsedWhenPresent))]
-    public void WingetOptInsAreUsedWhenPresentTest(string description, PackageRequest request, OptIn[] expected)
+    [MemberData(nameof(WingetOptInsAreUsedWhenPresentCases))]
+    public void WingetOptInsAreUsedWhenPresent(PackageRequest request, OptIn[] expected)
     {
-        Assert.NotNull(description);
         Assert.Equal(expected, OptInsUsedBy(request));
     }
 
-    public static TheoryData<string, PackageRequest> WingetCustomParametersAskingForAnotherOptInOrSourceAreUnreadable => new()
+    public static TheoryData<PackageRequest> WingetCustomParametersAskingForAnotherOptInOrSourceAreUnreadableCases => new()
     {
-        { "long option ignoring ascii case with equals", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--LOCATION=C:\\Apps"]) }) },
-        { "short option sharing its element", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["-il", "C:\\Apps"]) }) },
-        { "long option name ends at equals", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--interactive=false"]) }) },
-        { "custom with equals", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--custom=/quiet"]) }) },
-        { "force", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["/quiet", "--force"]) }) },
-        { "uninstall previous", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--uninstall-previous"]) }) },
-        { "manifest", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--manifest=app.yaml"]) }) },
-        { "short manifest", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["-m", "app.yaml"]) }) },
+        // long option ignoring ascii case with equals
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--LOCATION=C:\\Apps"]) }) },
+        // short option sharing its element
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["-il", "C:\\Apps"]) }) },
+        // long option name ends at equals
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--interactive=false"]) }) },
+        // custom with equals
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--custom=/quiet"]) }) },
+        // force
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["/quiet", "--force"]) }) },
+        // uninstall previous
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--uninstall-previous"]) }) },
+        // manifest
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--manifest=app.yaml"]) }) },
+        // short manifest
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["-m", "app.yaml"]) }) },
     };
 
     // oracle: contract CONTRACT.policy.md §manager-winget
     [Theory]
-    [MemberData(nameof(WingetCustomParametersAskingForAnotherOptInOrSourceAreUnreadable))]
-    public void WingetCustomParametersAskingForAnotherOptInOrSourceAreUnreadableTest(string description, PackageRequest request)
+    [MemberData(nameof(WingetCustomParametersAskingForAnotherOptInOrSourceAreUnreadableCases))]
+    public void WingetCustomParametersAskingForAnotherOptInOrSourceAreUnreadable(PackageRequest request)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.UnreadableRequest, CheckOf(GrantAll, request));
     }
 
-    public static TheoryData<string, PackageRequest> WingetCustomParametersThatAskForNothingElseAreCustomParametersOnly => new()
+    public static TheoryData<PackageRequest> WingetCustomParametersThatAskForNothingElseAreCustomParametersOnlyCases => new()
     {
-        { "plain parameter", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["/quiet"]) }) },
-        { "short options end at equals", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["-e=i"]) }) },
-        { "lone dash is not an option", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["-", "x"]) }) },
-        { "value of an option is not an option", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--architecture", "--interactive"]) }) },
-        { "value of an option after equals is not an option", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--architecture=--force"]) }) },
+        // plain parameter
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["/quiet"]) }) },
+        // short options end at equals
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["-e=i"]) }) },
+        // lone dash is not an option
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["-", "x"]) }) },
+        // value of an option is not an option
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--architecture", "--interactive"]) }) },
+        // value of an option after equals is not an option
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--architecture=--force"]) }) },
     };
 
     // oracle: contract CONTRACT.policy.md §manager-winget
     [Theory]
-    [MemberData(nameof(WingetCustomParametersThatAskForNothingElseAreCustomParametersOnly))]
-    public void WingetCustomParametersThatAskForNothingElseAreCustomParametersOnlyTest(string description, PackageRequest request)
+    [MemberData(nameof(WingetCustomParametersThatAskForNothingElseAreCustomParametersOnlyCases))]
+    public void WingetCustomParametersThatAskForNothingElseAreCustomParametersOnly(PackageRequest request)
     {
-        Assert.NotNull(description);
         Assert.Equal([OptIn.CustomParameters], OptInsUsedBy(request));
     }
 
-    public static TheoryData<string, PackageRequest, OptIn[]> OptInsTheCommandDoesNotCarryAreStillUsed => new()
+    public static TheoryData<PackageRequest, OptIn[]> OptInsTheCommandDoesNotCarryAreStillUsedCases => new()
     {
-        { "interactive under powershell", Req("Install", "PowerShell", "PSGallery", "Pester", "5.0", optIns: new RequestOptIns { Interactive = true }), [OptIn.Interactive] },
-        { "install location under powershell", Req("Install", "PowerShell", "PSGallery", "Pester", "5.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps") }), [OptIn.CustomInstallLocation] },
-        { "installer arguments on a winget uninstall", Req("Uninstall", "Winget", "winget", "Contoso.Tool", optIns: new RequestOptIns { InstallerArguments = new("/quiet", InstallerArgumentsMode.Append) }), [OptIn.InstallerArguments] },
+        // interactive under powershell
+        { Req("Install", "PowerShell", "PSGallery", "Pester", "5.0", optIns: new RequestOptIns { Interactive = true }), [OptIn.Interactive] },
+        // install location under powershell
+        { Req("Install", "PowerShell", "PSGallery", "Pester", "5.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps") }), [OptIn.CustomInstallLocation] },
+        // installer arguments on a winget uninstall
+        { Req("Uninstall", "Winget", "winget", "Contoso.Tool", optIns: new RequestOptIns { InstallerArguments = new("/quiet", InstallerArgumentsMode.Append) }), [OptIn.InstallerArguments] },
     };
 
     // oracle: contract CONTRACT.policy.md §reading
     // oracle: contract CONTRACT.policy.md §manager-winget
     [Theory]
-    [MemberData(nameof(OptInsTheCommandDoesNotCarryAreStillUsed))]
-    public void OptInsTheCommandDoesNotCarryAreStillUsedTest(string description, PackageRequest request, OptIn[] expected)
+    [MemberData(nameof(OptInsTheCommandDoesNotCarryAreStillUsedCases))]
+    public void OptInsTheCommandDoesNotCarryAreStillUsed(PackageRequest request, OptIn[] expected)
     {
-        Assert.NotNull(description);
         Assert.Equal(expected, OptInsUsedBy(request));
     }
 
-    public static TheoryData<string, PackageRequest> PlainLocalPathsPass => new()
+    public static TheoryData<PackageRequest> PlainLocalPathsPassCases => new()
     {
-        { "drive root", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\") }) },
-        { "drive root with slash", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("c:/") }) },
-        { "directory", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Program Files\\Contoso") }) },
-        { "forward slashes and repeated separators", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("d://apps//tool/") }) },
-        { "inner dot and space", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\a.b c\\x") }) },
+        // drive root
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\") }) },
+        // drive root with slash
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("c:/") }) },
+        // directory
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Program Files\\Contoso") }) },
+        // forward slashes and repeated separators
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("d://apps//tool/") }) },
+        // inner dot and space
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\a.b c\\x") }) },
     };
 
     // oracle: contract CONTRACT.policy.md §install-location
     [Theory]
-    [MemberData(nameof(PlainLocalPathsPass))]
-    public void PlainLocalPathsPassTest(string description, PackageRequest request)
+    [MemberData(nameof(PlainLocalPathsPassCases))]
+    public void PlainLocalPathsPass(PackageRequest request)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.AllowRules, CheckOf(GrantLocations, request));
     }
 
-    public static TheoryData<string, PackageRequest> OtherInstallLocationsFail => new()
+    public static TheoryData<PackageRequest> OtherInstallLocationsFailCases => new()
     {
-        { "drive without separator", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:") }) },
-        { "drive relative", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:Apps") }) },
-        { "relative", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("Apps\\Tool") }) },
-        { "rooted without drive", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("\\Apps") }) },
-        { "unc", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("\\\\server\\share\\Apps") }) },
-        { "device path", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("\\\\?\\C:\\Apps") }) },
-        { "digit drive", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("1:\\Apps") }) },
-        { "non ascii drive", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("\u00C9:\\Apps") }) },
-        { "dot segment", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\.\\Tool") }) },
-        { "dot dot segment", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\..\\Windows") }) },
-        { "segment ending with dot", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps.") }) },
-        { "segment ending with space", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps \\Tool") }) },
-        { "segment starting with space", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\ Apps") }) },
-        { "colon in segment", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\a:b") }) },
-        { "alternate data stream", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\tool.exe:stream") }) },
-        { "wildcard", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\*") }) },
-        { "question mark", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\?") }) },
-        { "quote", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\\"x\"") }) },
-        { "angle bracket", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\<x") }) },
-        { "pipe", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\a|b") }) },
-        { "c0 control", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\a\u0001b") }) },
-        { "delete control", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\a\u007Fb") }) },
-        { "c1 control", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\a\u009Fb") }) },
+        // drive without separator
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:") }) },
+        // drive relative
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:Apps") }) },
+        // relative
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("Apps\\Tool") }) },
+        // rooted without drive
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("\\Apps") }) },
+        // unc
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("\\\\server\\share\\Apps") }) },
+        // device path
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("\\\\?\\C:\\Apps") }) },
+        // digit drive
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("1:\\Apps") }) },
+        // non ascii drive
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("\u00C9:\\Apps") }) },
+        // dot segment
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\.\\Tool") }) },
+        // dot dot segment
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\..\\Windows") }) },
+        // segment ending with dot
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps.") }) },
+        // segment ending with space
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps \\Tool") }) },
+        // segment starting with space
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\ Apps") }) },
+        // colon in segment
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\a:b") }) },
+        // alternate data stream
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\tool.exe:stream") }) },
+        // wildcard
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\*") }) },
+        // question mark
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\?") }) },
+        // quote
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\\"x\"") }) },
+        // angle bracket
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\<x") }) },
+        // pipe
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\a|b") }) },
+        // c0 control
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\a\u0001b") }) },
+        // delete control
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\a\u007Fb") }) },
+        // c1 control
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", optIns: new RequestOptIns { CustomInstallLocation = new("C:\\Apps\\a\u009Fb") }) },
     };
 
     // oracle: contract CONTRACT.policy.md §install-location
     [Theory]
-    [MemberData(nameof(OtherInstallLocationsFail))]
-    public void OtherInstallLocationsFailTest(string description, PackageRequest request)
+    [MemberData(nameof(OtherInstallLocationsFailCases))]
+    public void OtherInstallLocationsFail(PackageRequest request)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.InstallLocation, CheckOf(GrantLocations, request));
     }
 
-    public static TheoryData<string, PackageRequest, Check> MissingVersions => new()
+    public static TheoryData<PackageRequest, Check> MissingVersionsCases => new()
     {
-        { "dotnet identifier selects the version", Req("Install", "Dotnet", "nuget.org", "dotnet-ef@8.0.0", "8.0.0"), Check.MissingVersion },
-        { "leading at selects no version", Req("Install", "Winget", "winget", "@Contoso", "1.2.3"), Check.AllowRules },
-        { "short version option without value", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["-v"]) }), Check.MissingVersion },
-        { "version option takes an option as its value", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--version", "--interactive"]) }), Check.MissingVersion },
-        { "npm two components", Req("Install", "Npm", "npm", "react", "18.2"), Check.MissingVersion },
-        { "npm tilde range", Req("Install", "Npm", "npm", "react", "~18.2.0"), Check.MissingVersion },
-        { "npm wildcard range", Req("Install", "Npm", "npm", "react", "18.*"), Check.MissingVersion },
-        { "npm three components", Req("Install", "Npm", "npm", "react", "18.2.0"), Check.AllowRules },
-        { "npm prerelease", Req("Install", "Npm", "npm", "react", "19.0.0-rc.1"), Check.AllowRules },
-        { "bun three components", Req("Install", "Bun", "Bun", "react", "18.2.0"), Check.AllowRules },
-        { "powershell7 range", Req("Install", "PowerShell7", "PSGallery", "Pester", "[5.0,6.0)"), Check.MissingVersion },
-        { "powershell7 wildcard", Req("Install", "PowerShell7", "PSGallery", "Pester", "5.*"), Check.MissingVersion },
-        { "powershell7 open range", Req("Install", "PowerShell7", "PSGallery", "Pester", "[5.0,]"), Check.MissingVersion },
-        { "powershell7 version", Req("Install", "PowerShell7", "PSGallery", "Pester", "5.3.3"), Check.AllowRules },
-        { "powershell7 two components", Req("Install", "PowerShell7", "PSGallery", "Pester", "5.3"), Check.AllowRules },
-        { "powershell7 prerelease", Req("Install", "PowerShell7", "PSGallery", "Pester", "5.4.0-rc1"), Check.AllowRules },
-        { "pip trailing dot", Req("Install", "Pip", "pip", "requests", "2."), Check.MissingVersion },
-        { "pip empty component", Req("Install", "Pip", "pip", "requests", "2..31"), Check.MissingVersion },
-        { "pip leading dot", Req("Install", "Pip", "pip", "requests", ".31"), Check.MissingVersion },
-        { "npm alias suffix selects no version", Req("Install", "Npm", "npm", "my-react:react@18.2.0", "18.2.0"), Check.AllowRules },
-        { "npm scoped name selects no version", Req("Install", "Npm", "npm", "@contoso/ui", "1.2.3"), Check.AllowRules },
-        { "cargo one component", Req("Install", "Cargo", "crates.io", "serde", "1"), Check.MissingVersion },
-        { "cargo three components", Req("Install", "Cargo", "crates.io", "serde", "1.0.0"), Check.AllowRules },
-        { "dotnet two components", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0"), Check.MissingVersion },
-        { "dotnet four components", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0.1"), Check.AllowRules },
-        { "chocolatey two components", Req("Install", "Chocolatey", "chocolatey", "git", "2.4", elevated: true), Check.AllowRules },
-        { "pip two components", Req("Install", "Pip", "pip", "requests", "2.31"), Check.AllowRules },
+        // dotnet identifier selects the version
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef@8.0.0", "8.0.0"), Check.MissingVersion },
+        // leading at selects no version
+        { Req("Install", "Winget", "winget", "@Contoso", "1.2.3"), Check.AllowRules },
+        // short version option without value
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["-v"]) }), Check.MissingVersion },
+        // version option takes an option as its value
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--version", "--interactive"]) }), Check.MissingVersion },
+        // npm two components
+        { Req("Install", "Npm", "npm", "react", "18.2"), Check.MissingVersion },
+        // npm tilde range
+        { Req("Install", "Npm", "npm", "react", "~18.2.0"), Check.MissingVersion },
+        // npm wildcard range
+        { Req("Install", "Npm", "npm", "react", "18.*"), Check.MissingVersion },
+        // npm three components
+        { Req("Install", "Npm", "npm", "react", "18.2.0"), Check.AllowRules },
+        // npm prerelease
+        { Req("Install", "Npm", "npm", "react", "19.0.0-rc.1"), Check.AllowRules },
+        // bun three components
+        { Req("Install", "Bun", "Bun", "react", "18.2.0"), Check.AllowRules },
+        // powershell7 range
+        { Req("Install", "PowerShell7", "PSGallery", "Pester", "[5.0,6.0)"), Check.MissingVersion },
+        // powershell7 wildcard
+        { Req("Install", "PowerShell7", "PSGallery", "Pester", "5.*"), Check.MissingVersion },
+        // powershell7 open range
+        { Req("Install", "PowerShell7", "PSGallery", "Pester", "[5.0,]"), Check.MissingVersion },
+        // powershell7 version
+        { Req("Install", "PowerShell7", "PSGallery", "Pester", "5.3.3"), Check.AllowRules },
+        // powershell7 two components
+        { Req("Install", "PowerShell7", "PSGallery", "Pester", "5.3"), Check.AllowRules },
+        // powershell7 prerelease
+        { Req("Install", "PowerShell7", "PSGallery", "Pester", "5.4.0-rc1"), Check.AllowRules },
+        // pip trailing dot
+        { Req("Install", "Pip", "pip", "requests", "2."), Check.MissingVersion },
+        // pip empty component
+        { Req("Install", "Pip", "pip", "requests", "2..31"), Check.MissingVersion },
+        // pip leading dot
+        { Req("Install", "Pip", "pip", "requests", ".31"), Check.MissingVersion },
+        // npm alias suffix selects no version
+        { Req("Install", "Npm", "npm", "my-react:react@18.2.0", "18.2.0"), Check.AllowRules },
+        // npm scoped name selects no version
+        { Req("Install", "Npm", "npm", "@contoso/ui", "1.2.3"), Check.AllowRules },
+        // cargo one component
+        { Req("Install", "Cargo", "crates.io", "serde", "1"), Check.MissingVersion },
+        // cargo three components
+        { Req("Install", "Cargo", "crates.io", "serde", "1.0.0"), Check.AllowRules },
+        // dotnet two components
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0"), Check.MissingVersion },
+        // dotnet four components
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0.1"), Check.AllowRules },
+        // chocolatey two components
+        { Req("Install", "Chocolatey", "chocolatey", "git", "2.4", elevated: true), Check.AllowRules },
+        // pip two components
+        { Req("Install", "Pip", "pip", "requests", "2.31"), Check.AllowRules },
     };
 
     // oracle: contract CONTRACT.policy.md §missing-version
     // oracle: contract CONTRACT.policy.md §manager-npm
     [Theory]
-    [MemberData(nameof(MissingVersions))]
-    public void MissingVersionsTest(string description, PackageRequest request, Check expected)
+    [MemberData(nameof(MissingVersionsCases))]
+    public void MissingVersions(PackageRequest request, Check expected)
     {
-        Assert.NotNull(description);
         Assert.Equal(expected, CheckOf(GrantAll, request));
     }
 
-    public static TheoryData<string, PackageRequest, string> KnownScopes => new()
+    public static TheoryData<PackageRequest, string> KnownScopesCases => new()
     {
-        { "winget option ignoring ascii case", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--scope=USER"]) }), "User" },
-        { "winget option after end of options", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", scope: "User", optIns: new RequestOptIns { CustomParameters = new(["--", "--scope", "machine"]) }), "User" },
-        { "chocolatey field", Req("Uninstall", "Chocolatey", "chocolatey", "git", scope: "Machine", elevated: true), "Machine" },
-        { "powershell install", Req("Install", "PowerShell", "PSGallery", "Pester", "5.0"), "User" },
-        { "pip install", Req("Install", "Pip", "pip", "requests", "2.31"), "User" },
+        // winget option ignoring ascii case
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["--scope=USER"]) }), "User" },
+        // winget option after end of options
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", scope: "User", optIns: new RequestOptIns { CustomParameters = new(["--", "--scope", "machine"]) }), "User" },
+        // chocolatey field
+        { Req("Uninstall", "Chocolatey", "chocolatey", "git", scope: "Machine", elevated: true), "Machine" },
+        // powershell install
+        { Req("Install", "PowerShell", "PSGallery", "Pester", "5.0"), "User" },
+        // pip install
+        { Req("Install", "Pip", "pip", "requests", "2.31"), "User" },
     };
 
     // oracle: contract CONTRACT.policy.md §managers
     [Theory]
-    [MemberData(nameof(KnownScopes))]
-    public void KnownScopesTest(string description, PackageRequest request, string value)
+    [MemberData(nameof(KnownScopesCases))]
+    public void KnownScopes(PackageRequest request, string value)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.AllowRules, CheckSelecting(string.Format(CultureInfo.InvariantCulture, "\"Scopes\":[\"{0}\"]", value), request));
     }
 
-    public static TheoryData<string, PackageRequest> UnknownScopes => new()
+    public static TheoryData<PackageRequest> UnknownScopesCases => new()
     {
-        { "winget field and option", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", scope: "Machine", elevated: true, optIns: new RequestOptIns { CustomParameters = new(["--scope", "machine"]) }) },
-        { "powershell uninstall", Req("Uninstall", "PowerShell", "PSGallery", "Pester") },
-        { "powershell7 uninstall", Req("Uninstall", "PowerShell7", "PSGallery", "Pester") },
+        // winget field and option
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", scope: "Machine", elevated: true, optIns: new RequestOptIns { CustomParameters = new(["--scope", "machine"]) }) },
+        // powershell uninstall
+        { Req("Uninstall", "PowerShell", "PSGallery", "Pester") },
+        // powershell7 uninstall
+        { Req("Uninstall", "PowerShell7", "PSGallery", "Pester") },
     };
 
     // oracle: contract CONTRACT.policy.md §managers
     // oracle: contract CONTRACT.policy.md §applicability
     [Theory]
-    [MemberData(nameof(UnknownScopes))]
-    public void UnknownScopesTest(string description, PackageRequest request)
+    [MemberData(nameof(UnknownScopesCases))]
+    public void UnknownScopes(PackageRequest request)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.DefaultDeny, CheckSelecting("\"Scopes\":[\"User\",\"Machine\"]", request));
     }
 
-    public static TheoryData<string, PackageRequest> ScopeThatMayBeMachineWithoutElevationIsUnreadable => new()
+    public static TheoryData<PackageRequest> ScopeThatMayBeMachineWithoutElevationIsUnreadableCases => new()
     {
-        { "machine option with user scope", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", scope: "User", optIns: new RequestOptIns { CustomParameters = new(["--scope=machine"]) }) },
-        { "scope option and field", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", scope: "User", optIns: new RequestOptIns { CustomParameters = new(["--scope", "user"]) }) },
-        { "chocolatey default machine", Req("Install", "Chocolatey", "chocolatey", "git", "2.4") },
+        // machine option with user scope
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", scope: "User", optIns: new RequestOptIns { CustomParameters = new(["--scope=machine"]) }) },
+        // scope option and field
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", scope: "User", optIns: new RequestOptIns { CustomParameters = new(["--scope", "user"]) }) },
+        // chocolatey default machine
+        { Req("Install", "Chocolatey", "chocolatey", "git", "2.4") },
     };
 
     // oracle: contract CONTRACT.policy.md §reading
     [Theory]
-    [MemberData(nameof(ScopeThatMayBeMachineWithoutElevationIsUnreadable))]
-    public void ScopeThatMayBeMachineWithoutElevationIsUnreadableTest(string description, PackageRequest request)
+    [MemberData(nameof(ScopeThatMayBeMachineWithoutElevationIsUnreadableCases))]
+    public void ScopeThatMayBeMachineWithoutElevationIsUnreadable(PackageRequest request)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.UnreadableRequest, CheckOf(GrantAll, request));
     }
 
-    public static TheoryData<string, PackageRequest, string> KnownArchitectures => new()
+    public static TheoryData<PackageRequest, string> KnownArchitecturesCases => new()
     {
-        { "winget option", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["-a", "X86"]) }), "X86" },
-        { "vcpkg triplet ignoring ascii case", Req("Install", "Vcpkg", "ARM64-Linux", "zlib"), "Arm64" },
-        { "vcpkg update triplet", Req("Update", "Vcpkg", "x86-windows", "zlib"), "X86" },
-        { "vcpkg uninstall triplet", Req("Uninstall", "Vcpkg", "arm64-windows", "zlib"), "Arm64" },
-        { "npm default", Req("Install", "Npm", "npm", "react", "18.2.0"), "Neutral" },
-        { "bun default", Req("Install", "Bun", "Bun", "react", "18.2.0"), "Neutral" },
-        { "cargo default", Req("Install", "Cargo", "crates.io", "serde", "1.0.0"), "Neutral" },
-        { "pip default", Req("Install", "Pip", "pip", "requests", "2.31"), "Neutral" },
-        { "dotnet field", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", architecture: "X64"), "X64" },
-        { "chocolatey field", Req("Install", "Chocolatey", "chocolatey", "git", "2.4", architecture: "X86", elevated: true), "X86" },
-        { "powershell whatever the field", Req("Install", "PowerShell", "PSGallery", "Pester", "5.0", architecture: "X64"), "Neutral" },
+        // winget option
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", optIns: new RequestOptIns { CustomParameters = new(["-a", "X86"]) }), "X86" },
+        // vcpkg triplet ignoring ascii case
+        { Req("Install", "Vcpkg", "ARM64-Linux", "zlib"), "Arm64" },
+        // vcpkg update triplet
+        { Req("Update", "Vcpkg", "x86-windows", "zlib"), "X86" },
+        // vcpkg uninstall triplet
+        { Req("Uninstall", "Vcpkg", "arm64-windows", "zlib"), "Arm64" },
+        // npm default
+        { Req("Install", "Npm", "npm", "react", "18.2.0"), "Neutral" },
+        // bun default
+        { Req("Install", "Bun", "Bun", "react", "18.2.0"), "Neutral" },
+        // cargo default
+        { Req("Install", "Cargo", "crates.io", "serde", "1.0.0"), "Neutral" },
+        // pip default
+        { Req("Install", "Pip", "pip", "requests", "2.31"), "Neutral" },
+        // dotnet field
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", architecture: "X64"), "X64" },
+        // chocolatey field
+        { Req("Install", "Chocolatey", "chocolatey", "git", "2.4", architecture: "X86", elevated: true), "X86" },
+        // powershell whatever the field
+        { Req("Install", "PowerShell", "PSGallery", "Pester", "5.0", architecture: "X64"), "Neutral" },
     };
 
     // oracle: contract CONTRACT.policy.md §managers
     [Theory]
-    [MemberData(nameof(KnownArchitectures))]
-    public void KnownArchitecturesTest(string description, PackageRequest request, string value)
+    [MemberData(nameof(KnownArchitecturesCases))]
+    public void KnownArchitectures(PackageRequest request, string value)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.AllowRules, CheckSelecting(string.Format(CultureInfo.InvariantCulture, "\"Architectures\":[\"{0}\"]", value), request));
     }
 
-    public static TheoryData<string, PackageRequest> UnknownArchitectures => new()
+    public static TheoryData<PackageRequest> UnknownArchitecturesCases => new()
     {
-        { "winget field and option", Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", architecture: "X64", optIns: new RequestOptIns { CustomParameters = new(["--architecture", "x64"]) }) },
-        { "vcpkg other triplet", Req("Install", "Vcpkg", "wasm32-emscripten", "zlib") },
-        { "vcpkg update other triplet", Req("Update", "Vcpkg", "wasm32-emscripten", "zlib") },
-        { "vcpkg uninstall other triplet", Req("Uninstall", "Vcpkg", "wasm32-emscripten", "zlib") },
-        { "dotnet neutral", Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", architecture: "Neutral") },
-        { "chocolatey x64", Req("Install", "Chocolatey", "chocolatey", "git", "2.4", architecture: "X64", elevated: true) },
-        { "chocolatey without architecture", Req("Install", "Chocolatey", "chocolatey", "git", "2.4", elevated: true) },
+        // winget field and option
+        { Req("Install", "Winget", "winget", "Contoso.Tool", "1.2.3", architecture: "X64", optIns: new RequestOptIns { CustomParameters = new(["--architecture", "x64"]) }) },
+        // vcpkg other triplet
+        { Req("Install", "Vcpkg", "wasm32-emscripten", "zlib") },
+        // vcpkg update other triplet
+        { Req("Update", "Vcpkg", "wasm32-emscripten", "zlib") },
+        // vcpkg uninstall other triplet
+        { Req("Uninstall", "Vcpkg", "wasm32-emscripten", "zlib") },
+        // dotnet neutral
+        { Req("Install", "Dotnet", "nuget.org", "dotnet-ef", "8.0.0", architecture: "Neutral") },
+        // chocolatey x64
+        { Req("Install", "Chocolatey", "chocolatey", "git", "2.4", architecture: "X64", elevated: true) },
+        // chocolatey without architecture
+        { Req("Install", "Chocolatey", "chocolatey", "git", "2.4", elevated: true) },
     };
 
     // oracle: contract CONTRACT.policy.md §managers
     // oracle: contract CONTRACT.policy.md §applicability
     [Theory]
-    [MemberData(nameof(UnknownArchitectures))]
-    public void UnknownArchitecturesTest(string description, PackageRequest request)
+    [MemberData(nameof(UnknownArchitecturesCases))]
+    public void UnknownArchitectures(PackageRequest request)
     {
-        Assert.NotNull(description);
         Assert.Equal(Check.DefaultDeny, CheckSelecting("\"Architectures\":[\"X86\",\"X64\",\"Arm64\",\"Neutral\"]", request));
     }
 

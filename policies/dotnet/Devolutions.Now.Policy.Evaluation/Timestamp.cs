@@ -31,7 +31,7 @@ public readonly struct Timestamp : IEquatable<Timestamp>, IComparable<Timestamp>
     /// <summary>Returns the instant as a <see cref="DateTimeOffset"/> at offset zero.</summary>
     /// <remarks>It truncates below 100 ns, the precision of <see cref="DateTimeOffset"/>, so two timestamps that differ by less than that give equal results.</remarks>
     /// <returns>The instant at UTC.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">The instant, once its offset is applied, is before 0001-01-01T00:00:00Z or after 9999-12-31T23:59:59.9999999Z.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The instant, once truncated to 100 ns, is before 0001-01-01T00:00:00Z or after 9999-12-31T23:59:59.9999999Z.</exception>
     public DateTimeOffset ToDateTimeOffset()
         => new((_seconds * TicksPerSecond) + (_nanoseconds / 100), TimeSpan.Zero);
 

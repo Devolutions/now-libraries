@@ -106,12 +106,14 @@ public sealed class TimestampTests
         Assert.Equal(value, Timestamp.FromDateTimeOffset(value).ToDateTimeOffset());
     }
 
-    // oracle: contract §timestamps allows an offset that puts the instant before year 1, which DateTimeOffset cannot hold.
-    [Fact]
-    public void ToDateTimeOffsetRejectsAnInstantOutsideItsRange()
+    // oracle: contract §timestamps allows an offset that puts the instant before year 1 or after year 9999, which DateTimeOffset cannot hold.
+    [Theory]
+    [InlineData("0001-01-01T00:00:00+23:59")]
+    [InlineData("9999-12-31T23:59:59-00:01")]
+    public void ToDateTimeOffsetRejectsAnInstantOutsideItsRange(string text)
     {
-        Timestamp early = Parse("0001-01-01T00:00:00+23:59");
+        Timestamp instant = Parse(text);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => early.ToDateTimeOffset());
+        Assert.Throws<ArgumentOutOfRangeException>(() => instant.ToDateTimeOffset());
     }
 }
