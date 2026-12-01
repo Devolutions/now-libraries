@@ -94,6 +94,7 @@ public class WireValueTests
         Assert.Equal("X-Devolutions-Bypass-Token", V2.BrokerV2.BypassTokenHeader);
     }
 
+    // Oracle: CONTRACT.wire.md §bypass (token grammar): the first character is a letter or digit, and `=` is not in the alphabet.
     [Theory]
     [InlineData("a", true)]
     [InlineData("0", true)]
@@ -102,6 +103,8 @@ public class WireValueTests
     [InlineData("-a", false)]
     [InlineData("_a", false)]
     [InlineData("~a", false)]
+    [InlineData(":a", false)]
+    [InlineData("a=", false)]
     [InlineData("a b", false)]
     [InlineData("a/b", false)]
     [InlineData("a\u00e9", false)]

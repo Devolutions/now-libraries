@@ -76,6 +76,7 @@ fn operation_paths_follow_the_endpoint_table() {
 }
 
 // oracle: contract wire §bypass (token grammar).
+// Catches a grammar check that lets a trailing line feed through, as an end anchor that matches before a final newline does.
 #[test]
 fn bypass_token_follows_the_grammar() {
     let long = "a".repeat(2048);
@@ -96,6 +97,8 @@ fn bypass_token_follows_the_grammar() {
         "a/b",
         "a=",
         "é",
+        "a
+",
         too_long.as_str(),
     ] {
         assert!(BypassToken::parse(invalid).is_err(), "{invalid:?}");
