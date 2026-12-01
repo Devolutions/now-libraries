@@ -40,6 +40,15 @@ public class SchemaValidationTests
         Assert.Equal(BrokerApi.Version, new ErrorResponse().ResponseVersion);
     }
 
+    // oracle: reference policies/rust/now-policy-api/openapi/now-policy-api.yaml
+    [Fact]
+    public async Task Error_codes_match_the_rust_schema_in_declared_order()
+    {
+        var schema = await TestData.SchemaAsync("ErrorCode");
+
+        Assert.Equal(schema.Enumeration.Select(value => (string)value!), Enum.GetNames<ErrorCode>());
+    }
+
     [Fact]
     public async Task Policy_management_body_limit_matches_generated_openapi()
     {

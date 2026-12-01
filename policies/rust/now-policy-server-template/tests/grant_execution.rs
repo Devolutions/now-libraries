@@ -401,6 +401,8 @@ async fn brokers_without_grant_support_return_unsupported_endpoint() {
 #[rstest]
 #[case::forbidden(error_response(ErrorCode::Forbidden, "grant is not valid"), 403, "Forbidden")]
 #[case::conflict(error_response(ErrorCode::Conflict, "grant already used"), 409, "Conflict")]
+// oracle: contract Devolutions/devolutions-gateway@ee1c8587065a:crates/agent-channel-proto/CONTRACT.package-management.md §broker-grant-errors
+#[case::busy(error_response(ErrorCode::BrokerBusy, "broker is busy"), 503, "BrokerBusy")]
 #[tokio::test]
 async fn contract_conforming_server_errors_pass_through(
     #[case] error: ErrorResponse,
