@@ -801,8 +801,9 @@ Because validity agrees, an editor or a central authority can check a policy bef
 ## Risk guidance
 
 This section is guidance, not a rule: the shared C# implementation uses it so that editors warn alike, and a policy that ignores it is still valid.
-Each row that a construct matches gives one warning at the row's level.
-For a row about a grant or an Allow rule, the level applies when the rule can select `Elevated` requests, and is one level lower, never below Low, when its `Select` has `Elevation: NonElevated`.
+A construct gives one warning, at the highest level among the rows it matches, so a `CustomParameters` grant with the patterns `*` and `--x` gives one High warning, as does an Allow rule whose `Select` is `{}`.
+A rule whose `Enabled` is `false` gives the same warnings as an enabled one, so that its author sees them before enabling it.
+For a row about a grant or an Allow rule, the level applies when the rule can select `Elevated` requests, and is one level lower, never below Low, when its `Select` has `Elevation: NonElevated` or one of its `Except` entries has `Elevation: Elevated` and no other key.
 A pattern `*` means a pattern made only of `*` characters.
 
 | Construct                                                   | Level  | Why                                                                                                   |

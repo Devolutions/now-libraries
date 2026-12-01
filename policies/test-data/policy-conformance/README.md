@@ -43,7 +43,7 @@ It builds documents near the 4 MiB limit without storing them.
 | Value                                   | Meaning                                                                                                   |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `{ "valid": true }`                     | the reader accepts the document and reports no error                                                       |
-| `{ "errors": [ <error>, ... ] }`        | the reader reports exactly these errors, in any order                                                      |
+| `{ "errors": [ <error>, ... ] }`        | the reader reports each of these errors at least once and no other error; order and repeats do not matter  |
 | `{ "someOf": [ <error>, ... ] }`        | the reader reports a non-empty set of errors, each of them in this list, for documents with several defects |
 
 An `<error>` is `{ "code": "<error code>", "pointer": "<JSON Pointer>" }`, with the codes of the contract's §errors and an RFC 6901 pointer, `""` for the whole document.
