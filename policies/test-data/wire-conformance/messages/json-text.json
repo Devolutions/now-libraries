@@ -43,7 +43,7 @@
     {
       "name": "text-repeated-opt-in-key-rejected",
       "oracle": "contract policies/CONTRACT.wire.md §json",
-      "note": "Control: optin-only-noupgrade-valid written as text, with the `NoUpgrade` key repeated.",
+      "note": "Control: opt-in-only-noupgrade-valid written as text, with the `NoUpgrade` key repeated.",
       "type": "EvaluationRequest",
       "inputText": "{\"Operation\": \"Install\", \"Manager\": \"Winget\", \"Source\": {\"Name\": \"winget\"}, \"Package\": {\"Id\": \"Contoso.Tool\"}, \"Elevation\": \"NonElevated\", \"OptIns\": {\"NoUpgrade\": {}, \"NoUpgrade\": {}}}",
       "expect": {"rejected": true}

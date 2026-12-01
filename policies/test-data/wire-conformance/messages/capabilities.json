@@ -73,7 +73,7 @@
       "expect": {"rejected": true}
     },
     {
-      "name": "caps-manager-missing-optins-rejected",
+      "name": "caps-manager-missing-opt-ins-rejected",
       "oracle": "contract policies/CONTRACT.wire.md §capabilities",
       "note": "Control: caps-valid with the second manager capability lacking `OptIns`.",
       "type": "CapabilitiesResponse",

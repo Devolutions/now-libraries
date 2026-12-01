@@ -128,7 +128,7 @@
       "expect": {"accepted": true}
     },
     {
-      "name": "eval-resp-check-ungrantedoptin-valid",
+      "name": "eval-resp-check-ungranted-opt-in-valid",
       "oracle": "contract policies/CONTRACT.wire.md §decision",
       "note": "A decision with this check whose outcome, rules, opt-ins and audited flag agree with CONTRACT.policy.md §decision.",
       "type": "EvaluationResponse",
