@@ -15,8 +15,9 @@ namespace Devolutions.Now.Policy.Api.V2;
 /// </summary>
 // UNTESTED: nothing in V2/ references the 1.x types of this assembly or Devolutions.Now.Policy.Model, so a later
 // release can delete them.
-// No test checks it. When changing V2/, check every unqualified type name as well as using directives, because
-// V2 code sees the 1.x types of the enclosing Devolutions.Now.Policy.Api namespace without one.
+// No test checks it.
+// When changing V2/, check every unqualified type name as well as using directives, because V2 code sees the 1.x
+// types of the enclosing Devolutions.Now.Policy.Api namespace without one.
 public static class BrokerV2Serializer
 {
     private static readonly UTF8Encoding s_strictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
@@ -116,8 +117,8 @@ internal sealed partial class BrokerV2ResponseContext : JsonSerializerContext;
 internal static class JsonStructure
 {
     /// <summary>
-    /// Rejects a body whose top-level value is not an object, a key repeated within an object after
-    /// escapes are decoded, <c>null</c>, and an integer written <c>-0</c>, then leaves the rest to binding.
+    /// Rejects a body whose top-level value is not an object, a defined key repeated within an object after
+    /// escapes are decoded, <c>null</c>, and a number written <c>-0</c>, then leaves the rest to binding.
     /// The value of a member that the object's type does not define is skipped unexamined: a client ignores
     /// such a member in a response, and binding rejects it in a request
     /// (<see cref="JsonUnmappedMemberHandling.Disallow"/> on the request context).

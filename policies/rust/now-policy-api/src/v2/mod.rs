@@ -9,7 +9,7 @@
 
 // UNTESTED: nothing in `v2` names an item of `v1`, so a later release can delete `v1/` and its re-export.
 // No test checks it.
-// When changing `v2`, check that it names no `v1` path and no `crate::` item outside `v2`, since the crate root re-exports `v1`.
+// When changing `v2`, check that it names no `v1` path, and no `crate::` or `super::` path that leaves `v2`, since the crate root re-exports `v1`.
 #[macro_use]
 mod object;
 
