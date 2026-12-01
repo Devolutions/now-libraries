@@ -171,7 +171,7 @@ This table is the closed set of error codes.
 | `RequestIdConflict`     | 409         | reuses a `RequestId` for a different package request ([§execute](#execute))                        |
 | `NotRunnable`           | 422         | is allowed, but the broker will not run it ([§not-runnable](#not-runnable))                        |
 | `BypassTokenRejected`   | 403         | is a bypass request that no bypass token authorizes ([§bypass](#bypass))                           |
-| `ProtectedPackage`      | 422         | is an evaluation, execution or bypass request that would uninstall Devolutions Agent, or one the broker cannot verify would not ([§protected-package](#protected-package)) |
+| `ProtectedPackage`      | 422         | is a protected uninstall ([§protected-package](#protected-package))                                |
 | `BypassRequestUnreadable` | 422       | is a bypass request that is unreadable ([§bypass-reading](#bypass-reading))                        |
 | `OperationNotFound`     | 404         | names an operation the broker does not hold for its owner ([§operations](#operations))             |
 | `StaleStoreToken`       | 409         | replaces the policy with a store token that is not current ([§replacement](#replacement))          |
@@ -385,10 +385,10 @@ Once the broker no longer holds it, including after the broker restarts, the sam
 ### Protected package
 
 The broker, which Devolutions Agent hosts, starts no operation for a request that names the Agent as a package to uninstall: no policy and no bypass token lets a protected uninstall start one.
-A request removes a package when its `Operation` is `Uninstall`, or when its `OptIns` has `UninstallPrevious`, which uninstalls the installed version of the package before installing another.
+A request removes a package when its `Operation` is `Uninstall`, or when its `OptIns` has `UninstallPrevious`, which has the manager uninstall the installed version ([CONTRACT.policy.md §opt-ins](CONTRACT.policy.md#opt-ins)).
 A protected uninstall is an evaluation request, an execution request or a bypass request that removes a package and either names Devolutions Agent, or arrives while the broker cannot read the product code of the installed Devolutions Agent, so that the broker cannot verify that the request does not name it.
 A request names Devolutions Agent when its `Manager` and `Package.Id` are `Winget` and `Devolutions.Agent`, or `Chocolatey` and `devo-agent`, comparing `Package.Id` ignoring ASCII case after removing its text from its first `#` and then its text from its last `@`, or when its `Manager` is `Winget` and its `Package.Id` contains the product code of the installed Devolutions Agent in hyphenated form, ignoring ASCII case.
-An Install or Update of Devolutions Agent without `UninstallPrevious` is not a protected uninstall.
+An Install or Update that names Devolutions Agent and has no `UninstallPrevious` is not a protected uninstall.
 [§evaluate](#evaluate), [§execute](#execute) and [§bypass](#bypass) give where `ProtectedPackage` falls among their outcomes.
 
 <a id="bypass"></a>
@@ -427,7 +427,7 @@ The bypass response has these members.
 For the bypass response, the broker uses up the token and starts one operation for the request before writing the response, and the operation's owner is the request's owner.
 The broker runs every process of the operation with a token of the bound user that is elevated exactly when `Elevation` is `Elevated`; when it cannot, the operation runs no step and ends `Failed`.
 A used-up token never authorizes a request again, even when its operation fails or the response is lost.
-The broker remembers a used-up token until 60 seconds after the Agent gave it, and does not hold a token that the Agent gives again while the broker remembers it; given again after that, it is a new token to the broker, which keeps nothing of the used-up one.
+The broker remembers a used-up token until 60 seconds after the Agent gave it, and does not hold a token that the Agent gives again while the broker remembers it; a token with the same characters that the Agent gives after that is a new token to the broker.
 A bypass request that starts no operation does not use up its token, and its response says nothing about any other request with the same token: `BypassTokenRejected` does not tell whether another request used the token up, and `BrokerBusy`, for which the broker reads none of the body, does not tell whether an earlier request did.
 A replayed bypass response has the `OperationId` and `EventPipe` of the response to the request that started the operation, and the operation's current `Status`; the broker starts nothing for it.
 When several bypass requests with one token arrive together, the broker starts at most one operation for them, every response to them that carries an `OperationId` carries that operation's, and each of them that has the owner, body and `RequestId` of the one that started it gets the bypass response or the replayed bypass response.
@@ -440,7 +440,7 @@ The `RequestId` of a bypass request neither conflicts with nor replays an execut
 A bypass request with `Source` is read as the package request with the same members, without `RequestId`, under [CONTRACT.policy.md §reading](CONTRACT.policy.md#reading), and the broker runs the command that reading describes.
 A bypass request is not evaluated, so an unreadable one gets the error `BypassRequestUnreadable` rather than a decision.
 A bypass request without `Source` leaves the choice of source to the manager.
-It is read in the same way, with the `Source.Name` this list gives it, or with none; a condition of a reading that tests `Source.Name` applies only when the request has one, and a condition that tests only other members still applies, also where the reading joins the two with "or":
+It is read in the same way, with the `Source.Name` this list gives it, or with none; within a case of a reading, a test of `Source.Name` applies only when the request has one, and a test of other members alone still applies, also where the case joins the two with "or":
 
 - under a manager whose reading names its only source name, or the only source name of the request's operation, `Source.Name` is that name, and the broker runs the command for it;
 - under `Scoop`, the request has no `Source.Name`, the broker passes `Package.Id` alone, which Scoop looks up in its buckets, and the request is unreadable unless `Package.Id` is one or more ASCII letters, digits, `-`, `_` and `.`, contains no `...`, does not end with `.`, and does not end with `.json` ignoring ASCII case;
@@ -520,7 +520,9 @@ Any process of the operation owner's Windows user, the local system and members 
 The broker serves at most one connection on the pipe.
 For an operation started by a bypass request, the broker sends frames only on a connection from a process it authenticates ([§authentication](#authentication)) as the operation's owner ([§def-owner](#def-owner)), and closes any other connection without sending a frame; that connection is not the one it serves.
 After it closes such a connection, the broker does not listen on the pipe for one second, which limits how often a process that keeps connecting makes the broker identify it.
-Opening the pipe fails with `ERROR_PIPE_BUSY` while a process is connected to it or the broker is not listening on it; a client that finds the pipe busy waits for an instance, such as with `WaitNamedPipe`, and opens it again, and the channel is closed once opening fails with `ERROR_FILE_NOT_FOUND`.
+Until the broker closes the channel, opening the pipe fails with `ERROR_PIPE_BUSY` while a process is connected to it or the broker is not listening on it.
+A client that finds the pipe busy waits for an instance, such as with `WaitNamedPipe`, and opens it again.
+The channel is closed once opening the pipe fails with `ERROR_FILE_NOT_FOUND`.
 The channel promises no delivery to the owner: another process that can open the pipe can connect to its single instance before the owner does, and for an operation started by a bypass request can keep the pipe busy by connecting again and again.
 The broker closes the channel only:
 

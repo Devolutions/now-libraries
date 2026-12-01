@@ -362,7 +362,7 @@ Every validation error carries its code and a [JSON Pointer][rfc6901] to where i
 - for `DocumentTooLarge` and `MalformedDocument`, the whole document, which is the empty pointer.
 
 A document with exactly one defect reports exactly that error.
-A reader that reports one error, with the same code and pointer, more than once conforms as if it reported that error once.
+Reporting an error more than once, with the same code and pointer, counts as reporting it once.
 A document with several defects reports a non-empty subset of the errors that apply to it, and which subset is implementation-defined, except as follows:
 
 - when `DocumentTooLarge` applies, it is the only error;
