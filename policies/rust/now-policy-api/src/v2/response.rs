@@ -71,7 +71,7 @@ object! {
 }
 
 object! {
-    response, no_check;
+    response, check_policy_identity;
     /// The identity of the policy that decided ("Policy identity" of the wire contract).
     pub struct PolicyIdentity {
         pub id: String,
@@ -143,7 +143,7 @@ object! {
 }
 
 object! {
-    response, no_check;
+    response, check_policy_error;
     /// A policy error ("Policy errors" of the wire contract).
     pub struct PolicyError {
         pub code: PolicyErrorCode,
@@ -252,6 +252,46 @@ fn check_status_response(value: &StatusResponse) -> Result<(), &'static str> {
 
     if value.exit_code.is_some() && !terminal {
         return Err("ExitCode is present only when the status is terminal");
+    }
+
+    // `Starting` means the manager process was not launched yet, `Running` that it was,
+    // and `Completed` that it exited on its own, so it was launched and has an exit code.
+    match value.status {
+        OperationStatus::Starting if value.started_at.is_some() => {
+            Err("StartedAt is absent while the status is Starting")
+        }
+        OperationStatus::Running if value.started_at.is_none() => {
+            Err("StartedAt is present while the status is Running")
+        }
+        OperationStatus::Completed if value.started_at.is_none() || value.exit_code.is_none() => {
+            Err("a Completed status has StartedAt and ExitCode")
+        }
+        _ => Ok(()),
+    }
+}
+
+/// A policy's `Id` is a non-empty string ("Metadata" of the policy contract).
+fn check_policy_identity(value: &PolicyIdentity) -> Result<(), &'static str> {
+    if value.id.is_empty() {
+        return Err("policy Id is empty");
+    }
+
+    Ok(())
+}
+
+/// `Pointer` is an RFC 6901 JSON Pointer: empty, or `/` reference tokens where `~` is followed by `0` or `1`.
+fn check_policy_error(value: &PolicyError) -> Result<(), &'static str> {
+    let pointer = value.pointer.as_str();
+
+    if !pointer.is_empty() && !pointer.starts_with('/') {
+        return Err("Pointer does not start with `/`");
+    }
+
+    let mut chars = pointer.chars();
+    while let Some(c) = chars.next() {
+        if c == '~' && !matches!(chars.next(), Some('0' | '1')) {
+            return Err("Pointer has `~` not followed by `0` or `1`");
+        }
     }
 
     Ok(())

@@ -19,7 +19,7 @@ use serde_json::Value;
 fn fixture_dir() -> PathBuf {
     match std::env::var_os("WIRE_CONFORMANCE_DIR") {
         Some(dir) => PathBuf::from(dir),
-        None => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../test-data/wire-conformance"),
+        None => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../test-data/wire-conformance"),
     }
 }
 
