@@ -209,6 +209,14 @@
       "expect": {"rejected": true}
     },
     {
+      "name": "pkg-operation-object-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid with `Operation` set to the object `{\"Install\": null}`; the value is a string, so an object is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": {"Install": null}, "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
       "name": "pkg-manager-lowercase-rejected",
       "oracle": "contract policies/CONTRACT.wire.md §values",
       "note": "Control: pkg-full-valid with `Manager` set to `winget`, which differs from a value of the closed set only in case, and a value matches only with its exact characters.",
@@ -286,6 +294,14 @@
       "note": "Control: pkg-full-valid with `Elevation` set to the integer 1; the value is a string, so an integer is the wrong JSON type.",
       "type": "EvaluationRequest",
       "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": 1, "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-elevation-object-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid with `Elevation` set to the object `{\"Elevated\": {}}`; the value is a string, so an object is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": {"Elevated": {}}, "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
       "expect": {"rejected": true}
     },
     {

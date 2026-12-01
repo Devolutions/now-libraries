@@ -31,6 +31,14 @@
       "expect": {"rejected": true}
     },
     {
+      "name": "health-object-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §health",
+      "note": "Control: health-ready-valid with the object `{\"Ready\": null}` instead of a string.",
+      "type": "HealthResponse",
+      "input": {"Status": {"Ready": null}},
+      "expect": {"rejected": true}
+    },
+    {
       "name": "health-missing-status-rejected",
       "oracle": "contract policies/CONTRACT.wire.md §health",
       "note": "Control: health-ready-valid without `Status`.",
