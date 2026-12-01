@@ -86,7 +86,7 @@ public class WireConformanceTests
 
         if (expect["rejected"] is not null)
         {
-            Assert.Throws<JsonException>(() => roundTrip(body));
+            Assert.ThrowsAny<JsonException>(() => roundTrip(body));
             return;
         }
 

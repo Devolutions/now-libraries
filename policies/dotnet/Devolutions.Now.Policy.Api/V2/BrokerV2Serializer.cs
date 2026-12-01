@@ -8,11 +8,14 @@ namespace Devolutions.Now.Policy.Api.V2;
 /// <summary>
 /// Serializes and deserializes the messages of the 2.0 wire contract.
 /// Deserializing accepts exactly what the contract accepts and throws <see cref="JsonException"/> for anything else.
-/// A request type rejects members the contract does not define and a response type ignores them.
-/// Both reject a repeated key, <c>null</c>, a string or integer outside its domain, and a member whose presence
-/// disagrees with the contract.
+/// A request type rejects members the contract does not define and a response type ignores them entirely.
+/// Both reject a repeated key and <c>null</c> among the members the contract defines, a string or integer
+/// outside its domain, and a member whose presence disagrees with the contract.
 /// Serializing writes optional members only when they are set and does not validate.
 /// </summary>
+// UNTESTED: nothing in V2/ references the 1.x types of this assembly or Devolutions.Now.Policy.Model, so a later
+// release can delete them.
+// No test checks it. When changing V2/, check its using directives and type references.
 public static class BrokerV2Serializer
 {
     private static readonly UTF8Encoding s_strictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
@@ -50,7 +53,7 @@ public static class BrokerV2Serializer
         JsonTypeInfo<T> typeInfo = TypeInfo<T>();
         try
         {
-            JsonStructure.Check(utf8Json);
+            JsonStructure.Check(utf8Json, Context<T>(), typeof(T));
             T? value = JsonSerializer.Deserialize(utf8Json, typeInfo);
             if (value is null)
             {
@@ -66,12 +69,14 @@ public static class BrokerV2Serializer
         }
     }
 
-    private static JsonTypeInfo<T> TypeInfo<T>()
-    {
-        JsonSerializerContext context = typeof(IWireRequest).IsAssignableFrom(typeof(T))
+    private static JsonSerializerContext Context<T>() =>
+        typeof(IWireRequest).IsAssignableFrom(typeof(T))
             ? BrokerV2RequestContext.Default
             : BrokerV2ResponseContext.Default;
-        return context.GetTypeInfo(typeof(T)) as JsonTypeInfo<T>
+
+    private static JsonTypeInfo<T> TypeInfo<T>()
+    {
+        return Context<T>().GetTypeInfo(typeof(T)) as JsonTypeInfo<T>
             ?? throw new ArgumentException($"{typeof(T).Name} is not a message of the wire contract.");
     }
 }
@@ -111,44 +116,106 @@ internal static class JsonStructure
 {
     /// <summary>
     /// Rejects a body whose top-level value is not an object, a key repeated within an object after
-    /// escapes are decoded, and <c>null</c> anywhere, then leaves the rest to binding.
+    /// escapes are decoded, <c>null</c>, and an integer written <c>-0</c>, then leaves the rest to binding.
+    /// The value of a member that the object's type does not define is skipped unexamined, because a client
+    /// ignores such a member.
     /// </summary>
-    public static void Check(ReadOnlySpan<byte> utf8Json)
+    public static void Check(ReadOnlySpan<byte> utf8Json, JsonSerializerContext context, Type messageType)
     {
         var reader = new Utf8JsonReader(utf8Json, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Disallow });
-        var keys = new Stack<HashSet<string>>();
-        bool first = true;
-        while (reader.Read())
-        {
-            if (first && reader.TokenType != JsonTokenType.StartObject)
-            {
-                throw new JsonException("The body is not a JSON object.");
-            }
-
-            first = false;
-            switch (reader.TokenType)
-            {
-                case JsonTokenType.StartObject:
-                    keys.Push(new HashSet<string>(StringComparer.Ordinal));
-                    break;
-                case JsonTokenType.EndObject:
-                    keys.Pop();
-                    break;
-                case JsonTokenType.PropertyName:
-                    if (!keys.Peek().Add(reader.GetString()!))
-                    {
-                        throw new JsonException($"The key '{reader.GetString()}' is repeated.");
-                    }
-
-                    break;
-                case JsonTokenType.Null:
-                    throw new JsonException("null is not a value of the wire contract.");
-            }
-        }
-
-        if (first)
+        if (!reader.Read())
         {
             throw new JsonException("The body is empty.");
         }
+
+        if (reader.TokenType != JsonTokenType.StartObject)
+        {
+            throw new JsonException("The body is not a JSON object.");
+        }
+
+        CheckValue(ref reader, context, messageType);
+
+        // Reading past the top-level value rejects trailing content.
+        if (reader.Read())
+        {
+            throw new JsonException("The body has content after the message.");
+        }
+    }
+
+    // The reader is at the first token of the value, whose type is `type` or unknown when null.
+    private static void CheckValue(ref Utf8JsonReader reader, JsonSerializerContext context, Type? type)
+    {
+        type = type is null ? null : Nullable.GetUnderlyingType(type) ?? type;
+        switch (reader.TokenType)
+        {
+            case JsonTokenType.Null:
+                throw new JsonException("null is not a value of the wire contract.");
+            case JsonTokenType.Number:
+                if (reader.ValueSpan.SequenceEqual("-0"u8))
+                {
+                    throw new JsonException("An integer is not written -0.");
+                }
+
+                break;
+            case JsonTokenType.StartObject:
+                CheckObject(ref reader, context, type);
+                break;
+            case JsonTokenType.StartArray:
+                Type? element = type is null ? null : ElementType(type);
+                while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+                {
+                    CheckValue(ref reader, context, element);
+                }
+
+                break;
+        }
+    }
+
+    private static void CheckObject(ref Utf8JsonReader reader, JsonSerializerContext context, Type? type)
+    {
+        JsonTypeInfo? info = type is null ? null : context.GetTypeInfo(type);
+        bool known = info is { Kind: JsonTypeInfoKind.Object };
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+        {
+            string name = reader.GetString()!;
+            reader.Read();
+
+            JsonPropertyInfo? property = null;
+            if (known)
+            {
+                foreach (JsonPropertyInfo candidate in info!.Properties)
+                {
+                    if (string.Equals(candidate.Name, name, StringComparison.Ordinal))
+                    {
+                        property = candidate;
+                        break;
+                    }
+                }
+
+                if (property is null)
+                {
+                    reader.Skip();
+                    continue;
+                }
+            }
+
+            if (!keys.Add(name))
+            {
+                throw new JsonException($"The key '{name}' is repeated.");
+            }
+
+            CheckValue(ref reader, context, property?.PropertyType);
+        }
+    }
+
+    private static Type? ElementType(Type type)
+    {
+        if (type.IsArray)
+        {
+            return type.GetElementType();
+        }
+
+        return type.IsGenericType && type.GenericTypeArguments.Length == 1 ? type.GenericTypeArguments[0] : null;
     }
 }

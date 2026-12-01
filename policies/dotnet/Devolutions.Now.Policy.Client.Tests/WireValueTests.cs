@@ -7,7 +7,7 @@ namespace Devolutions.Now.Policy.Client.Tests;
 /// <summary>Behaviour of the 2.0 helpers that the conformance fixtures, which are messages, cannot reach.</summary>
 public class WireValueTests
 {
-    // Oracle: CONTRACT.policy.md §timestamps for the form; the wire contract writes every timestamp with the offset Z.
+    // oracle: contract policies/CONTRACT.policy.md §timestamps for the form; the wire contract writes every timestamp with the offset Z.
     [Theory]
     [InlineData("2026-03-09T10:20:30", 0, "2026-03-09T10:20:30Z")]
     [InlineData("2026-03-09T10:20:30", 1, "2026-03-09T10:20:30.0000001Z")]
@@ -26,6 +26,7 @@ public class WireValueTests
         Assert.True(V2.Timestamp.TryParse(timestamp.Text, out _));
     }
 
+    // oracle: contract policies/CONTRACT.policy.md §timestamps
     [Fact]
     public void Timestamp_from_an_instant_with_an_offset_is_written_in_UTC()
     {
@@ -34,6 +35,7 @@ public class WireValueTests
         Assert.Equal("2026-03-09T10:00:00Z", V2.Timestamp.FromDateTimeOffset(instant).Text);
     }
 
+    // oracle: contract policies/CONTRACT.policy.md §timestamps
     [Theory]
     [InlineData("2026-03-09T10:20:30Z")]
     [InlineData("2026-03-09T10:20:30.123456789Z")]
@@ -45,6 +47,7 @@ public class WireValueTests
         Assert.Equal(text, V2.Timestamp.Parse(text).Text);
     }
 
+    // oracle: contract policies/CONTRACT.policy.md §timestamps
     [Theory]
     [InlineData("2025-02-29T00:00:00Z")]
     [InlineData("2026-03-09t10:20:30Z")]
@@ -61,6 +64,7 @@ public class WireValueTests
         Assert.Throws<FormatException>(() => V2.Timestamp.Parse(text));
     }
 
+    // oracle: contract policies/CONTRACT.wire.md §endpoints
     [Fact]
     public void Operation_paths_hold_the_operation_id()
     {
@@ -68,6 +72,7 @@ public class WireValueTests
         Assert.Equal("/v2/operations/op-1/cancel", V2.BrokerV2.OperationCancelPath("op-1"));
     }
 
+    // oracle: contract policies/CONTRACT.wire.md §endpoints
     [Theory]
     [InlineData("")]
     [InlineData("a/b")]
@@ -80,6 +85,7 @@ public class WireValueTests
         Assert.Throws<ArgumentException>(() => V2.BrokerV2.OperationCancelPath(id));
     }
 
+    // oracle: contract policies/CONTRACT.wire.md §event-channel
     [Fact]
     public void Event_pipe_path_prefixes_the_pipe_namespace()
     {
@@ -87,6 +93,7 @@ public class WireValueTests
         Assert.Throws<ArgumentException>(() => V2.BrokerV2.EventPipePath(@"..\other"));
     }
 
+    // oracle: contract policies/CONTRACT.wire.md §transport and contract policies/CONTRACT.wire.md §bypass
     [Fact]
     public void Pipe_name_and_header_are_the_contract_literals()
     {
@@ -94,7 +101,7 @@ public class WireValueTests
         Assert.Equal("X-Devolutions-Bypass-Token", V2.BrokerV2.BypassTokenHeader);
     }
 
-    // Oracle: CONTRACT.wire.md §bypass (token grammar): the first character is a letter or digit, and `=` is not in the alphabet.
+    // oracle: contract policies/CONTRACT.wire.md §bypass (token grammar): the first character is a letter or digit, and `=` is not in the alphabet.
     [Theory]
     [InlineData("a", true)]
     [InlineData("0", true)]
@@ -114,6 +121,7 @@ public class WireValueTests
         Assert.Equal(valid, V2.BypassToken.IsValid(token));
     }
 
+    // oracle: contract policies/CONTRACT.wire.md §bypass
     [Fact]
     public void Bypass_token_is_at_most_2048_characters()
     {

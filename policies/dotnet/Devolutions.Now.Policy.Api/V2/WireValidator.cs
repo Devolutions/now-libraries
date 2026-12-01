@@ -238,6 +238,7 @@ internal static class WireValidator
             (response.Status != OperationStatus.Starting || response.StartedAt is null) &&
             (response.Status != OperationStatus.Running || response.StartedAt is not null),
             "StartedAt is absent while the status is Starting and present while it is Running.");
+        Require(response.ExitCode is null || response.StartedAt is not null, "ExitCode is present only when StartedAt is.");
         Require(
             response.Status != OperationStatus.Completed || (response.StartedAt is not null && response.ExitCode is not null),
             "A Completed status has StartedAt and ExitCode.");
