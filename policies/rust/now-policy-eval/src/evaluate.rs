@@ -7,7 +7,7 @@ use crate::reading::{InstallLocation, ReadRequest, read};
 use crate::request::{BadRequest, Request};
 use crate::text::{eq_ignore_case, map_pattern_segments, pattern_matches_exact, pattern_matches_ignore_case};
 use crate::timestamp::Timestamp;
-use crate::values::{Manager, Operation, OptIn, OptInSet, RuleDecision};
+use crate::values::{Operation, OptIn, OptInSet, RuleDecision};
 use crate::version::Version;
 
 /// Whether the policy lets the broker run the request, `Allow` or `Deny` ([§decision]).
@@ -392,12 +392,10 @@ fn version_matches(condition: &VersionCondition, request: &ReadRequest) -> Match
         return Match::Unknown;
     };
 
-    let is_prerelease = version.has_prerelease() && request.manager != Manager::Winget;
-
     Match::from_bool(
         condition.minimum.as_ref().is_none_or(|minimum| minimum <= &version)
             && condition.maximum.as_ref().is_none_or(|maximum| &version <= maximum)
-            && !(condition.exclude_prerelease && is_prerelease),
+            && !(condition.exclude_prerelease && version.is_prerelease(request.manager)),
     )
 }
 
