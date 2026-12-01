@@ -221,7 +221,7 @@ fn check_custom_parameters(value: &CustomParameters) -> Result<(), &'static str>
     if (1..=64).contains(&value.values.len()) {
         Ok(())
     } else {
-        Err("CustomParameters.Values has 1 to 64 entries")
+        Err("CustomParameters.Values is empty or has more than 64 entries")
     }
 }
 
@@ -229,7 +229,7 @@ fn check_kill_before_operation(value: &KillBeforeOperation) -> Result<(), &'stat
     if (1..=64).contains(&value.processes.len()) {
         Ok(())
     } else {
-        Err("KillBeforeOperation.Processes has 1 to 64 entries")
+        Err("KillBeforeOperation.Processes is empty or has more than 64 entries")
     }
 }
 

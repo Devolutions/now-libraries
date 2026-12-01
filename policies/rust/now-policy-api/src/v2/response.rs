@@ -255,13 +255,17 @@ fn check_status_response(value: &StatusResponse) -> Result<(), &'static str> {
     }
 
     // `Starting` means the manager process was not launched yet, `Running` that it was,
-    // and `Completed` that it exited on its own, so it was launched and has an exit code.
+    // and an exit code that it exited on its own, so it was launched.
+    if value.exit_code.is_some() && value.started_at.is_none() {
+        return Err("ExitCode is present while StartedAt is absent");
+    }
+
     match value.status {
         OperationStatus::Starting if value.started_at.is_some() => {
-            Err("StartedAt is absent while the status is Starting")
+            Err("StartedAt is present while the status is Starting")
         }
         OperationStatus::Running if value.started_at.is_none() => {
-            Err("StartedAt is present while the status is Running")
+            Err("StartedAt is absent while the status is Running")
         }
         OperationStatus::Completed if value.started_at.is_none() || value.exit_code.is_none() => {
             Err("a Completed status has StartedAt and ExitCode")
