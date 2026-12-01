@@ -63,6 +63,30 @@
       "type": "EvaluationRequest",
       "inputText": "{\"Operation\": \"Ins\\u0074all\", \"Manager\": \"Winget\", \"Source\": {\"Name\": \"winget\"}, \"Package\": {\"Id\": \"Contoso.Tool\"}, \"Elevation\": \"NonElevated\"}",
       "expect": {"accepted": true}
+    },
+    {
+      "name": "text-response-undefined-member-null-accepted",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "A client ignores a response member this contract does not define, so its value, here `null`, is not read; serializing drops the member.",
+      "type": "EvaluationResponse",
+      "inputText": "{\"Decision\": {\"Outcome\": \"Allow\", \"Check\": \"AllowRules\", \"Rules\": [{\"Id\": \"allow-contoso\", \"Reason\": \"Approved tools\"}], \"OptIns\": [], \"Audited\": false}, \"Policy\": {\"Id\": \"contoso-policy\", \"Revision\": 3}, \"EvaluatedAt\": \"2026-03-01T12:34:56Z\", \"Future\": null}",
+      "expect": {"accepted": true, "serializesAs": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"}}
+    },
+    {
+      "name": "text-response-undefined-member-repeated-accepted",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "A client ignores a response member this contract does not define, here one written twice; serializing drops it.",
+      "type": "EvaluationResponse",
+      "inputText": "{\"Decision\": {\"Outcome\": \"Allow\", \"Check\": \"AllowRules\", \"Rules\": [{\"Id\": \"allow-contoso\", \"Reason\": \"Approved tools\"}], \"OptIns\": [], \"Audited\": false}, \"Policy\": {\"Id\": \"contoso-policy\", \"Revision\": 3}, \"EvaluatedAt\": \"2026-03-01T12:34:56Z\", \"Future\": 1, \"Future\": 2}",
+      "expect": {"accepted": true, "serializesAs": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"}}
+    },
+    {
+      "name": "text-response-nested-undefined-member-null-accepted",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "As text-response-undefined-member-null-accepted, with the member inside `Decision`.",
+      "type": "EvaluationResponse",
+      "inputText": "{\"Decision\": {\"Outcome\": \"Allow\", \"Check\": \"AllowRules\", \"Rules\": [{\"Id\": \"allow-contoso\", \"Reason\": \"Approved tools\"}], \"OptIns\": [], \"Audited\": false, \"Future\": null}, \"Policy\": {\"Id\": \"contoso-policy\", \"Revision\": 3}, \"EvaluatedAt\": \"2026-03-01T12:34:56Z\"}",
+      "expect": {"accepted": true, "serializesAs": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"}}
     }
   ]
 }

@@ -1,9 +1,10 @@
-//! Values the conformance fixtures cannot reach: the timestamp writer, path helpers and the bypass token grammar.
+//! Values the conformance fixtures cannot reach: the timestamp writer, path helpers, the bypass token grammar,
+//! and an integer written `-0`, which the contract leaves open.
 
 #![allow(unused_crate_dependencies, clippy::unwrap_used)]
 
 use chrono::{TimeZone as _, Utc};
-use now_policy_api::v2::{BypassToken, Identifier, Timestamp, operation_cancel_path, operation_path};
+use now_policy_api::v2::{BypassToken, Identifier, StatusResponse, Timestamp, operation_cancel_path, operation_path};
 
 // oracle: contract policies/CONTRACT.wire.md §values (the broker writes the offset `Z`)
 // and policies/CONTRACT.policy.md §timestamps (1 to 9 fraction digits).
@@ -26,7 +27,7 @@ fn timestamp_writer_trims_trailing_zeros_of_the_fraction() {
     }
 }
 
-// oracle: contract policy §timestamps (year 0001 to 9999).
+// oracle: contract policies/CONTRACT.policy.md §timestamps (year 0001 to 9999).
 #[test]
 fn timestamp_writer_rejects_years_outside_four_digits() {
     let early = Utc.with_ymd_and_hms(0, 12, 31, 0, 0, 0).unwrap();
@@ -43,7 +44,7 @@ fn timestamp_writer_rejects_years_outside_four_digits() {
     assert_eq!(Timestamp::from_datetime(last).unwrap().as_str(), "9999-12-31T23:59:59Z");
 }
 
-// oracle: contract policy §timestamps (seconds are 00 to 59).
+// oracle: contract policies/CONTRACT.policy.md §timestamps (seconds are 00 to 59).
 #[test]
 fn timestamp_writer_rejects_a_leap_second() {
     let date = chrono::NaiveDate::from_ymd_opt(2016, 12, 31).unwrap();
@@ -54,7 +55,7 @@ fn timestamp_writer_rejects_a_leap_second() {
     assert!(Timestamp::from_datetime(leap_with_fraction).is_err());
 }
 
-// oracle: contract policy §timestamps (offsets compare as instants).
+// oracle: contract policies/CONTRACT.policy.md §timestamps (offsets compare as instants).
 #[test]
 fn timestamp_with_offset_converts_to_the_same_instant() {
     let timestamp = Timestamp::parse("2026-01-02T03:04:05.5+02:00").unwrap();
@@ -66,7 +67,7 @@ fn timestamp_with_offset_converts_to_the_same_instant() {
     assert_eq!(timestamp.as_str(), "2026-01-02T03:04:05.5+02:00");
 }
 
-// oracle: contract wire §endpoints (`/v2/operations/{OperationId}` and its `/cancel`).
+// oracle: contract policies/CONTRACT.wire.md §endpoints (`/v2/operations/{OperationId}` and its `/cancel`).
 #[test]
 fn operation_paths_follow_the_endpoint_table() {
     let id = Identifier::parse("op-1.a:b_c").unwrap();
@@ -75,7 +76,7 @@ fn operation_paths_follow_the_endpoint_table() {
     assert_eq!(operation_cancel_path(&id), "/v2/operations/op-1.a:b_c/cancel");
 }
 
-// oracle: contract wire §bypass (token grammar).
+// oracle: contract policies/CONTRACT.wire.md §bypass (token grammar).
 // Catches a grammar check that lets a trailing line feed through, as an end anchor that matches before a final newline does.
 #[test]
 fn bypass_token_follows_the_grammar() {
@@ -102,4 +103,15 @@ fn bypass_token_follows_the_grammar() {
     ] {
         assert!(BypassToken::parse(invalid).is_err(), "{invalid:?}");
     }
+}
+
+// The contract says only "an integer", so whether -0 is one is open; both readers reject it.
+// The bug: a serde_json change that reads -0 as an integer, so the Rust reader accepts a response the .NET reader rejects.
+// oracle: reference policies/dotnet/Devolutions.Now.Policy.Api/V2 (rejects a number written -0)
+#[test]
+fn exit_code_written_minus_zero_is_rejected() {
+    let body =
+        r#"{"Status":"Failed","StartedAt":"2026-03-01T12:00:00Z","CompletedAt":"2026-03-01T12:05:00Z","ExitCode":-0}"#;
+
+    assert!(serde_json::from_str::<StatusResponse>(body).is_err());
 }
