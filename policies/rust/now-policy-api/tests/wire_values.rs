@@ -97,8 +97,7 @@ fn bypass_token_follows_the_grammar() {
         "a/b",
         "a=",
         "é",
-        "a
-",
+        "a\n",
         too_long.as_str(),
     ] {
         assert!(BypassToken::parse(invalid).is_err(), "{invalid:?}");
