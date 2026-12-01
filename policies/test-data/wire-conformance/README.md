@@ -109,6 +109,7 @@ A name ending in `*` stands for every case with that prefix.
   Accepted timestamps are written in their shortest form with `Z`, since the contract does not fix how many fraction digits the broker writes.
 - A defined member present when its presence condition does not hold, such as `OperationId` with a `Deny` decision, `Decision` in an error other than `NotRunnable`, `StartedAt` while `Starting`, or `Document` in a `Missing` state: the broker never writes one, but §errors does not list it among responses the contract does not allow.
 - Whether a decision's values agree with each other (outcome, check, audited flag, rules and opt-ins of each check, opt-in order), and whether a `Completed` status has `ExitCode` 0: these are consistency between values rather than the domain of one value.
+- A response object that repeats a key the contract defines: §json makes a repeated key malformed in a request, but §errors does not list it among responses the contract does not allow.
 - Repeated entries in the capability lists `Operations`, `Scopes`, `Architectures` and `OptIns`, which the contract neither allows nor forbids.
 - The domains of a rule's `Id` and `Reason`, defined by `CONTRACT.policy.md` §rules.
 - Whether a list of policy errors is one report a reader could give for some document.

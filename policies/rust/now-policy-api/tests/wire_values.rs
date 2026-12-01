@@ -107,15 +107,19 @@ fn bypass_token_follows_the_grammar() {
 
 // The contract says only "an integer", so whether -0 is one is open; the Rust and .NET readers both reject it.
 // The bug: a serde_json change that reads -0 as an integer, so the Rust reader accepts a response the .NET reader rejects.
-// oracle: mutant (the reader accepts -0 as 0)
 #[test]
 fn exit_code_written_minus_zero_is_rejected() {
     let body = |exit_code: &str| {
         format!(
-            r#"{{"Status":"Failed","StartedAt":"2026-03-01T12:00:00Z","CompletedAt":"2026-03-01T12:05:00Z","ExitCode":{exit_code}}}"#
+            r#"{{"Status":"Completed","StartedAt":"2026-03-01T12:00:00Z","CompletedAt":"2026-03-01T12:05:00Z","ExitCode":{exit_code}}}"#
         )
     };
 
-    assert!(serde_json::from_str::<StatusResponse>(&body("0")).is_ok());
+    // oracle: contract policies/CONTRACT.wire.md §status
+    assert_eq!(
+        serde_json::from_str::<StatusResponse>(&body("0")).unwrap().exit_code,
+        Some(0)
+    );
+    // oracle: mutant (the reader accepts -0 as 0)
     assert!(serde_json::from_str::<StatusResponse>(&body("-0")).is_err());
 }
