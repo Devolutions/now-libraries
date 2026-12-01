@@ -171,7 +171,7 @@ This table is the closed set of error codes.
 | `RequestIdConflict`     | 409         | reuses a `RequestId` for a different package request ([§execute](#execute))                        |
 | `NotRunnable`           | 422         | is allowed, but the broker will not run it ([§not-runnable](#not-runnable))                        |
 | `BypassTokenRejected`   | 403         | is a bypass request that no bypass token authorizes ([§bypass](#bypass))                           |
-| `ProtectedPackage`      | 422         | is an execution or bypass request to uninstall Devolutions Agent, or one the broker cannot verify is not ([§protected-package](#protected-package)) |
+| `ProtectedPackage`      | 422         | is an evaluation, execution or bypass request that would uninstall Devolutions Agent, or one the broker cannot verify would not ([§protected-package](#protected-package)) |
 | `BypassRequestUnreadable` | 422       | is a bypass request that is unreadable ([§bypass-reading](#bypass-reading))                        |
 | `OperationNotFound`     | 404         | names an operation the broker does not hold for its owner ([§operations](#operations))             |
 | `StaleStoreToken`       | 409         | replaces the policy with a store token that is not current ([§replacement](#replacement))          |
@@ -321,9 +321,10 @@ An evaluation request is a package request ([§package-request](#package-request
 The broker evaluates it against its accepted policy at its current time, starts nothing and changes nothing.
 Its outcomes, in the order of [§errors](#errors) item 8, are:
 
-1. `PolicyUnavailable`, when the broker holds no accepted policy;
-2. `NotRunnable`, when the decision's `Outcome` is `Allow` and [§not-runnable](#not-runnable) applies;
-3. the evaluation response.
+1. `ProtectedPackage`, when the request is a protected uninstall ([§protected-package](#protected-package));
+2. `PolicyUnavailable`, when the broker holds no accepted policy;
+3. `NotRunnable`, when the decision's `Outcome` is `Allow` and [§not-runnable](#not-runnable) applies;
+4. the evaluation response.
 
 The evaluation response has these members.
 
@@ -333,7 +334,7 @@ The evaluation response has these members.
 | `Policy`      | the identity of the policy that decided ([§policy-identity](#policy-identity)) |
 | `EvaluatedAt` | the evaluation time, a timestamp                                               |
 
-An evaluation response means that an execution request at that time, with a `RequestId` the broker does not hold, would start an operation exactly when its `Outcome` is `Allow`, except that an execution request never starts a protected uninstall ([§protected-package](#protected-package)), whatever the evaluation response says; it reserves nothing, and a later execution request is evaluated again.
+An evaluation response means that an execution request at that time, with a `RequestId` the broker does not hold, would start an operation exactly when its `Outcome` is `Allow`; it reserves nothing, and a later execution request is evaluated again.
 
 <a id="not-runnable"></a>
 ### Not runnable
@@ -383,11 +384,12 @@ Once the broker no longer holds it, including after the broker restarts, the sam
 <a id="protected-package"></a>
 ### Protected package
 
-The broker, which Devolutions Agent hosts, starts no operation for a request that names the Agent as the package to uninstall: no policy and no bypass token lets a protected uninstall start one.
-A protected uninstall is an execution request or a bypass request whose `Operation` is `Uninstall` and which either names Devolutions Agent, or arrives while the broker cannot read the product code of the installed Devolutions Agent, so that the broker cannot verify that the request does not name it.
-An Uninstall names Devolutions Agent when its `Manager` and `Package.Id` are `Winget` and `Devolutions.Agent`, or `Chocolatey` and `devo-agent`, comparing `Package.Id` ignoring ASCII case after removing its text from its first `#` and then its text from its last `@`, or when its `Manager` is `Winget` and its `Package.Id` contains the product code of the installed Devolutions Agent in hyphenated form, ignoring ASCII case.
-An install or update of Devolutions Agent is not `ProtectedPackage`.
-[§execute](#execute) and [§bypass](#bypass) give where `ProtectedPackage` falls among their outcomes.
+The broker, which Devolutions Agent hosts, starts no operation for a request that names the Agent as a package to uninstall: no policy and no bypass token lets a protected uninstall start one.
+A request removes a package when its `Operation` is `Uninstall`, or when its `OptIns` has `UninstallPrevious`, which uninstalls the installed version of the package before installing another.
+A protected uninstall is an evaluation request, an execution request or a bypass request that removes a package and either names Devolutions Agent, or arrives while the broker cannot read the product code of the installed Devolutions Agent, so that the broker cannot verify that the request does not name it.
+A request names Devolutions Agent when its `Manager` and `Package.Id` are `Winget` and `Devolutions.Agent`, or `Chocolatey` and `devo-agent`, comparing `Package.Id` ignoring ASCII case after removing its text from its first `#` and then its text from its last `@`, or when its `Manager` is `Winget` and its `Package.Id` contains the product code of the installed Devolutions Agent in hyphenated form, ignoring ASCII case.
+An Install or Update of Devolutions Agent without `UninstallPrevious` is not a protected uninstall.
+[§evaluate](#evaluate), [§execute](#execute) and [§bypass](#bypass) give where `ProtectedPackage` falls among their outcomes.
 
 <a id="bypass"></a>
 ## Bypass
@@ -401,7 +403,8 @@ It carries the token as the value of an `X-Devolutions-Bypass-Token` header, and
 
 A bypass token is a string of 1 to 2048 ASCII letters, digits, `.`, `_`, `~`, `:` and `-` whose first character is an ASCII letter or digit.
 The Agent gives the broker each token with the bypass request it binds, `RequestId` included, and the SID of the Windows user it binds.
-The broker holds a token until the token is used up or the broker discards it; a restart of the broker discards every token, and the broker may discard one earlier, such as when it expires.
+The broker holds a token until the token is used up or the broker discards it, and discards it no later than 60 seconds after the Agent gave it, so a token authorizes no request after that and an unused token never starts an operation later.
+A restart of the broker discards every token, and the broker may discard one earlier.
 A bypass token authorizes a bypass request when the broker holds it, the request has exactly one `X-Devolutions-Bypass-Token` header and that header's field value ([RFC 9110 §5.5][rfc9110-field-values]) is the token with exact characters, the request's body is equal to the bound request ([§equal-requests](#equal-requests)) with the same `RequestId`, and the SID of the request's owner is the bound user's.
 In a bypass request, `RequestId` is the one the token binds, which the Agent chooses rather than the owner.
 No response and no event channel frame carries a bypass token.
@@ -437,7 +440,7 @@ The `RequestId` of a bypass request neither conflicts with nor replays an execut
 A bypass request with `Source` is read as the package request with the same members, without `RequestId`, under [CONTRACT.policy.md §reading](CONTRACT.policy.md#reading), and the broker runs the command that reading describes.
 A bypass request is not evaluated, so an unreadable one gets the error `BypassRequestUnreadable` rather than a decision.
 A bypass request without `Source` leaves the choice of source to the manager.
-It is read in the same way, with the `Source.Name` this list gives it, or with none; a case of a reading that tests `Source.Name` applies only when the request has one, and a case that tests only other members still applies:
+It is read in the same way, with the `Source.Name` this list gives it, or with none; a condition of a reading that tests `Source.Name` applies only when the request has one, and a condition that tests only other members still applies, also where the reading joins the two with "or":
 
 - under a manager whose reading names its only source name, or the only source name of the request's operation, `Source.Name` is that name, and the broker runs the command for it;
 - under `Scoop`, the request has no `Source.Name`, the broker passes `Package.Id` alone, which Scoop looks up in its buckets, and the request is unreadable unless `Package.Id` is one or more ASCII letters, digits, `-`, `_` and `.`, contains no `...`, does not end with `.`, and does not end with `.json` ignoring ASCII case;
