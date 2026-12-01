@@ -43,6 +43,17 @@ fn timestamp_writer_rejects_years_outside_four_digits() {
     assert_eq!(Timestamp::from_datetime(last).unwrap().as_str(), "9999-12-31T23:59:59Z");
 }
 
+// oracle: contract policy §timestamps (seconds are 00 to 59).
+#[test]
+fn timestamp_writer_rejects_a_leap_second() {
+    let date = chrono::NaiveDate::from_ymd_opt(2016, 12, 31).unwrap();
+    let leap = date.and_hms_nano_opt(23, 59, 59, 1_000_000_000).unwrap().and_utc();
+    let leap_with_fraction = date.and_hms_nano_opt(23, 59, 59, 1_500_000_000).unwrap().and_utc();
+
+    assert!(Timestamp::from_datetime(leap).is_err());
+    assert!(Timestamp::from_datetime(leap_with_fraction).is_err());
+}
+
 // oracle: contract policy §timestamps (offsets compare as instants).
 #[test]
 fn timestamp_with_offset_converts_to_the_same_instant() {

@@ -323,7 +323,7 @@ impl Timestamp {
 
     /// Writes an instant as the broker does: offset `Z`, and a fraction only when it is not zero, without trailing zeros.
     ///
-    /// Fails when the year is outside 0001 to 9999.
+    /// Fails when the year is outside 0001 to 9999, or on a leap second, since seconds are 00 to 59.
     pub fn from_datetime(instant: DateTime<Utc>) -> Result<Self, ValueError> {
         if !(1..=9999).contains(&instant.year()) {
             return Err(ValueError {
@@ -332,9 +332,17 @@ impl Timestamp {
             });
         }
 
+        // chrono stores a leap second as nanoseconds of 1_000_000_000 or more and writes it with seconds 60,
+        // which a timestamp never has.
+        let nanoseconds = instant.nanosecond();
+        if nanoseconds >= 1_000_000_000 {
+            return Err(ValueError {
+                type_name: "Timestamp",
+                reason: "leap second",
+            });
+        }
+
         let mut text = instant.format("%Y-%m-%dT%H:%M:%S").to_string();
-        // A leap second is stored as nanoseconds of 1_000_000_000 or more.
-        let nanoseconds = instant.nanosecond() % 1_000_000_000;
 
         if nanoseconds != 0 {
             let fraction = format!("{nanoseconds:09}");
