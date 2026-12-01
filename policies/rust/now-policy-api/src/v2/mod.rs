@@ -3,13 +3,13 @@
 //! Each type is one message or nested object of [`CONTRACT.wire.md`](https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md),
 //! and the item documentation names the section that defines it.
 //!
-//! Deserializing a request rejects exactly what the contract makes `BadRequest`, when the body is read with `serde_json::from_slice` or `from_str`, since reading it through `serde_json::Value` first loses repeated keys.
+//! Deserializing a request rejects exactly what the contract makes `BadRequest` when it reads the body's text, such as with `serde_json::from_slice`; reading it through `serde_json::Value` first loses repeated keys.
 //! Deserializing a response ignores members the contract does not define and rejects a response it does not allow.
 //! Serializing validates nothing.
 
 // UNTESTED: nothing in `v2` names an item of `v1`, so a later release can delete `v1/` and its re-export.
 // No test checks it.
-// When changing `v2`, check that `grep -rn "v1" src/v2` finds only the pipe name literals.
+// When changing `v2`, check that it names no `v1` path and no `crate::` item outside `v2`, since the crate root re-exports `v1`.
 #[macro_use]
 mod object;
 
