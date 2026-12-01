@@ -1,5 +1,5 @@
-//! Values the conformance fixtures cannot reach: the timestamp writer, path helpers, the bypass token grammar,
-//! and an integer written `-0`, which the contract leaves open.
+//! Values the conformance fixtures cannot reach: the timestamp writer, path helpers and the bypass token grammar.
+//! Also an integer written `-0`, which the fixtures leave out because the contract does not decide it.
 
 #![allow(unused_crate_dependencies, clippy::unwrap_used)]
 
@@ -105,13 +105,17 @@ fn bypass_token_follows_the_grammar() {
     }
 }
 
-// The contract says only "an integer", so whether -0 is one is open; both readers reject it.
+// The contract says only "an integer", so whether -0 is one is open; the Rust and .NET readers both reject it.
 // The bug: a serde_json change that reads -0 as an integer, so the Rust reader accepts a response the .NET reader rejects.
-// oracle: reference policies/dotnet/Devolutions.Now.Policy.Api/V2 (rejects a number written -0)
+// oracle: mutant (the reader accepts -0 as 0)
 #[test]
 fn exit_code_written_minus_zero_is_rejected() {
-    let body =
-        r#"{"Status":"Failed","StartedAt":"2026-03-01T12:00:00Z","CompletedAt":"2026-03-01T12:05:00Z","ExitCode":-0}"#;
+    let body = |exit_code: &str| {
+        format!(
+            r#"{{"Status":"Failed","StartedAt":"2026-03-01T12:00:00Z","CompletedAt":"2026-03-01T12:05:00Z","ExitCode":{exit_code}}}"#
+        )
+    };
 
-    assert!(serde_json::from_str::<StatusResponse>(body).is_err());
+    assert!(serde_json::from_str::<StatusResponse>(&body("0")).is_ok());
+    assert!(serde_json::from_str::<StatusResponse>(&body("-0")).is_err());
 }

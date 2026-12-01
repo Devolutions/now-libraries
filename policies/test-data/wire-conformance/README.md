@@ -103,7 +103,7 @@ A name ending in `*` stands for every case with that prefix.
 
 ### Deliberately unchecked
 
-- Integral numbers written with a fraction or an exponent, such as `3.0` or `3e0`, for `Revision`, `OperationTimeoutSeconds` and `ExitCode`: the contract calls each value an integer but does not say whether such a spelling is one in a response.
+- Integral numbers written with a fraction or an exponent, such as `3.0` or `3e0`, for `Revision`, `OperationTimeoutSeconds` and `ExitCode`, and `ExitCode` written `-0`: the contract calls each value an integer but does not say whether such a spelling is one in a response.
   A non-integral number such as `1.5` is checked.
 - Timestamps with an offset other than `Z` in a response: §values has the broker write every timestamp with `Z`, but §errors lists a value outside its domain, and an offset timestamp is a timestamp.
   Accepted timestamps are written in their shortest form with `Z`, since the contract does not fix how many fraction digits the broker writes.
