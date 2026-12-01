@@ -545,6 +545,22 @@
       "expect": {"rejected": true}
     },
     {
+      "name": "pkg-request-as-array-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-minimal-valid. A request body is an object; a list holding its member values in order is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": ["Install", "Winget", {"Name": "winget"}, {"Id": "Contoso.Tool"}, "NonElevated"],
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-source-array-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-minimal-valid. `Source` is an object; a list holding its member values in order is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": ["winget"], "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
       "name": "pkg-package-id-integer-rejected",
       "oracle": "contract policies/CONTRACT.wire.md §json",
       "note": "Control: pkg-minimal-valid with `Package.Id` the integer 123 instead of a string.",

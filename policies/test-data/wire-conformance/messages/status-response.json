@@ -72,6 +72,14 @@
       "expect": {"accepted": true}
     },
     {
+      "name": "status-exit-code-without-started-at-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Control: status-failed-exit-code-valid without `StartedAt`. `ExitCode` means the manager process exited on its own, so it was launched, and `StartedAt` is present once it was launched; a response lacking a member its table makes present is not allowed (§errors).",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 1603},
+      "expect": {"rejected": true}
+    },
+    {
       "name": "status-failed-timed-out-valid",
       "oracle": "contract policies/CONTRACT.wire.md §status",
       "note": "A manager process the broker stopped for running too long did not exit on its own, so there is no `ExitCode`.",
