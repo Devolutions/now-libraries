@@ -153,9 +153,9 @@ public sealed class PolicyEvaluationTests
 
     // oracle: contract policies/CONTRACT.policy.md §opt-in-evaluation
     [Theory]
-    [InlineData(false, Outcome.Allow, Check.AllowRules, "all", false)]
-    [InlineData(true, Outcome.Deny, Check.DenyRule, "no-interactive", true)]
-    public void DenyRuleWithForbidsDeniesOnlyRequestsUsingThem(bool interactive, Outcome outcome, Check check, string rule, bool namesInteractive)
+    [InlineData(false, Outcome.Allow, Check.AllowRules, "all", new OptIn[] { })]
+    [InlineData(true, Outcome.Deny, Check.DenyRule, "no-interactive", new[] { OptIn.Interactive })]
+    public void DenyRuleWithForbidsDeniesOnlyRequestsUsingThem(bool interactive, Outcome outcome, Check check, string rule, OptIn[] optIns)
     {
         const string Rules = """
             [
@@ -166,7 +166,7 @@ public sealed class PolicyEvaluationTests
 
         Decision decision = Evaluate(Rules, WingetInstall(new RequestOptIns { Interactive = interactive }));
 
-        Assert.Equal(new Decision(outcome, check, [new DecisionRule(rule)], namesInteractive ? [OptIn.Interactive] : NoOptIns, false), decision);
+        Assert.Equal(new Decision(outcome, check, [new DecisionRule(rule)], optIns, false), decision);
     }
 
     public static TheoryData<string, string, Check> SelectionCases => new()
@@ -369,10 +369,10 @@ public sealed class PolicyEvaluationTests
 
     // oracle: contract policies/CONTRACT.policy.md §opt-in-evaluation
     [Theory]
-    [InlineData("""{"CustomParameters":{"Patterns":["*"]}}""", Check.UngrantedOptIn, OptIn.InstallerArguments)]
-    [InlineData("""{"InstallerArguments":{}}""", Check.UngrantedOptIn, OptIn.CustomParameters)]
-    [InlineData("""{"InstallerArguments":{},"CustomParameters":{"Patterns":["/quiet"]}}""", Check.AllowRules, null)]
-    public void CustomParametersAndInstallerArgumentsNeedTheirOwnGrants(string grants, Check expected, OptIn? ungranted)
+    [InlineData("""{"CustomParameters":{"Patterns":["*"]}}""", Check.UngrantedOptIn, new[] { OptIn.InstallerArguments })]
+    [InlineData("""{"InstallerArguments":{}}""", Check.UngrantedOptIn, new[] { OptIn.CustomParameters })]
+    [InlineData("""{"InstallerArguments":{},"CustomParameters":{"Patterns":["/quiet"]}}""", Check.AllowRules, new OptIn[] { })]
+    public void CustomParametersAndInstallerArgumentsNeedTheirOwnGrants(string grants, Check expected, OptIn[] ungranted)
     {
         string rules = """[{"Id":"a","Decision":"Allow","Select":{},"Grants":GRANTS}]""".Replace("GRANTS", grants, StringComparison.Ordinal);
         PackageRequest request = WingetInstall(new RequestOptIns
@@ -384,7 +384,7 @@ public sealed class PolicyEvaluationTests
         Decision decision = Evaluate(rules, request);
 
         Assert.Equal(expected, decision.Check);
-        Assert.Equal(ungranted is { } named ? [named] : NoOptIns, decision.OptIns);
+        Assert.Equal(ungranted, decision.OptIns);
     }
 
     public static TheoryData<string, string, string, Check> InstallLocationGrantCases => new()
@@ -417,9 +417,9 @@ public sealed class PolicyEvaluationTests
 
     // oracle: contract policies/CONTRACT.policy.md §opt-in-evaluation
     [Theory]
-    [InlineData(new[] { "/quiet", "/log=x" }, Outcome.Deny, Check.DenyRule, "d", OptIn.CustomParameters)]
-    [InlineData(new[] { "/quiet" }, Outcome.Allow, Check.AllowRules, "a", null)]
-    public void CustomParameterForbids(string[] parameters, Outcome outcome, Check check, string rule, OptIn? named)
+    [InlineData(new[] { "/quiet", "/log=x" }, Outcome.Deny, Check.DenyRule, "d", new[] { OptIn.CustomParameters })]
+    [InlineData(new[] { "/quiet" }, Outcome.Allow, Check.AllowRules, "a", new OptIn[] { })]
+    public void CustomParameterForbids(string[] parameters, Outcome outcome, Check check, string rule, OptIn[] optIns)
     {
         const string Rules = """
             [
@@ -430,7 +430,7 @@ public sealed class PolicyEvaluationTests
 
         Decision decision = Evaluate(Rules, WingetInstall(new RequestOptIns { CustomParameters = new(parameters) }));
 
-        Assert.Equal(new Decision(outcome, check, [new DecisionRule(rule)], named is { } opt ? [opt] : NoOptIns, false), decision);
+        Assert.Equal(new Decision(outcome, check, [new DecisionRule(rule)], optIns, false), decision);
     }
 
     // oracle: contract policies/CONTRACT.policy.md §opt-in-evaluation
