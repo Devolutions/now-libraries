@@ -107,7 +107,7 @@ A request to an endpoint with a request body ([§endpoints](#endpoints)) is `Uns
 The broker ignores `Content-Type` on a request to an endpoint without a request body.
 Every response defined here has the media type `application/json` and the HTTP status that [§errors](#errors) gives its error code, or 200 when it is not an error response.
 The broker may close a connection without a response when the request header is not complete 5 seconds after the connection opened, or when the exchange is not complete 30 seconds after it opened.
-While the broker serves other connections, it may have no pipe instance listening, so that opening the pipe fails with `ERROR_PIPE_BUSY`, or it may answer a request with `BrokerBusy` ([§errors](#errors)).
+While the broker serves other connections, it may have no pipe instance listening, so that opening the pipe fails with `ERROR_PIPE_BUSY`, or it may answer a request with `BrokerBusy`, except as [§bypass](#bypass) states ([§errors](#errors)).
 In either case the client may send the request again, after waiting for an instance with `WaitNamedPipe` when opening the pipe failed.
 
 <a id="endpoints"></a>
@@ -160,7 +160,7 @@ This table is the closed set of error codes.
 
 | Code                    | HTTP status | The request                                                                                        |
 | ----------------------- | ----------- | -------------------------------------------------------------------------------------------------- |
-| `BrokerBusy`            | 503         | arrives while the broker serves as many connections as it allows, which is implementation-defined, except as [§bypass](#bypass) states for a request that carries a token the broker holds |
+| `BrokerBusy`            | 503         | arrives while the broker serves as many connections as it allows, which is implementation-defined, except as [§bypass](#bypass) states for a bypass request whose token the broker holds |
 | `UnknownEndpoint`       | 404         | has a method and path that match no endpoint ([§endpoints](#endpoints))                            |
 | `UnsupportedMediaType`  | 415         | has no `application/json` content type ([§transport](#transport))                                  |
 | `Unauthenticated`       | 401         | comes from a client process the broker does not authenticate ([§authentication](#authentication)) |
@@ -195,7 +195,7 @@ When several outcomes apply to a request, the earliest in this list is the respo
 
 For outcomes 1 to 5 the broker sends the response without waiting for any byte of the body, so an unauthenticated client cannot make it read one.
 A client that fails to send its body still reads the response.
-For a request that is `BrokerBusy`, the broker starts and changes nothing, and the client may send the request again; the response says nothing about any other request.
+For a request that is `BrokerBusy`, the broker starts and changes nothing, and the client may send the request again; except as [§bypass](#bypass) states for a token the broker holds, the response says nothing about any other request.
 `InternalError` may replace an outcome of item 8.
 A response is one this contract does not allow when its body is not a JSON object, lacks a member its table makes present, has a member whose value is outside its domain, or has an HTTP status other than the one its `Code` gives, or other than 200 for a response that is not an error response.
 A client that receives `InternalError`, no response, or a response this contract does not allow treats the outcome of its request as unknown; [§execute](#execute) and [§replacement](#replacement) state how a client recovers from an unknown outcome.
@@ -334,7 +334,7 @@ The evaluation response has these members.
 | `Policy`      | the identity of the policy that decided ([§policy-identity](#policy-identity)) |
 | `EvaluatedAt` | the evaluation time, a timestamp                                               |
 
-An evaluation response means that an execution request at that time, with a `RequestId` the broker does not hold, would start an operation exactly when its `Outcome` is `Allow`, unless that request is `BrokerBusy` or, its body being larger by its `RequestId`, `RequestTooLarge`; it reserves nothing, and a later execution request is evaluated again.
+An evaluation response means that an execution request at that time, with a `RequestId` the broker does not hold, would start an operation exactly when its `Outcome` is `Allow`, unless that request's outcome is one of items 1 to 7 of [§errors](#errors) or `InternalError`; it reserves nothing, and a later execution request is evaluated again.
 
 <a id="not-runnable"></a>
 ### Not runnable
@@ -409,7 +409,7 @@ A restart of the broker discards every token, and the broker may discard one ear
 A bypass token authorizes a bypass request when the broker holds it, the request has exactly one `X-Devolutions-Bypass-Token` header and that header's field value ([RFC 9110 §5.5][rfc9110-field-values]) is the token with exact characters, the request's body is equal to the bound request ([§equal-requests](#equal-requests)) with the same `RequestId`, and the SID of the request's owner is the bound user's.
 In a bypass request, `RequestId` is the one the token binds, which the Agent chooses rather than the owner.
 No response and no event channel frame carries a bypass token.
-A bypass request with exactly one `X-Devolutions-Bypass-Token` header whose field value is a token the broker holds is `BrokerBusy` only while the broker serves another request that carries the same token: the client can send a refused request again only until the broker discards the token, and one token adds at most one connection to those the broker serves.
+A bypass request with exactly one `X-Devolutions-Bypass-Token` header whose field value is a token the broker holds is `BrokerBusy` only while the broker serves another bypass request with exactly one such header and the same field value, so that each token the broker holds needs at most one connection beyond those the broker allows.
 The outcomes of a bypass request, in the order of [§errors](#errors) item 8, are:
 
 1. the replayed bypass response, when the request has exactly one `X-Devolutions-Bypass-Token` header and the broker holds an operation started for a bypass request of the same owner whose header carried the same token, with an equal body and the same `RequestId`;
@@ -430,9 +430,9 @@ For the bypass response, the broker uses up the token and starts one operation f
 The broker runs every process of the operation with a token of the bound user that is elevated exactly when `Elevation` is `Elevated`; when it cannot, the operation runs no step and ends `Failed`.
 A used-up token never authorizes a request again, even when its operation fails or the response is lost.
 The broker remembers a used-up token until 60 seconds after the Agent gave it, and does not hold a token that the Agent gives again while the broker remembers it.
-After that the broker cannot tell a used-up token from one it was never given, so the rule that a token starts at most one operation relies on the Agent giving each token once, which belongs to the Agent's contract ([CONTRACT.package-management.md][agent-contract]).
-A token the Agent gives again after that is held as one never given, except that, while the broker holds the operation that token started, it may treat the token as the used-up one and not hold it.
-A bypass request that starts no operation does not use up its token, and its response says nothing about any other request with the same token: `BypassTokenRejected` does not tell whether another request used the token up, and `BrokerBusy`, for which the broker reads none of the body, does not tell whether an earlier request did.
+After that, or after a restart, the broker need not tell a used-up token from one it was never given, so the rule that a token starts at most one operation relies on the Agent giving each token once, which belongs to the Agent's contract ([CONTRACT.package-management.md][agent-contract]).
+A token with the characters of a used-up token that the Agent gives after that is a new token, which the broker holds as any other, except that, while the broker holds the operation that a request with those characters started, it may treat the new token as used up and not hold it.
+A bypass request that starts no operation does not use up its token, and its response says nothing about any other request with the same token: `BypassTokenRejected` does not tell whether another request used the token up, and `BrokerBusy` does not tell whether an earlier request did, since the broker reads none of the body and may discard a token before 60 seconds.
 A replayed bypass response has the `OperationId` and `EventPipe` of the response to the request that started the operation, and the operation's current `Status`; the broker starts nothing for it.
 When several bypass requests with one token arrive together, the broker starts at most one operation for them, every response to them that carries an `OperationId` carries that operation's, and each of them that has the owner, body and `RequestId` of the one that started it gets the bypass response or the replayed bypass response.
 A client that does not know the outcome of a bypass request sends the same request again with the same token, and gets the operation that request started, if any, without starting a second one, for as long as the broker holds the operation ([§operations](#operations)); once it no longer holds it, the request is `BypassTokenRejected`.
