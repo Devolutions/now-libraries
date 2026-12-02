@@ -6518,7 +6518,7 @@
     {
       "name": "read-powershell-scope-uninstall-machine",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "Uninstall-Module takes no scope, so the scope of a PowerShell Uninstall is unknown whatever Scope says (§manager-powershell), and an unknown scope without a custom parameter makes an Elevated request unreadable whatever its Scope member (§reading). The observer's catch-all Allow rule grants the request, so the Deny comes only from its being unreadable. Controls: read-powershell7-scope-uninstall-machine, which differs in the manager only, has the scope Machine and is readable, and read-powershell-scope-update-machine, which differs in the operation only (apart from the Version that an Update needs, §missing-version), has the scope Machine and is readable.",
+      "note": "Uninstall-Module takes no scope, so the scope of a PowerShell Uninstall is unknown whatever Scope says (§manager-powershell), and an unknown scope without a custom parameter makes an Elevated request unreadable whatever its Scope member (§reading). The observer's catch-all Allow rule applies to the request, so the Deny comes only from its being unreadable. Controls: read-powershell7-scope-uninstall-machine, which differs in the manager only, has the scope Machine and is readable, and read-powershell-scope-update-machine, which differs in the operation only (apart from the Version that an Update needs, §missing-version), has the scope Machine and is readable.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {

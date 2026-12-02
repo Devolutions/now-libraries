@@ -37,7 +37,7 @@ Requests that are not well-formed are not cases, since a runner rejects them (RE
 - A scope that the manager's reading leaves unknown without a custom parameter makes an `Elevated` request unreadable, whatever its `Scope` member: a PowerShell Uninstall.
   Without `Scope`: `read-powershell-scope-uninstall-absent-elevated`, against the readable `NonElevated` `read-powershell-scope-uninstall-absent` and the PowerShell7 request that differs in the manager only, `read-powershell7-scope-uninstall-absent-elevated`.
   With `Scope` `Machine`, the only well-formed `Elevated` spelling: `read-powershell-scope-uninstall-machine`, against the PowerShell7 request that differs in the manager only, `read-powershell7-scope-uninstall-machine`, and the Update and Install that differ in the operation only, `read-powershell-scope-{update,install}-machine`.
-  The `NonElevated` requests with `Scope` `User` stay readable: `read-powershell-scope-uninstall-user`.
+  The `NonElevated` requests with `Scope` `User` stay readable: `read-powershell-scope-uninstall-user`, `read-elevation-powershell-uninstall-user`.
   No other manager has a readable `Elevated` request with such a scope: Pip, Scoop, Vcpkg, Npm, Bun and Cargo build no command for an `Elevated` request, and WinGet, Dotnet, Chocolatey and PowerShell7 read a scope for it.
 - A `Machine` scope when `Scope` is absent and `Elevated`, where the manager's reading states that the broker makes the command machine-wide.
   Each observer lists the `Machine` rule and not the `User` rule.
@@ -180,6 +180,8 @@ Winget's own location cases are in `reading-winget.json`.
 
 - §reading: the broker runs the command whose reading it evaluated, and a change to how it builds commands changes the contract.
   These bind the broker, not the evaluator's decision.
+- §reading: a manager's reading leaves unknown no scope that the command fixes without a custom parameter.
+  This binds how a reading is written, not a decision; the cases show the scope each manager's reading gives.
 - §manager-winget: the broker passes every option it builds, and the value of each that takes one, before the custom parameters, `--custom`, `--override` and `--scope` included.
   The order binds the command line, not the decision.
   The `read-winget-scope-field-*` and `read-winget-scope-not-set-elevated-*` cases that have a `--` or a value-taking option show the scope that the decision reads, which no custom parameter changes by naming `--scope` after a `--` or as an option's value, whether the request has a `Scope` member or not, and not the command line.

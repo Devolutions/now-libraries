@@ -914,7 +914,7 @@
     {
       "name": "read-elevation-powershell-uninstall-user",
       "oracle": "contract policies/CONTRACT.policy.md §request-properties",
-      "note": "The scope of a PowerShell Uninstall is unknown whatever Scope says (§manager-powershell), and the request is readable because Elevation is NonElevated (§reading); elevation is read from Elevation and is never unknown, so allow-nonelevated applies although the scope matches no rule. The Elevated request is unreadable, so the known elevation of an unknown scope shows only through a NonElevated one.",
+      "note": "The scope of a PowerShell Uninstall is unknown whatever Scope says (§manager-powershell), and the request is readable because Elevation is NonElevated (§reading); elevation is read from Elevation and is never unknown, so allow-nonelevated applies although the scope is unknown. The Elevated request is unreadable, so a known elevation next to an unknown scope shows only through a NonElevated one.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
