@@ -256,6 +256,7 @@ A package object has these members.
 | `Architecture` | no       | an architecture ([CONTRACT.policy.md §request-properties](CONTRACT.policy.md#request-properties))     |
 
 A package request whose `Scope` is `Machine` and whose `Elevation` is `NonElevated` is `BadRequest`, because it contradicts itself; the broker does not elevate it silently.
+A package request whose `Scope` is `User` and whose `Elevation` is `Elevated` is `BadRequest`, because a run as administrator would write with administrator rights into folders that the user's non-elevated processes can change.
 A package request that is not `BadRequest` is well-formed.
 This contract defines only the shape of a package request: a well-formed request may still be unreadable under [CONTRACT.policy.md §reading](CONTRACT.policy.md#reading), and evaluating it then gives a decision, `Deny` with the check `UnreadableRequest`, not an error.
 

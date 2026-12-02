@@ -384,8 +384,8 @@ An evaluator given one reports that its input is not well-formed and returns no 
 ### Reading a request
 
 Each property is the value that the manager's reading ([§managers](#managers)) assigns to the request, which is the value the manager acts on when the broker runs the command, so a change to how the broker builds commands is a change to this contract.
-A manager's reading may leave unknown a property the command fixes, except a `Machine` scope that the command fixes without a custom parameter, and doing so only resolves that property toward denial ([§applicability](#applicability)).
-Without a custom parameter, a reading never leaves unknown a scope the command fixes as `Machine`, because such an unknown scope keeps a `NonElevated` request readable although the command acts machine-wide.
+A manager's reading may leave unknown a property the command fixes, except a scope that the command fixes without a custom parameter, and doing so only resolves that property toward denial ([§applicability](#applicability)).
+Without a custom parameter, a reading never leaves unknown a scope the command fixes, because such an unknown scope keeps a `NonElevated` request readable although the command acts machine-wide, and an `Elevated` one although the command works for the user alone.
 A value the client sends that the command does not carry has no effect on any property.
 An `OptIns` key makes the request use its opt-in even when the command does not carry what the key asks for, so a decision depends only on the policy and the request, never on what a broker version does with the key.
 A request is unreadable when:
@@ -396,7 +396,8 @@ A request is unreadable when:
 - a custom parameter would ask for an opt-in other than `CustomParameters`, as its manager's reading states, so that every opt-in the command asks for is a key of its `OptIns`;
 - a custom parameter starts with `-` and its text after its leading `-` characters and before its first `=` contains a code point above U+007F, because a manager that compares option names ignoring case may read it as an ASCII option, as Scoop under Windows PowerShell 5.1 reads `--sKip-hash-check`, spelled with U+212A KELVIN SIGN, as `--skip-hash-check`;
 - its scope property is `Machine`, its `Scope` member is absent or `User`, and its `Elevation` is `NonElevated`, whatever its operation, because it would install, update or uninstall machine-wide without saying so in `Scope`;
-- a custom parameter makes its scope unknown, such as a scope option without a valid value or a scope set twice, and its `Elevation` is `NonElevated`, because it may then act machine-wide without saying so in `Scope`; a scope that its manager's reading leaves unknown without a custom parameter, such as WinGet's without `Scope` and `--scope`, keeps the request readable;
+- its scope property is `User`, its `Scope` member is absent or `Machine`, and its `Elevation` is `Elevated`, whatever its operation, because a run as administrator would write with administrator rights into folders that the user's non-elevated processes can change;
+- a custom parameter makes its scope unknown, such as a scope option without a valid value or a scope set twice, because nothing then tells whether it acts machine-wide while its `Elevation` is `NonElevated`, or works for the user alone while its `Elevation` is `Elevated`; a scope that its manager's reading leaves unknown without a custom parameter, such as WinGet's without `Scope` and `--scope`, keeps the request readable;
 - its `Package.Version` is present and the broker cannot pin a version through its manager ([§managers](#managers));
 - it is through `Winget` or `Dotnet` and its `Package.Id` starts with `-`, so that the manager never reads the id as an option;
 - a custom parameter, `OptIns.InstallerArguments.Arguments`, `Package.Id` or `Source.Name` contains U+0000, U+000A or U+000D, which the broker cannot pass to a manager;
