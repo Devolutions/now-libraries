@@ -77,7 +77,7 @@ An object that repeats a key is in scope, because a typical JSON library accepts
 
 ## Coverage
 
-A name ending in `*` stands for every case with that prefix.
+In a name, `*` stands for any characters, so a name with `*` stands for every case it matches.
 
 ### Checked
 
@@ -85,7 +85,7 @@ A name ending in `*` stands for every case with that prefix.
 - §json, repeated keys, including a key repeated only after escapes are decoded, and escaped keys and values that match: `text-*`.
 - §json, responses: unknown members ignored at the top level and in nested objects, with `serializesAs`: `*-unknown-*-ignored`.
 - §values: closed-set values match with exact characters (`*-lowercase-rejected`, `*-uppercase-rejected`, `*-other-case-rejected`); the identifier character set, bounds and first-character rule (`rid-identifier-*`, `exec-resp-operation-id-*`, `bypass-resp-operation-id-*`).
-- §package-request: every manager identifier, operation and architecture (`pkg-manager-*-valid`, `pkg-operation-*-valid`, `pkg-architecture-*-valid`); string bounds in UTF-8 bytes with characters of 2 and 4 bytes, at and one past each bound (`pkg-source-name-*`, `pkg-version-*`); the `Package.Id` character set with no first-character rule (`pkg-id-*`); `Scope` `Machine` with `NonElevated` and `Scope` `User` with `Elevated` rejected, and the other two combinations and an elevated request without `Scope` accepted (`pkg-scope-*`, and for execution and bypass requests `rid-execution-*elevated-*` and `bypass-*elevated-rejected`).
+- §package-request: every manager identifier, operation and architecture (`pkg-manager-*-valid`, `pkg-operation-*-valid`, `pkg-architecture-*-valid`); string bounds in UTF-8 bytes with characters of 2 and 4 bytes, at and one past each bound (`pkg-source-name-*`, `pkg-version-*`); the `Package.Id` character set with no first-character rule (`pkg-id-*`); `Scope` `Machine` with `NonElevated` and `Scope` `User` with `Elevated` rejected, and the other two combinations and an elevated request without `Scope` accepted (`pkg-scope-*`); for execution requests, the two rejections and an elevated request without `Scope` accepted (`rid-execution-*elevated-*`); for bypass requests, the two rejections (`bypass-*elevated-rejected`).
 - §opt-ins: `OptIns` absent and `{}` each round-tripping to itself, every key alone, every value's members, string bounds in UTF-8 bytes, list bounds, `PrePostCommands` with neither member, image names without `*` or `?`, and repeated list entries kept in order: `opt-in-*`.
 - §evaluate and §execute requests: `RequestId` rejected in an evaluation request and required in an execution request; `Source` required for an execution Uninstall: `rid-*`.
 - §bypass request body: `Source` optional for Install and Update and rejected for Uninstall, `OptIns` limited to `NoUpgrade`, no `Package.Architecture`, `RequestId` required: `bypass-*` except `bypass-resp-*`.
