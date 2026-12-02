@@ -111,15 +111,14 @@ pub(crate) fn read(request: &Request) -> Result<ReadRequest, Unreadable> {
 
     // A request that acts machine-wide without saying so in `Scope` is unreadable when it runs non-elevated, and one that works for the user alone without saying so is unreadable when it runs elevated.
     // A request whose scope a custom parameter makes unknown may do either, so it is unreadable under both elevations.
-    // An elevated request without `Scope` whose scope its reading leaves unknown other than through a custom parameter may work for the user alone.
+    // An elevated request whose scope is unknown for any other reason is unreadable too, whatever its `Scope`, because its command cannot say that it acts machine-wide.
     let scope_contradicts_elevation = match request.elevation {
         Elevation::NonElevated => scope == Some(Scope::Machine),
         Elevation::Elevated => scope == Some(Scope::User),
     };
     let scope_unknown_by_parameter = !parameters.scopes.is_empty() && scope.is_none();
-    let scope_unknown_while_elevated_without_member =
-        scope.is_none() && request.scope.is_none() && request.elevation == Elevation::Elevated;
-    if scope_contradicts_elevation || scope_unknown_by_parameter || scope_unknown_while_elevated_without_member {
+    let scope_unknown_while_elevated = scope.is_none() && request.elevation == Elevation::Elevated;
+    if scope_contradicts_elevation || scope_unknown_by_parameter || scope_unknown_while_elevated {
         return Err(Unreadable);
     }
 

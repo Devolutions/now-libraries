@@ -621,9 +621,6 @@ fn known_scopes(#[case] subject: Request, #[case] scope: &str) {
 #[case::pip_uninstall(with(request("Uninstall", "Pip", "pip", "requests"), |r| r.scope = Some(Scope::User)))]
 #[case::powershell_uninstall(request("Uninstall", "PowerShell", "PSGallery", "Pester"))]
 #[case::powershell7_uninstall(request("Uninstall", "PowerShell7", "PSGallery", "Pester"))]
-// oracle: contract policies/CONTRACT.policy.md §manager-powershell
-// oracle: contract policies/CONTRACT.policy.md §applicability
-#[case::powershell_uninstall_elevated_with_machine_scope(elevated(with(request("Uninstall", "PowerShell", "PSGallery", "Pester"), |r| r.scope = Some(Scope::Machine))))]
 fn unknown_scopes(#[case] subject: Request) {
     assert_eq!(
         check_selecting(r#""Scopes":["User","Machine"]"#, &subject),
@@ -660,6 +657,7 @@ fn scope_that_may_be_machine_without_elevation_is_unreadable(#[case] subject: Re
 // oracle: contract policies/CONTRACT.policy.md §reading
 // oracle: contract policies/CONTRACT.policy.md §manager-powershell
 #[case::powershell_uninstall_without_scope(elevated(request("Uninstall", "PowerShell", "PSGallery", "Pester")))]
+#[case::powershell_uninstall_with_machine_scope(elevated(with(request("Uninstall", "PowerShell", "PSGallery", "Pester"), |r| r.scope = Some(Scope::Machine))))]
 fn scope_that_may_be_user_while_elevated_is_unreadable(#[case] subject: Request) {
     assert_eq!(check_of(GRANT_ALL, &subject), Check::UnreadableRequest);
 }
