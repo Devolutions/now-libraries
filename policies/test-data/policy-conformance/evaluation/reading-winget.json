@@ -2908,7 +2908,7 @@
     },
     {
       "name": "read-winget-scope-other-value",
-      "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
       "note": "'--scope global' makes the scope unknown, and a custom parameter that makes the scope unknown makes the request unreadable whatever its Elevation (§reading). Control: read-winget-scope-machine, which gives a valid value.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
@@ -3051,7 +3051,7 @@
     },
     {
       "name": "read-winget-scope-missing-value",
-      "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
       "note": "'--scope' without a value makes the scope unknown, and a custom parameter that makes the scope unknown makes the request unreadable whatever its Elevation (§reading). Control: read-winget-scope-machine, which gives the option a value.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
@@ -3193,7 +3193,7 @@
     },
     {
       "name": "read-winget-scope-attached-empty",
-      "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
       "note": "'--scope=' with an empty value makes the scope unknown, and a custom parameter that makes the scope unknown makes the request unreadable whatever its Elevation (§reading). Control: read-winget-scope-attached, which gives a valid value.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
@@ -9866,7 +9866,7 @@
     {
       "name": "read-winget-scope-unknown-nonelevated-install",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "'--scope global' makes the scope unknown, and Elevation is NonElevated, so the request is unreadable whatever its operation. Control: read-winget-scope-user, which gives a valid value.",
+      "note": "'--scope global' makes the scope unknown, so the request is unreadable whatever its Elevation and operation (§reading). Control: read-winget-scope-user, which gives a valid value.",
       "request": {
         "Operation": "Install",
         "Manager": "Winget",
@@ -9966,7 +9966,7 @@
     {
       "name": "read-winget-scope-unknown-nonelevated-update",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "'--scope global' makes the scope unknown, and Elevation is NonElevated, so the request is unreadable whatever its operation. Control: read-winget-scope-user-update, which gives a valid value.",
+      "note": "'--scope global' makes the scope unknown, so the request is unreadable whatever its Elevation and operation (§reading). Control: read-winget-scope-user-update, which gives a valid value.",
       "request": {
         "Operation": "Update",
         "Manager": "Winget",
@@ -9978,6 +9978,38 @@
           "Version": "1.2.3"
         },
         "Elevation": "NonElevated",
+        "OptIns": {
+          "CustomParameters": {
+            "Values": [
+              "--scope",
+              "global"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-winget-scope-unknown-elevated-update",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "'--scope global' makes the scope unknown, so the request is unreadable whatever its Elevation and operation (§reading). Control: read-winget-scope-machine-elevated-update, which gives a valid value.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "Winget",
+        "Source": {
+          "Name": "winget"
+        },
+        "Package": {
+          "Id": "Contoso.Tool",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated",
         "OptIns": {
           "CustomParameters": {
             "Values": [
@@ -10064,7 +10096,7 @@
     {
       "name": "read-winget-scope-unknown-nonelevated-uninstall",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "'--scope global' makes the scope unknown, and Elevation is NonElevated, so the request is unreadable whatever its operation. Control: read-winget-scope-user-uninstall, which gives a valid value.",
+      "note": "'--scope global' makes the scope unknown, so the request is unreadable whatever its Elevation and operation (§reading). Control: read-winget-scope-user-uninstall, which gives a valid value.",
       "request": {
         "Operation": "Uninstall",
         "Manager": "Winget",
@@ -10093,9 +10125,40 @@
       }
     },
     {
+      "name": "read-winget-scope-unknown-elevated-uninstall",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "'--scope global' makes the scope unknown, so the request is unreadable whatever its Elevation and operation (§reading). Control: read-winget-scope-machine-elevated-uninstall, which gives a valid value.",
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "Winget",
+        "Source": {
+          "Name": "winget"
+        },
+        "Package": {
+          "Id": "Contoso.Tool"
+        },
+        "Elevation": "Elevated",
+        "OptIns": {
+          "CustomParameters": {
+            "Values": [
+              "--scope",
+              "global"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
       "name": "read-winget-scope-missing-value-nonelevated",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "'--scope' without a value makes the scope unknown, and Elevation is NonElevated, so the request is unreadable. Control: read-winget-scope-user, which gives the option a value.",
+      "note": "'--scope' without a value makes the scope unknown, so the request is unreadable whatever its Elevation (§reading). Control: read-winget-scope-user, which gives the option a value.",
       "request": {
         "Operation": "Install",
         "Manager": "Winget",
@@ -10126,7 +10189,7 @@
     {
       "name": "read-winget-scope-twice-nonelevated",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "A scope set twice is unknown, even to the same value, and Elevation is NonElevated, so the request is unreadable. Control: read-winget-scope-user, which sets it once.",
+      "note": "A scope set twice is unknown, even to the same value, so the request is unreadable whatever its Elevation (§reading). Control: read-winget-scope-user, which sets it once.",
       "request": {
         "Operation": "Install",
         "Manager": "Winget",
@@ -10160,7 +10223,7 @@
     {
       "name": "read-winget-scope-user-field-machine-parameter-nonelevated",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "Scope User and '--scope machine' set the scope twice, so it is unknown, and Elevation is NonElevated, so the request is unreadable. Control: read-winget-scope-user.",
+      "note": "Scope User and '--scope machine' set the scope twice, so it is unknown, and the request is unreadable whatever its Elevation (§reading). Control: read-winget-scope-user.",
       "request": {
         "Operation": "Install",
         "Manager": "Winget",
