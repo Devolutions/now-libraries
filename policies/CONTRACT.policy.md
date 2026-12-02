@@ -386,7 +386,7 @@ An evaluator given one reports that its input is not well-formed and returns no 
 Each property is the value that the manager's reading ([§managers](#managers)) assigns to the request, which is the value the manager acts on when the broker runs the command, so a change to how the broker builds commands is a change to this contract.
 A manager's reading may leave unknown a property the command fixes, except a scope that the command fixes without a custom parameter, and doing so only resolves that property toward denial ([§applicability](#applicability)).
 Without a custom parameter, a reading never leaves unknown a scope the command fixes, because such an unknown scope keeps a `NonElevated` request readable although the command acts machine-wide, and an `Elevated` one although the command works for the user alone.
-Where a manager's reading states it, the broker makes the command of an `Elevated` request without a `Scope` member machine-wide, so that its scope is `Machine` and leaving `Scope` out never makes a run as administrator work for the user alone.
+A manager's reading may state that the broker makes the command of an `Elevated` request without a `Scope` member machine-wide, as [§manager-winget](#manager-winget) and [§manager-powershell](#manager-powershell) do, so that leaving `Scope` out does not make a run as administrator work for the user alone.
 A value the client sends that the command does not carry has no effect on any property.
 An `OptIns` key makes the request use its opt-in even when the command does not carry what the key asks for, so a decision depends only on the policy and the request, never on what a broker version does with the key.
 A request is unreadable when:
@@ -399,7 +399,7 @@ A request is unreadable when:
 - its scope property is `Machine`, its `Scope` member is absent or `User`, and its `Elevation` is `NonElevated`, whatever its operation, because it would install, update or uninstall machine-wide without saying so in `Scope`;
 - its scope property is `User`, its `Scope` member is absent or `Machine`, and its `Elevation` is `Elevated`, whatever its operation, because a run as administrator would write with administrator rights into folders that the user's non-elevated processes can change;
 - a custom parameter makes its scope unknown, such as a scope option without a valid value or a scope set twice, because nothing then tells whether it acts machine-wide while its `Elevation` is `NonElevated`, or works for the user alone while its `Elevation` is `Elevated`;
-- its manager's reading leaves its scope unknown without a custom parameter, its `Scope` member is absent, and its `Elevation` is `Elevated`, as for an Uninstall through `PowerShell`, because the command cannot say its scope, so nothing tells that the run as administrator does not work for the user alone; any other scope that a manager's reading leaves unknown without a custom parameter, such as WinGet's without `Scope` and `--scope` when `Elevation` is `NonElevated`, keeps the request readable;
+- its manager's reading leaves its scope unknown other than through a custom parameter, its `Scope` member is absent, and its `Elevation` is `Elevated`, as for an Uninstall through `PowerShell`, because the run as administrator may then work for the user alone; any other scope that a manager's reading leaves unknown other than through a custom parameter, such as WinGet's without `Scope` and `--scope` when `Elevation` is `NonElevated`, does not make the request unreadable;
 - its `Package.Version` is present and the broker cannot pin a version through its manager ([§managers](#managers));
 - it is through `Winget` or `Dotnet` and its `Package.Id` starts with `-`, so that the manager never reads the id as an option;
 - a custom parameter, `OptIns.InstallerArguments.Arguments`, `Package.Id` or `Source.Name` contains U+0000, U+000A or U+000D, which the broker cannot pass to a manager;
@@ -507,8 +507,8 @@ An option that takes no value, because its element names other short options or 
 | `--all`, `--recurse`, `-r`        | on an Update, upgrades every installed package that has an update, so the request is unreadable |
 
 `--scope` with `user` or `machine`, and `--architecture` with `x86`, `x64`, `arm64` or `neutral`, compared ignoring ASCII case, set the matching value; any other value makes the property unknown.
-When `Scope` is absent, no custom parameter names `--scope` and `Elevation` is `Elevated`, the broker passes `--scope machine`, so the scope is `Machine`, and a package that WinGet installs only for the user fails at WinGet.
-When `Scope` is absent, no custom parameter names `--scope` and `Elevation` is `NonElevated`, the broker passes no `--scope` and the scope is unknown.
+When `Scope` is absent, no custom parameter names the long option `--scope` and `Elevation` is `Elevated`, the broker passes `--scope` and `machine` as two elements before the custom parameters, so that no custom parameter takes them as its value or moves them after a `--`; the scope is then `Machine`, and WinGet runs no installer that the package's manifest declares for the user alone.
+When `Scope` is absent, no custom parameter names the long option `--scope` and `Elevation` is `NonElevated`, the broker passes no `--scope` and the scope is unknown.
 
 <a id="manager-scoop"></a>
 #### Scoop
@@ -672,7 +672,7 @@ Under `PowerShell`, `Update-Module` updates a module from the repository recorde
 Under `PowerShell7`, a `Package.Version` may also contain `[`, `]`, `(`, `)`, `,`, `*` and spaces.
 The architecture is always `Neutral`.
 When `Scope` is absent and `Elevation` is `Elevated`, the broker passes `-Scope AllUsers` on an Install or Update, and under `PowerShell7` on an Uninstall as well, so the scope is `Machine`.
-The scope of any other Uninstall is unknown, so an Uninstall under `PowerShell` without `Scope` whose `Elevation` is `Elevated` is unreadable ([§reading](#reading)), because `Uninstall-Module` takes no scope.
+The scope of any other Uninstall is unknown; under `PowerShell`, `Uninstall-Module` takes no scope, so the broker cannot make it machine-wide.
 
 <a id="install-location"></a>
 ### Install location check
