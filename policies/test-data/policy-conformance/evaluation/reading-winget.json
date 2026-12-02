@@ -12002,6 +12002,309 @@
       }
     },
     {
+      "name": "read-winget-scope-field-machine-elevated-after-terminator-update",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
+      "note": "On an Update as on an Install, an element that is exactly '--' ends the options, so the '--scope' after it names no option, and the Scope member sets the scope Machine (§manager-winget). The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, so allow-machine applies and allow-user does not. Control: read-winget-scope-field-machine-elevated-after-terminator, the same request as an Install.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {},
+            "Grants": {
+              "CustomParameters": {
+                "Patterns": [
+                  "*"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Update",
+        "Manager": "Winget",
+        "Source": {
+          "Name": "winget"
+        },
+        "Package": {
+          "Id": "Contoso.Tool",
+          "Version": "1.2.3"
+        },
+        "Scope": "Machine",
+        "Elevation": "Elevated",
+        "OptIns": {
+          "CustomParameters": {
+            "Values": [
+              "--",
+              "--scope",
+              "user"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-machine"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-winget-scope-field-machine-elevated-after-terminator-uninstall",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
+      "note": "On an Uninstall as on an Install, an element that is exactly '--' ends the options, so the '--scope' after it names no option, and the Scope member sets the scope Machine (§manager-winget). The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, so allow-machine applies and allow-user does not. Control: read-winget-scope-field-machine-elevated-after-terminator, the same request as an Install with a version.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {},
+            "Grants": {
+              "CustomParameters": {
+                "Patterns": [
+                  "*"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "Winget",
+        "Source": {
+          "Name": "winget"
+        },
+        "Package": {
+          "Id": "Contoso.Tool"
+        },
+        "Scope": "Machine",
+        "Elevation": "Elevated",
+        "OptIns": {
+          "CustomParameters": {
+            "Values": [
+              "--",
+              "--scope",
+              "user"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-machine"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
       "name": "read-winget-scope-field-machine-elevated-scope-as-value",
       "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
       "note": "'--architecture' takes the next element as its value, which is then only that value even when it starts with '-', so '--scope' names no option (§manager-winget); Scope Machine is set by the Scope member, which the broker passes as '--scope machine' before the custom parameters (§manager-winget), and the scope stays Machine without being set twice. The architecture is unknown, which the observer does not test. The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, so allow-machine applies and allow-user does not. Control: read-winget-scope-field-machine-elevated-missing-value, whose only custom parameter '--scope' names the option without a value, so the request is unreadable.",
@@ -12455,7 +12758,7 @@
     {
       "name": "read-winget-scope-field-machine-elevated-missing-value",
       "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
-      "note": "'--scope' as the last custom parameter names the option without a value, so it sets the scope in addition to the Scope member and the scope is unknown (§manager-winget, §reading), and the request is unreadable whatever its Elevation (§reading). Control: read-winget-scope-field-machine-elevated-no-effect-parameter, whose custom parameter names no option.",
+      "note": "'--scope' as the last custom parameter names the option without a value, which still has its effect and makes the scope unknown (§manager-winget), so the request is unreadable whatever its Elevation (§reading). Control: read-winget-scope-field-machine-elevated-no-effect-parameter, whose custom parameter names no option.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -12583,6 +12886,152 @@
           "CustomParameters": {
             "Values": [
               "--scope"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-winget-scope-field-machine-elevated-terminator-as-value",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
+      "note": "'--architecture' takes the next element as its value, which is then only that value even when it is '--', so that '--' does not end the options and the '--scope' after it names the option (§manager-winget). The scope is then set by the Scope member and by a custom parameter, so it is unknown and the request is unreadable (§reading). Control: read-winget-scope-field-machine-elevated-after-terminator, which has the same parameters without '--architecture', so that its '--' ends the options.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {},
+            "Grants": {
+              "CustomParameters": {
+                "Patterns": [
+                  "*"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Install",
+        "Manager": "Winget",
+        "Source": {
+          "Name": "winget"
+        },
+        "Package": {
+          "Id": "Contoso.Tool",
+          "Version": "1.2.3"
+        },
+        "Scope": "Machine",
+        "Elevation": "Elevated",
+        "OptIns": {
+          "CustomParameters": {
+            "Values": [
+              "--architecture",
+              "--",
+              "--scope",
+              "user"
             ]
           }
         }
@@ -13201,7 +13650,7 @@
     {
       "name": "read-winget-scope-field-user-nonelevated-missing-value",
       "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
-      "note": "'--scope' as the last custom parameter names the option without a value, so it sets the scope in addition to the Scope member and the scope is unknown (§manager-winget, §reading), and the request is unreadable whatever its Elevation (§reading). Control: read-winget-scope-field-user-nonelevated-no-effect-parameter, whose custom parameter names no option.",
+      "note": "'--scope' as the last custom parameter names the option without a value, which still has its effect and makes the scope unknown (§manager-winget), so the request is unreadable whatever its Elevation (§reading). Control: read-winget-scope-field-user-nonelevated-no-effect-parameter, whose custom parameter names no option.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
