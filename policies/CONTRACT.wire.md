@@ -108,9 +108,9 @@ The broker ignores `Content-Type` on a request to an endpoint without a request 
 Every response defined here has the media type `application/json` and the HTTP status that [§errors](#errors) gives its error code, or 200 when it is not an error response.
 The broker may close a connection without a response when the request header is not complete 5 seconds after the connection opened, or when the exchange is not complete 30 seconds after it opened.
 While the broker serves other connections, it may have no pipe instance listening, so that opening the pipe fails with `ERROR_PIPE_BUSY`, or it may answer a request with `BrokerBusy`, except as [§bypass](#bypass) states ([§errors](#errors)).
+In either case the client may send the request again, after waiting for an instance with `WaitNamedPipe` when opening the pipe failed.
 The broker may also close a connection without reading it and without a response while it serves as many connections as it allows and reads or answers as many further ones as it allows, both implementation-defined.
-The broker starts and changes nothing for a connection it closes so, and the close can meet any request, including a bypass request whose token the broker holds ([§bypass](#bypass)), because the broker has not read the header that carries the token.
-In each of these cases the client may send the request again, after waiting for an instance with `WaitNamedPipe` when opening the pipe failed.
+The broker starts and changes nothing for a connection it closes without reading it, whatever request the connection carries ([§bypass](#bypass)), and the client, for which the request has no response ([§errors](#errors)), may send the same request again.
 
 <a id="endpoints"></a>
 ### Endpoints
@@ -336,7 +336,7 @@ The evaluation response has these members.
 | `Policy`      | the identity of the policy that decided ([§policy-identity](#policy-identity)) |
 | `EvaluatedAt` | the evaluation time, a timestamp                                               |
 
-An evaluation response means that an execution request at that time, with a `RequestId` the broker does not hold, would start an operation exactly when its `Outcome` is `Allow`, unless that request's outcome is one of items 1 to 7 of [§errors](#errors) or `InternalError`; it reserves nothing, and a later execution request is evaluated again.
+An evaluation response means that an execution request at that time, with a `RequestId` the broker does not hold, would start an operation exactly when its `Outcome` is `Allow`, unless that request's outcome is one of items 1 to 7 of [§errors](#errors) or `InternalError`, or the broker closes its connection without a response ([§transport](#transport)); it reserves nothing, and a later execution request is evaluated again.
 
 <a id="not-runnable"></a>
 ### Not runnable
