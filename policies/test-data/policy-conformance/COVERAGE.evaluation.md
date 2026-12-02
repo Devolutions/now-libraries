@@ -81,7 +81,7 @@ File `eval-selection.json`, one matching and one non-matching case per condition
 - `Version`: `eval-selection-version-match`, `eval-selection-version-no-match`.
 - `Scopes`: `eval-selection-scopes-match`, `eval-selection-scopes-no-match`, `eval-selection-scopes-any-entry`.
 - `Architectures`: `eval-selection-architectures-match`, `eval-selection-architectures-no-match`.
-- `Elevation`: `eval-selection-elevation-requested`, `eval-selection-elevation-machine-scope`, `eval-selection-elevation-not-elevated`, `eval-selection-non-elevated-match`, `eval-selection-non-elevated-no-scope`, `eval-selection-non-elevated-machine-scope`.
+- `Elevation`: `eval-selection-elevation-machine-scope`, `eval-selection-elevation-not-elevated`, `eval-selection-non-elevated-match`, `eval-selection-non-elevated-no-scope`, `eval-selection-non-elevated-machine-scope`.
 - All conditions together: `eval-selection-all-conditions-hold`, `eval-selection-one-condition-fails`.
 
 ### §version-condition

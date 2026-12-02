@@ -88,7 +88,7 @@ A request is a package request as `policies/CONTRACT.wire.md` §package-request 
 A request uses an opt-in exactly when its key is present in `OptIns`; an absent optional member is absent from the request.
 
 Every request in the suite is well-formed under that section and its §opt-ins.
-A runner rejects a case whose request is not well-formed instead of evaluating it: a request with an unknown member, a missing required member, a value outside its domain, or `Scope` `Machine` with `Elevation` `NonElevated`.
+A runner rejects a case whose request is not well-formed instead of evaluating it: a request with an unknown member, a missing required member, a value outside its domain, `Scope` `Machine` with `Elevation` `NonElevated`, or `Scope` `User` with `Elevation` `Elevated`.
 A well-formed request can still be unreadable under the policy contract's §reading, and its expected decision then says so.
 
 ### Decision
