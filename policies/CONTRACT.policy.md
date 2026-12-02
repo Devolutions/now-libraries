@@ -481,7 +481,8 @@ The broker builds no WinGet command, so a request is unreadable, when:
 
 An identifier names itself, keeping its case in canonical form, and selects no version, because the broker passes it whole as the value of `--id`, with `--exact`, under which WinGet compares ids with their exact characters.
 The reading accepts custom parameters and installer arguments.
-On an Install or Update, the broker passes `--custom` when the `Mode` of `OptIns.InstallerArguments` is `Append`, or `--override` when it is `Replace`, then its `Arguments`, as two elements before the custom parameters, so that no custom parameter takes them as its value or moves them after a `--`.
+The broker passes every option it builds, each with its value, before the custom parameters, so that no custom parameter takes one of them as its value or moves it after a `--`.
+On an Install or Update, the broker passes `--custom` when the `Mode` of `OptIns.InstallerArguments` is `Append`, or `--override` when it is `Replace`, then its `Arguments`, as two elements.
 On an Uninstall the broker passes neither, and the request still uses `InstallerArguments` ([§reading](#reading)).
 A request whose `OptIns.InstallerArguments.Arguments` contains a batch character is unreadable whatever its operation.
 An element that is exactly `--` ends the options: no later element names an option.
@@ -507,7 +508,8 @@ An option that takes no value, because its element names other short options or 
 | `--all`, `--recurse`, `-r`        | on an Update, upgrades every installed package that has an update, so the request is unreadable |
 
 `--scope` with `user` or `machine`, and `--architecture` with `x86`, `x64`, `arm64` or `neutral`, compared ignoring ASCII case, set the matching value; any other value makes the property unknown.
-When `Scope` is absent, no custom parameter names the long option `--scope` and `Elevation` is `Elevated`, the broker passes `--scope` and `machine` as two elements before the custom parameters, so that no custom parameter takes them as its value or moves them after a `--`; the scope is then `Machine`, and WinGet runs no installer that the package's manifest declares for the user alone.
+When `Scope` is present, the broker passes `--scope` and `user` or `machine` as two elements.
+When `Scope` is absent, no custom parameter names the long option `--scope` and `Elevation` is `Elevated`, the broker passes `--scope` and `machine` as two elements; the scope is then `Machine`, and WinGet runs no installer that the package's manifest declares for the user alone.
 When `Scope` is absent, no custom parameter names the long option `--scope` and `Elevation` is `NonElevated`, the broker passes no `--scope` and the scope is unknown.
 
 <a id="manager-scoop"></a>
@@ -672,7 +674,8 @@ Under `PowerShell`, `Update-Module` updates a module from the repository recorde
 Under `PowerShell7`, a `Package.Version` may also contain `[`, `]`, `(`, `)`, `,`, `*` and spaces.
 The architecture is always `Neutral`.
 When `Scope` is absent and `Elevation` is `Elevated`, the broker passes `-Scope AllUsers` on an Install or Update, and under `PowerShell7` on an Uninstall as well, so the scope is `Machine`.
-The scope of any other Uninstall is unknown; under `PowerShell`, `Uninstall-Module` takes no scope, so the broker cannot make it machine-wide.
+Under `PowerShell7`, when `Scope` is present, the broker passes `-Scope AllUsers` or `-Scope CurrentUser` from it to `Uninstall-PSResource`, so the scope of an Uninstall is `Scope`; when `Scope` is absent and `Elevation` is `NonElevated`, the broker passes no `-Scope` and the scope of an Uninstall is unknown.
+Under `PowerShell`, the scope of an Uninstall is unknown, because `Uninstall-Module` takes no scope, so the broker cannot make it machine-wide.
 
 <a id="install-location"></a>
 ### Install location check
