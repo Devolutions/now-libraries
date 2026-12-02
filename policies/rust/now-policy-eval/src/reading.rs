@@ -972,7 +972,9 @@ fn read_scope(
         // The broker passes `-Scope AllUsers`, which `Uninstall-Module` does not take.
         Manager::PowerShell if elevated_without_member && operation != Operation::Uninstall => Some(Scope::Machine),
         Manager::PowerShell7 if elevated_without_member => Some(Scope::Machine),
-        Manager::Pip | Manager::PowerShell | Manager::PowerShell7 if operation == Operation::Uninstall => None,
+        // The broker passes the scope of `Scope` to `Uninstall-PSResource`, and no scope when `Scope` is absent and the request is not elevated.
+        Manager::PowerShell7 if operation == Operation::Uninstall => requested,
+        Manager::Pip | Manager::PowerShell if operation == Operation::Uninstall => None,
         Manager::Chocolatey => Some(requested.unwrap_or(Scope::Machine)),
         _ => Some(requested.unwrap_or(Scope::User)),
     }

@@ -604,6 +604,9 @@ fn source_of_an_update_is_the_name_it_carries(#[case] subject: Request, #[case] 
 #[case::chocolatey_field(elevated(with(request("Uninstall", "Chocolatey", "chocolatey", "git"), |r| r.scope = Some(Scope::Machine))), "Machine")]
 #[case::powershell_install(install("PowerShell", "PSGallery", "Pester", "5.0"), "User")]
 #[case::pip_install(install("Pip", "pip", "requests", "2.31"), "User")]
+// oracle: contract policies/CONTRACT.policy.md §manager-powershell
+#[case::powershell7_uninstall_user(with(request("Uninstall", "PowerShell7", "PSGallery", "Pester"), |r| r.scope = Some(Scope::User)), "User")]
+#[case::powershell7_uninstall_machine(elevated(with(request("Uninstall", "PowerShell7", "PSGallery", "Pester"), |r| r.scope = Some(Scope::Machine))), "Machine")]
 fn known_scopes(#[case] subject: Request, #[case] scope: &str) {
     assert_eq!(
         check_selecting(&format!(r#""Scopes":["{scope}"]"#), &subject),
