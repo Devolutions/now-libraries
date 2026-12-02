@@ -16,6 +16,7 @@ The elevation values are `NonElevated` and `Elevated`.
 A request whose `Scope` is `Machine` and that asks to run non-elevated contradicts itself and is refused as a bad request rather than silently elevated.
 A request that installs, updates or uninstalls machine-wide without saying so in `Scope`, through its manager's default or a custom parameter, and asks to run non-elevated is unreadable, so that the wire needs no knowledge of managers.
 A request whose `Scope` is `User` and that asks to run elevated is refused as a bad request, and one that works for the user alone through its manager's default or a custom parameter and asks to run elevated is unreadable, because a run as administrator would write with administrator rights into folders that the user's non-elevated processes can change.
+An elevated request without `Scope` runs machine-wide where its manager's command can say so, and is unreadable where it cannot, so that leaving `Scope` out never makes a run as administrator work for the user alone.
 
 <a id="fields"></a>
 ## Fields
