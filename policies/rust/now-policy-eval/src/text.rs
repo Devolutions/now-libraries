@@ -16,8 +16,10 @@ pub(crate) fn simple_uppercase(c: char) -> char {
 
 /// Returns whether `a` and `b` are equal ignoring case ([§text-comparison]).
 ///
+/// They are equal when they have the same code points after each code point is replaced by its simple uppercase mapping in `UnicodeData.txt` of Unicode 16.0.0, whatever the platform's casing.
+///
 /// [§text-comparison]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#text-comparison
-pub(crate) fn eq_ignore_case(a: &str, b: &str) -> bool {
+pub fn eq_ignore_case(a: &str, b: &str) -> bool {
     a.chars().map(simple_uppercase).eq(b.chars().map(simple_uppercase))
 }
 
