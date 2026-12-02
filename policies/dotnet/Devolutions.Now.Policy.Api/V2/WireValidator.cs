@@ -110,6 +110,11 @@ internal static class WireValidator
             !(scope == Scope.Machine && elevation == Elevation.NonElevated),
             "A Machine scope contradicts a NonElevated request.");
 
+        // A run as administrator would write into folders that the user's non-elevated processes can change.
+        Require(
+            !(scope == Scope.User && elevation == Elevation.Elevated),
+            "A User scope is not allowed with an Elevated request.");
+
         if (optIns is not null)
         {
             OptInValues(optIns);

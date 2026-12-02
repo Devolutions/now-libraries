@@ -579,23 +579,23 @@
     {
       "name": "pkg-scope-machine-elevated-valid",
       "oracle": "contract policies/CONTRACT.wire.md §package-request",
-      "note": "Only `Machine` with `NonElevated` contradicts itself; a user-scope request may run elevated.",
+      "note": "Only `Machine` with `NonElevated` and `User` with `Elevated` are `BadRequest`.",
       "type": "EvaluationRequest",
       "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "Elevated", "Scope": "Machine"},
       "expect": {"accepted": true}
     },
     {
-      "name": "pkg-scope-user-elevated-valid",
+      "name": "pkg-scope-user-elevated-rejected",
       "oracle": "contract policies/CONTRACT.wire.md §package-request",
-      "note": "Only `Machine` with `NonElevated` contradicts itself; a user-scope request may run elevated.",
+      "note": "Control: pkg-scope-user-nonelevated-valid with `Elevation` `Elevated`.",
       "type": "EvaluationRequest",
       "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "Elevated", "Scope": "User"},
-      "expect": {"accepted": true}
+      "expect": {"rejected": true}
     },
     {
       "name": "pkg-scope-user-nonelevated-valid",
       "oracle": "contract policies/CONTRACT.wire.md §package-request",
-      "note": "Only `Machine` with `NonElevated` contradicts itself; a user-scope request may run elevated.",
+      "note": "Only `Machine` with `NonElevated` and `User` with `Elevated` are `BadRequest`.",
       "type": "EvaluationRequest",
       "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "Scope": "User"},
       "expect": {"accepted": true}

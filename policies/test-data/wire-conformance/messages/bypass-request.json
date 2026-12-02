@@ -151,6 +151,14 @@
       "expect": {"rejected": true}
     },
     {
+      "name": "bypass-user-elevated-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: bypass-full-valid with `Scope` `User`.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "User", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}}, "RequestId": "bypass-1"},
+      "expect": {"rejected": true}
+    },
+    {
       "name": "bypass-machine-nonelevated-rejected",
       "oracle": "contract policies/CONTRACT.wire.md §package-request",
       "note": "Control: bypass-full-valid with `Elevation` `NonElevated` and `Scope` `Machine`.",

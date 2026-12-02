@@ -48,6 +48,14 @@
       "expect": {"rejected": true}
     },
     {
+      "name": "rid-execution-user-elevated-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: rid-execution-full-valid with `Scope` `User`.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "User", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}, "RequestId": "req-1"},
+      "expect": {"rejected": true}
+    },
+    {
       "name": "rid-execution-machine-nonelevated-rejected",
       "oracle": "contract policies/CONTRACT.wire.md §package-request",
       "note": "Control: rid-execution-minimal-valid plus `Scope` `Machine`, with `Elevation` `NonElevated`.",
