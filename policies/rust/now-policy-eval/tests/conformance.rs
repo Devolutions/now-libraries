@@ -55,7 +55,7 @@ const KINDS: [Kind; 3] = [
 ];
 
 /// The difference codes of `CONTRACT.conversion.md` §differences.
-const DIFFERENCE_CODES: [&str; 12] = [
+const DIFFERENCE_CODES: [&str; 13] = [
     "RequiredOptIn",
     "AbsentOptIn",
     "OptInConjunction",
@@ -64,6 +64,7 @@ const DIFFERENCE_CODES: [&str; 12] = [
     "UnsupportedVersion",
     "EmptyVersionRange",
     "SourceOnUninstall",
+    "PreReleaseSetting",
     "LiteralAsterisk",
     "RestrictedInstallerArguments",
     "PriorityOrder",
@@ -71,7 +72,7 @@ const DIFFERENCE_CODES: [&str; 12] = [
 ];
 
 /// The refusal reason codes of `CONTRACT.conversion.md` §reasons.
-const REASON_CODES: [&str; 3] = ["UnsupportedFormatVersion", "InvalidDocument", "PreReleaseSetting"];
+const REASON_CODES: [&str; 2] = ["UnsupportedFormatVersion", "InvalidDocument"];
 
 #[test]
 fn conformance_suite() {

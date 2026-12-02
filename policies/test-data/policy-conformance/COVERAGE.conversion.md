@@ -15,7 +15,7 @@ A case that refuses an input for one broken rule differs in that rule only from 
 
 ### §absent
 
-- `null` means absent for the listed keys: `conv-doc-metadata-null-optional-keys-absent`, `conv-doc-audit-mode-null-no-enforcement`, `conv-doc-rule-reason-null-absent`, `conv-rule-deny-with-null-constraints-converts`, `conv-sel-packages-null-absent`, `conv-ver-null-absent`, `conv-match-version-range-null-bound-converts`, `conv-forbid-deny-null-setting-absent`, `conv-refuse-match-pre-release-null-converts`, `conv-constraints-list-null`.
+- `null` means absent for the listed keys: `conv-doc-metadata-null-optional-keys-absent`, `conv-doc-audit-mode-null-no-enforcement`, `conv-doc-rule-reason-null-absent`, `conv-rule-deny-with-null-constraints-converts`, `conv-sel-packages-null-absent`, `conv-ver-null-absent`, `conv-match-version-range-null-bound-converts`, `conv-forbid-deny-null-setting-absent`, `conv-pre-match-null-absent`, `conv-constraints-list-null`.
 - `null` anywhere else is a wrong type: `conv-input-rules-null`, `conv-input-metadata-null`, `conv-meta-publisher-null`, `conv-enf-default-decision-null`, `conv-rule-enabled-null`, `conv-match-operations-null`, `conv-match-version-range-include-prerelease-null`, `conv-constraints-boolean-null`.
 - An empty list means absent for the listed keys: `conv-sel-empty-lists-absent`, `conv-grant-install-location-patterns-empty-list-absent`.
 - An empty list anywhere else is a wrong type or breaks its count: `conv-constraints-empty-list`, `conv-match-packages-exact-empty-list`.
@@ -71,9 +71,10 @@ A case that refuses an input for one broken rule differs in that rule only from 
 
 - `conv-constraints-*`.
 
-### §pre-release-flag
+### §pre-release-settings
 
-- `AllowPreRelease` `true` and `IncludePrerelease` do not depend on the flag: `conv-refuse-allow-pre-release-true-converts`, `conv-refuse-include-prerelease-converts`, `conv-grant-constraints-all-true-every-grant`.
+- `AllowPreRelease` `true` places no constraint: `conv-pre-constraint-true-no-difference`, `conv-grant-constraints-all-true-every-grant`.
+- Which rules exclude pre-releases, through `Match`, `Constraints` or both: `conv-pre-match-false-*`, `conv-pre-constraint-false-*`, `conv-pre-match-false-and-constraint-false`.
 
 ### §converted-document, §converted-metadata and §converted-trusted-sources
 
@@ -85,31 +86,33 @@ A case that refuses an input for one broken rule differs in that rule only from 
 
 - Order of rules: `conv-doc-rules-keep-document-order`, `conv-doc-default-allow-default-rule-last`, `conv-sel-source-names-deny-split-between-neighbours`.
 - `Enabled`, `Reason`, `Grants` and `Forbids` presence: `conv-doc-rule-*`, `conv-doc-deny-rule-no-forbids`, `conv-doc-allow-rule-all-rows-closed-no-grants`.
-- A disabled rule converts and gives its differences: `conv-sel-source-names-disabled-allow-difference`, `conv-grant-disabled-rule-differences`, `conv-forbid-deny-disabled-differences`, `conv-require-allow-requires-disabled-omitted`.
+- A disabled rule converts and gives its differences: `conv-sel-source-names-disabled-allow-difference`, `conv-pre-disabled-rule-difference`, `conv-grant-disabled-rule-differences`, `conv-forbid-deny-disabled-differences`, `conv-require-allow-requires-disabled-omitted`.
+- `Except` for `PreRelease` `true`, with `Install` and `Update` whatever the rule's operations, and on no other rule: `conv-pre-match-true-*`, `conv-pre-range-match-true-*`, `conv-pre-both-settings-one-rule`, `conv-pre-match-false-*`.
 
 ### §omitted-rules
 
 - Allow rule with a `true` opt-in setting: `conv-require-allow-*`.
-- `Version` with only `Uninstall`: `conv-ver-uninstall-only-*`, `conv-ver-with-source-names-uninstall-only-omitted`.
-- Allow rule whose `Version` has no 2.x form: `conv-ver-exact-not-a-version-allow-omitted`, `conv-ver-exact-several-allow-omitted`, `conv-ver-range-empty-allow-omitted`.
-- Allow rule with `SourceNames` and only `Uninstall`: `conv-sel-source-names-allow-uninstall-only-omitted`.
+- No kept operation, through `Version` or `PreRelease` `true` with only `Uninstall`: `conv-ver-uninstall-only-*`, `conv-ver-with-source-names-uninstall-only-omitted`, `conv-pre-match-true-uninstall-only-*`, `conv-pre-version-uninstall-only-omitted`.
+- Allow rule whose `Version` has no 2.x form: `conv-ver-exact-not-a-version-allow-omitted`, `conv-ver-exact-several-allow-omitted`, `conv-ver-range-empty-allow-omitted`, `conv-pre-version-without-2x-form-allow-omitted`.
 
 ### §converted-operations
 
-- Kept operations and their order: `conv-ver-operations-*`, `conv-ver-with-source-names-no-source-difference`.
-- `SourceNames` without an uninstall: `conv-sel-source-names-install-only`, `conv-sel-source-names-install-update-deny`.
-- Allow rule loses `Uninstall`: `conv-sel-source-names-allow-*`.
-- Deny rule is split, and what its uninstall rule keeps: `conv-sel-source-names-deny-*`, `conv-sel-two-split-rules`.
-- Id of the uninstall rule: `conv-sel-uninstall-rule-id-*`, `conv-sel-source-names-deny-uninstall-only`.
+- Kept operations and their order: `conv-ver-operations-*`, `conv-ver-with-source-names-no-source-difference`, `conv-pre-match-true-operations-uninstall-removed-in-order`, `conv-pre-match-true-allow`.
+- `SourceNames` or a pre-release exclusion without an uninstall, so no split: `conv-sel-source-names-install-only`, `conv-sel-source-names-install-update-deny`, `conv-pre-match-false-install-only-not-split`, `conv-pre-constraint-false-install-only`, `conv-pre-range-deny-excludes-pre-release`.
+- A rule with `SourceNames` is split, Allow or Deny, and what its uninstall rule keeps: `conv-sel-source-names-allow-*`, `conv-sel-source-names-deny-*`, `conv-sel-two-split-rules`.
+- A rule that excludes pre-releases is split, Allow or Deny, and what its uninstall rule keeps: `conv-pre-match-false-*-split`, `conv-pre-constraint-false-no-operations-split`, `conv-pre-split-keeps-other-keys`, `conv-pre-source-names-and-exclusion-split`.
+- Id of the uninstall rule: `conv-sel-uninstall-rule-id-*`, `conv-pre-uninstall-rule-id-taken`, `conv-sel-source-names-deny-uninstall-only`, `conv-sel-source-names-allow-uninstall-only`, `conv-pre-match-false-uninstall-only`.
 
 ### §converted-select
 
 - Each condition and its value: `conv-sel-*`.
+- `Operations` and `Version` from a pre-release setting, and no `Version` on an uninstall rule: `conv-pre-constraint-false-no-operations-split`, `conv-pre-match-false-*`, `conv-pre-match-true-*`.
 - An opt-in setting adds no condition: `conv-grant-match-false-only-key-select-empty`, `conv-forbid-deny-false-only-key`.
 
 ### §converted-version
 
 - `Range` and `Prerelease`: `conv-ver-range-*`.
+- `Prerelease` from a rule that excludes pre-releases, alone or beside `Minimum` and `Maximum`, on an Allow or a Deny rule: `conv-pre-match-false-*`, `conv-pre-constraint-false-*`, `conv-pre-range-*`, `conv-pre-exact-excludes-pre-release`, `conv-pre-version-without-2x-form-deny-excludes`.
 - Single `Exact` entry that is a version: `conv-ver-exact-single-version*`, `conv-ver-exact-version-*-copied`.
 - No 2.x form on a Deny rule: `conv-ver-exact-not-a-version-*-deny-widened`, `conv-ver-exact-several-deny-widened`, `conv-ver-range-empty-deny-widened`.
 
@@ -123,7 +126,7 @@ A case that refuses an input for one broken rule differs in that rule only from 
 ### §converted-forbids
 
 - Each row, two rows, and `false` settings: `conv-forbid-deny-*`.
-- Both converted rules of a split Deny rule: `conv-sel-source-names-deny-split-keeps-other-keys`.
+- Both converted rules of a split Deny rule: `conv-sel-source-names-deny-split-keeps-other-keys`, `conv-pre-split-keeps-other-keys`.
 
 ### §converted-default
 
@@ -135,19 +138,21 @@ A case that refuses an input for one broken rule differs in that rule only from 
 - A clause needs the condition in both rules: `conv-pair-operations-one-side-absent`, `conv-pair-different-conditions-not-disjoint`.
 - Folded forms and pattern heads: `conv-pair-packages-*`.
 - Disabled rules are not compared: `conv-prio-disabled-*`, `conv-overlap-disabled-*`.
+- `Except` and `Prerelease` make no two rules disjoint: `conv-pair-prerelease-and-except-not-disjoint`, `conv-pair-version-prerelease-alone-not-disjoint`.
 
 ### §priority-order
 
 - Priority numbers decide, not rule order: `conv-prio-allow-*`, `conv-prio-equal-priority-no-difference`, `conv-prio-document-order-irrelevant`.
 - Omitted rules: `conv-prio-omitted-*`.
 - Kept apart by opt-ins: `conv-prio-apart-*`, `conv-prio-not-apart-*`.
-- Converted rules of a split Deny rule: `conv-prio-uninstall-rule-of-split-deny`, `conv-prio-split-deny-both-converted-rules-disjoint`.
+- Converted rules of a split rule, Deny or Allow: `conv-prio-uninstall-rule-of-split-deny`, `conv-prio-split-deny-both-converted-rules-disjoint`, `conv-prio-uninstall-rule-of-split-allow`, `conv-prio-split-allow-both-converted-rules-disjoint`.
 
 ### §grants-overlap
 
 - Nested grants stay unchanged: `conv-overlap-equal-grants`, `conv-overlap-nested-*`, `conv-overlap-earlier-rule-without-grants-nested`, `conv-overlap-pattern-value-*`, `conv-overlap-pattern-values-equal`.
 - Grants that are not nested are reduced, in rule order and against settled grants: `conv-overlap-not-nested-*`, `conv-overlap-document-order-not-priority`, `conv-overlap-third-rule-includes-both-settled`, `conv-overlap-compares-with-settled-grants`, `conv-overlap-two-earlier-rules`, `conv-overlap-reduced-to-no-grants`.
 - Pattern values: `conv-overlap-pattern-values-differ-*`, `conv-overlap-pattern-common-value-kept`, `conv-overlap-custom-parameters-values-differ`.
+- Converted rules of a split Allow rule, and its settled grants on both: `conv-overlap-uninstall-rule-of-split-allow`, `conv-overlap-split-rule-settled-grants-on-both-converted-rules`.
 - Rules left out: `conv-overlap-default-allow-unchanged`, `conv-overlap-disabled-*`, `conv-overlap-omitted-rule-ignored`, `conv-overlap-deny-rule-ignored`, `conv-overlap-packages-heads-differ-disjoint`.
 
 ### §differences
@@ -156,12 +161,13 @@ A case that refuses an input for one broken rule differs in that rule only from 
   `RequiredOptIn`: `conv-require-allow-*`, `conv-grant-match-*-false-closes-row`.
   `AbsentOptIn` and `OptInConjunction`: `conv-forbid-deny-*`.
   `VersionOnUninstall`, `SeveralExactVersions`, `UnsupportedVersion`, `EmptyVersionRange`: `conv-ver-*`.
-  `SourceOnUninstall`: `conv-sel-source-names-*`, `conv-ver-with-source-names-*`.
+  `SourceOnUninstall`: `conv-sel-source-names-*`, `conv-ver-with-source-names-*`, `conv-pre-source-names-and-match-true-no-source-difference`.
+  `PreReleaseSetting`, both pointers: `conv-pre-*`, with `conv-pre-match-null-absent` and `conv-pre-constraint-true-no-difference` as the neighbours.
   `LiteralAsterisk`: `conv-grant-literal-asterisk-*`, `conv-grant-parameter-lists-row-closed*`.
   `RestrictedInstallerArguments`: `conv-grant-denied-*`, `conv-grant-allowed-*`, `conv-grant-restricted-arguments-*`.
   `PriorityOrder`: `conv-prio-*`, `conv-pair-*`.
   `GrantsOverlap`: `conv-overlap-*`.
-- Rows apply to disabled and omitted rules, and pointers use the rule's index in the input: `conv-require-allow-omitted-others-kept`, `conv-require-allow-omitted-reports-other-rows`, `conv-ver-uninstall-only-and-several-exact-both-differences`, `conv-grant-disabled-rule-differences`.
+- Rows apply to disabled and omitted rules, and pointers use the rule's index in the input: `conv-require-allow-omitted-others-kept`, `conv-require-allow-omitted-reports-other-rows`, `conv-ver-uninstall-only-and-several-exact-both-differences`, `conv-grant-disabled-rule-differences`, `conv-pre-disabled-rule-difference`, `conv-pre-omitted-rule-difference`, `conv-pre-several-rules-every-difference`.
 - Each pair of code and pointer is listed once: `conv-prio-two-denies-one-difference`, `conv-forbid-deny-three-true-one-difference`.
 
 ### §reasons and §report
@@ -169,7 +175,6 @@ A case that refuses an input for one broken rule differs in that rule only from 
 - `UnsupportedFormatVersion` and its precedence over the rest of §input: `conv-version-*-unsupported`, `conv-version-unsupported-whatever-else`, `conv-refuse-unsupported-version-only-reason`.
 - `InvalidDocument` for an input over the size limit, malformed or repeating a key, whatever its format version: `conv-input-size-over-limit*`, `conv-input-*-malformed`, `conv-input-malformed-other-version`, `conv-input-nesting-*`, `conv-input-unpaired-surrogate-other-version`, `conv-input-surrogate-pair-other-version`, `conv-input-duplicate-*`.
 - `InvalidDocument` is the only reason, listed once: `conv-refuse-invalid-document-*`.
-- `PreReleaseSetting`, both pointers, every rule, whatever `Enabled`: `conv-refuse-match-pre-release-*`, `conv-refuse-allow-pre-release-false`, `conv-refuse-disabled-rule-*`, `conv-refuse-both-settings-one-rule`, `conv-refuse-several-rules-every-reason`, `conv-refuse-default-allow`.
 - A refusal carries no difference: `conv-refuse-no-differences-with-refusal`.
 
 ## Readings these cases rely on
@@ -178,7 +183,9 @@ A case that refuses an input for one broken rule differs in that rule only from 
 - An omitted or disabled rule is still a rule of the 1.x document, so its `Id` is taken when an uninstall rule or the default rule gets its id.
 - `UnsupportedVersion` applies only to an `Exact` with a single entry; an `Exact` with several entries gives `SeveralExactVersions` alone, whatever its entries are.
 - `RestrictedInstallerArguments` reads "admit" as §constraints-meaning does, so a `DeniedCustomParameters` pattern and an `AllowedCustomParameters` entry compare ignoring case, and a `*` in an `AllowedCustomParameters` entry admits nothing but itself.
-- A rule without `Operations` and with `SourceNames` or `Version` has `Operations` in its converted rule, in the order `Install`, `Update`, `Uninstall` less the removed ones.
+- A rule without `Operations` and with `SourceNames`, `Version` or a pre-release setting has `Operations` in its converted rules, in the order `Install`, `Update`, `Uninstall` less the removed ones.
+- A rule with `PreRelease` `true` is never split, so no uninstall rule has `Except`.
+- The `Sources` of an uninstall rule without `SourceNames` is the one that `Managers` gives, and it is absent without `Managers`.
 
 ## Verified by review only
 
@@ -192,7 +199,7 @@ A case that refuses an input for one broken rule differs in that rule only from 
 ## Met by the suite as a whole
 
 - §validity: a runner checks that every expected converted document is a valid 2.x policy document.
-- §agreement: both implementations passing these cases, which fix the converted document, the differences and the refusal reasons, is the evidence that they agree.
+- §agreement: both implementations passing these cases, which fix the converted document, the differences and the refusal reason, is the evidence that they agree.
 - §differences and §reasons are closed sets: every case uses only listed codes, so a runner comparing exactly also rejects other codes.
 
 ## Left unchecked

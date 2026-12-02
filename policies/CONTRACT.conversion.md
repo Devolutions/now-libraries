@@ -29,13 +29,13 @@ The converted document of a 1.x document is the 2.x policy document that [§conv
 ### Converted rule
 
 A converted rule is a rule of the converted document that stands for a 1.x rule.
-A 1.x rule has no converted rule when it is omitted ([§omitted-rules](#omitted-rules)), two when it is a Deny rule that [§converted-operations](#converted-operations) splits, and one otherwise.
+A 1.x rule has no converted rule when it is omitted ([§omitted-rules](#omitted-rules)), two when [§converted-operations](#converted-operations) splits it, and one otherwise.
 The default rule ([§converted-default](#converted-default)) is not a converted rule.
 
 <a id="def-difference"></a>
 ### Difference
 
-A difference is a 1.x construct that the converted document does not carry over exactly, from the closed set of [§differences](#differences).
+A difference is a 1.x construct that the converted document does not carry over exactly, or that this contract judges from what the broker runs where a reader of the earlier request encoding judged it from what the client sent ([§meaning](#meaning)), from the closed set of [§differences](#differences).
 A conversion lists its differences, and a conversion without any decides every request as the 1.x document does ([§faithfulness](#faithfulness)).
 *Avoid:* warning, which [CONTRACT.policy.md §risk-guidance](CONTRACT.policy.md#risk-guidance) uses for a valid 2.x document.
 
@@ -43,7 +43,7 @@ A conversion lists its differences, and a conversion without any decides every r
 ### Refusal
 
 A refusal is the result for an input that has no converted document.
-It carries one or more refusal reasons ([§reasons](#reasons)).
+It carries one refusal reason ([§reasons](#reasons)).
 *Avoid:* error, failure; a refusal is a defined result.
 
 <a id="def-criterion"></a>
@@ -77,7 +77,7 @@ These rules apply throughout this contract and are not repeated.
 ### Result
 
 The result of a converter depends only on the bytes of its input, never on the time, the machine or an earlier conversion.
-The result for a 1.x document that has no refusal reason is a conversion: its converted document and its differences.
+The result for a 1.x document is a conversion: its converted document and its differences.
 The result for every other input is a refusal.
 Two converted documents are the same when they are equal as JSON values: objects with the same keys and the same value for each key, lists with the same entries in the same order, strings with the same code points, and numbers with the same value.
 A converter is free in everything else about the text it writes, such as key order, whitespace and escapes.
@@ -230,6 +230,7 @@ These four lists may repeat an entry with no effect.
 This section states what a 1.x document decides, which is what a conversion is measured against ([§faithfulness](#faithfulness)).
 It reads a request as [CONTRACT.policy.md §requests](CONTRACT.policy.md#requests) does: the request is a well-formed package request, and its properties, its opt-ins, what is unknown, and every comparison of text, patterns and versions are those of that contract.
 It therefore states what a 1.x document decides for a package request, whatever a reader of the earlier request encoding decides.
+It judges a source name on an Uninstall ([§criteria](#criteria)) and a pre-release setting ([§pre-release-settings](#pre-release-settings)) from what the broker runs, where such a reader judged them from what the client sent, so a converted document may allow a request that such a reader denied.
 
 <a id="outcome"></a>
 ### Outcome
@@ -261,16 +262,17 @@ Where this table says "as the condition", the criterion matches, does not match 
 | -------------------- | ---------------------------------------------------------------------------------------- |
 | `Operations`         | as the condition `Operations`                                                            |
 | `Managers`           | when the request's manager is an entry; never unknown                                    |
-| `SourceNames`        | on an Install or Update, as the condition `Sources` with one `Source` selector of the rule's manager per entry; on an Uninstall, when the request's manager is the rule's manager and its `Source.Name` equals an entry ignoring case ([CONTRACT.policy.md §text-comparison](CONTRACT.policy.md#text-comparison)), never unknown |
+| `SourceNames`        | on an Install or Update, as the condition `Sources` with one `Source` selector of the rule's manager per entry; always on an Uninstall |
 | `PackageIdentifiers` | as the condition `Packages` with the entries of `Exact` or `Patterns` as patterns        |
 | `Version`            | as [§version-meaning](#version-meaning) states                                           |
 | `Scopes`             | as the condition `Scopes`                                                                |
 | `Architectures`      | as the condition `Architectures`                                                         |
 | `ExecutionElevation` | when the request's elevation is `NonElevated` and `Standard` is an entry, or is `Elevated` and `Elevated` is an entry; never unknown |
 | an opt-in setting of `Match` | when its value is `true` and the request has its row's opt-ins, or its value is `false` and the request has none of them ([§opt-in-settings](#opt-in-settings)); never unknown |
-| `PreRelease`         | has no value for a package request ([§pre-release-flag](#pre-release-flag))              |
+| `PreRelease`         | as [§pre-release-settings](#pre-release-settings) states                                 |
 
-On an Uninstall, `SourceNames` compares a name that a package request carries but that no 2.x selection can test, because the name does not limit what the uninstall removes ([CONTRACT.policy.md §managers](CONTRACT.policy.md#managers)).
+On an Uninstall, `SourceNames` places no constraint, because the source of an Uninstall is unknown under every manager ([CONTRACT.policy.md §managers](CONTRACT.policy.md#managers)); the rule's `Managers` still tests the manager.
+A reader of the earlier request encoding compared the entries with the name that the client sent with the uninstall.
 `ExecutionElevation` tests the request's `Elevation` alone, because every package request whose `Scope` is `Machine` is `Elevated` ([CONTRACT.wire.md §package-request](CONTRACT.wire.md#package-request)).
 
 <a id="version-meaning"></a>
@@ -314,18 +316,21 @@ The constraints of an Allow rule pass for a request when all of these hold; a ru
 - When the request uses `CustomInstallLocation` and `AllowedInstallLocationPatterns` is present, its location is covered by a grant whose `Patterns` is that list ([CONTRACT.policy.md §grants](CONTRACT.policy.md#grants)).
 - The rule's lists admit each custom parameter of the request.
 - When the request uses `InstallerArguments`, the rule's lists admit its option and its `Arguments`, where the option is `--custom` when its `Mode` is `Append` and `--override` when it is `Replace`.
-- `AllowPreRelease` is not `false`, or the pre-release flag is not set ([§pre-release-flag](#pre-release-flag)).
+- `AllowPreRelease` is not `false`, or the request is an Uninstall, or the pre-release exclusion matches it ([§pre-release-settings](#pre-release-settings)).
 
 A rule's lists admit a string when it matches no pattern of `DeniedCustomParameters` and, when `AllowedCustomParameters` or `AllowedCustomParameterPatterns` is present, it equals an entry of `AllowedCustomParameters` ignoring case ([CONTRACT.policy.md §text-comparison](CONTRACT.policy.md#text-comparison)) or matches a pattern of `AllowedCustomParameterPatterns`.
 An entry of `AllowedCustomParameters` is not a pattern, so a `*` in it stands only for itself.
 
-<a id="pre-release-flag"></a>
-### Pre-release flag
+<a id="pre-release-settings"></a>
+### Pre-release settings
 
-`PreRelease` and `AllowPreRelease` test a flag with which a request in the earlier encoding said that it accepted pre-release versions.
-A package request carries no such flag ([INTENT.wire.md §fields](INTENT.wire.md#fields)), so a document that depends on it has no outcome for a package request and is refused ([§reasons](#reasons)).
-`AllowPreRelease` with the value `true` places no constraint, so it does not make a document depend on the flag.
-`IncludePrerelease` tests the version rather than the flag, so it converts ([§converted-version](#converted-version)).
+`PreRelease` and `AllowPreRelease` test the version that an Install or Update installs.
+The pre-release exclusion is the version condition `{ "Prerelease": "Exclude" }`, which matches an Install or Update, does not match it or is unknown as [CONTRACT.policy.md §version-condition](CONTRACT.policy.md#version-condition) states.
+`PreRelease` with the value `false` matches every Uninstall, because an Uninstall installs no version, and matches an Install or Update as the pre-release exclusion does.
+`PreRelease` with the value `true` matches no Uninstall; it matches an Install or Update that the pre-release exclusion does not match, does not match one that the exclusion matches, and is unknown when the exclusion is.
+A 1.x rule excludes pre-releases when its `Match` has `PreRelease` with the value `false` or its `Constraints` has `AllowPreRelease` with the value `false`.
+`AllowPreRelease` with the value `true` places no constraint.
+A reader of the earlier request encoding tested instead a flag with which the client said that it accepted pre-release versions, and a package request carries no such flag ([INTENT.wire.md §fields](INTENT.wire.md#fields)).
 
 <a id="converted"></a>
 ## Converted document
@@ -370,10 +375,12 @@ Enabling it in the saved document is an edit of a 2.x document, whose result thi
 | `Decision` | always                                         | a copy of `Decision`                                     |
 | `Reason`   | when `Reason` is present                       | a copy of `Reason`                                       |
 | `Select`   | always                                         | [§converted-select](#converted-select)                   |
+| `Except`   | when `Match` has `PreRelease` with the value `true` | `[{ "Operations": ["Install", "Update"], "Version": { "Prerelease": "Exclude" } }]` |
 | `Grants`   | on an Allow rule, when it has at least one key | [§converted-grants](#converted-grants), then [§grants-overlap](#grants-overlap) |
 | `Forbids`  | on a Deny rule, when it has at least one key   | [§converted-forbids](#converted-forbids)                 |
 
-A converted rule has no `Except`, and `Priority` has no counterpart: a Deny rule wins whatever its `Priority` ([§priority-order](#priority-order)).
+The `Except` entry is the pre-release exclusion ([§pre-release-settings](#pre-release-settings)) with the operations it can apply to, so the converted rule leaves out every install and update that the exclusion matches.
+`Priority` has no counterpart: a Deny rule wins whatever its `Priority` ([§priority-order](#priority-order)).
 
 <a id="omitted-rules"></a>
 ### Omitted rules
@@ -381,23 +388,20 @@ A converted rule has no `Except`, and `Priority` has no counterpart: a Deny rule
 A 1.x rule is omitted, so it has no converted rule, when one of these holds:
 
 - it is an Allow rule and an opt-in setting of its `Match` is `true`, because whether a 2.x Allow rule is applicable never depends on the opt-ins a request uses, so a converted rule would allow requests without the opt-in;
-- its `Match` has `Version` and its effective operations are only `Uninstall`, because it matches no request ([§version-meaning](#version-meaning));
-- it is an Allow rule and its `Version` has no 2.x form ([§converted-version](#converted-version)), because any version condition would let other versions through;
-- it is an Allow rule, its `Match` has `SourceNames`, and its effective operations are only `Uninstall`, because no 2.x selection tests the source name of an uninstall ([§converted-operations](#converted-operations)).
+- it has no kept operation ([§converted-operations](#converted-operations)), because it matches no request;
+- it is an Allow rule and its `Version` has no 2.x form ([§converted-version](#converted-version)), because any version condition would let other versions through.
 
 <a id="converted-operations"></a>
 ### Operations and uninstalls
 
-The kept operations of a 1.x rule are its effective operations, without `Uninstall` when its `Match` has `Version`, which changes no outcome ([§version-meaning](#version-meaning)).
-A rule that is not omitted, and whose `Match` has no `SourceNames` or whose kept operations do not include `Uninstall`, has one converted rule, and its operations are the kept operations.
+The kept operations of a 1.x rule are its effective operations, without `Uninstall` when its `Match` has `Version` or has `PreRelease` with the value `true`, which changes no outcome, because such a rule matches no Uninstall ([§version-meaning](#version-meaning), [§pre-release-settings](#pre-release-settings)).
 
-A rule whose `Match` has `SourceNames` and whose kept operations include `Uninstall` tests the source name of an uninstall, which no 2.x selection can do ([CONTRACT.policy.md §selection](CONTRACT.policy.md#selection)).
-Its converted rules never allow an uninstall that it did not allow, and never leave out an uninstall that it denied:
+A rule that is not omitted is split when its kept operations include `Uninstall`, and its `Match` has `SourceNames` or the rule excludes pre-releases ([§pre-release-settings](#pre-release-settings)).
+Such a rule tests a source name or a version on installs and updates and neither on uninstalls, while a 2.x selection that tests one of them has `Operations` without `Uninstall` ([CONTRACT.policy.md §selection](CONTRACT.policy.md#selection)).
+A rule that is not split has one converted rule, whose operations are the kept operations.
+A split rule has a converted rule whose operations are the kept operations without `Uninstall`, unless no operation is left, followed by an uninstall rule, whose only operation is `Uninstall`.
 
-- an Allow rule has one converted rule, whose operations are the kept operations without `Uninstall`, so it allows no uninstall, and it is omitted when no operation is left ([§omitted-rules](#omitted-rules));
-- a Deny rule has a converted rule whose operations are the kept operations without `Uninstall`, unless no operation is left, followed by an uninstall rule, so it denies the uninstalls of its manager whatever source name they carry.
-
-The uninstall rule of a Deny rule is the converted rule it would have without `SourceNames` and with `Uninstall` as its only effective operation, so it has the rule's `Enabled`, `Reason`, `Forbids` and every other condition, and its `Operations` is `["Uninstall"]`.
+The uninstall rule has the `Enabled`, `Decision`, `Reason`, and `Grants` or `Forbids` that [§converted-rules](#converted-rules) gives the rule, and its `Select` tests neither a source name nor a version ([§converted-select](#converted-select)).
 The `Id` of the uninstall rule is a copy of the rule's `Id` when it is the rule's only converted rule.
 Otherwise it is the first of `<Id>.Uninstall`, `<Id>.Uninstall.2`, `<Id>.Uninstall.3` and so on, each next one with the next integer, that is not the `Id` of a rule of the 1.x document, where `<Id>` is the rule's `Id`.
 
@@ -408,10 +412,10 @@ Otherwise it is the first of `<Id>.Uninstall`, `<Id>.Uninstall.2`, `<Id>.Uninsta
 
 | Condition       | Present when                                            | Value                                                         |
 | --------------- | ------------------------------------------------------- | ------------------------------------------------------------- |
-| `Operations`    | `Match` has `Operations`, `Version` or `SourceNames`    | the operations of the converted rule ([§converted-operations](#converted-operations)), in the order of the effective operations |
+| `Operations`    | `Match` has `Operations`, `Version`, `SourceNames` or `PreRelease`, or the rule excludes pre-releases ([§pre-release-settings](#pre-release-settings)) | the operations of the converted rule ([§converted-operations](#converted-operations)), in the order of the effective operations |
 | `Sources`       | `Match` has `Managers`                                  | below                                                         |
 | `Packages`      | `Match` has `PackageIdentifiers`                        | a copy of its `Exact` or `Patterns`                           |
-| `Version`       | `Match` has a `Version` that has a 2.x form             | [§converted-version](#converted-version)                      |
+| `Version`       | the converted rule is not an uninstall rule, and `Match` has a `Version` that has a 2.x form or the rule excludes pre-releases | [§converted-version](#converted-version) |
 | `Scopes`        | `Match` has `Scopes`                                    | a copy of it                                                  |
 | `Architectures` | `Match` has `Architectures`                             | a copy of it                                                  |
 | `Elevation`     | `Match` has `ExecutionElevation` with exactly one entry | `NonElevated` for `Standard`, `Elevated` for `Elevated`       |
@@ -428,11 +432,16 @@ Otherwise it is the first of `<Id>.Uninstall`, `<Id>.Uninstall.2`, `<Id>.Uninsta
 ### Version
 
 A `Version` has no 2.x form when `SeveralExactVersions`, `UnsupportedVersion` or `EmptyVersionRange` applies to it ([§differences](#differences)): a 2.x version condition is one non-empty range of versions, and a rule is not split into one rule for each of its versions.
-A Deny rule whose `Version` has no 2.x form has no `Version` condition, so its converted rule applies to every version, and its operations still exclude `Uninstall` ([§converted-operations](#converted-operations)).
+A Deny rule whose `Version` has no 2.x form gets no `Minimum` and no `Maximum` from it, so its converted rule is not limited to the versions that the `Version` names, and its operations still exclude `Uninstall` ([§converted-operations](#converted-operations)).
 An Allow rule whose `Version` has no 2.x form is omitted ([§omitted-rules](#omitted-rules)).
 
-For any other `Range`, `Version` has `Minimum` with a copy of `MinVersion` when it is present, `Maximum` with a copy of `MaxVersion` when it is present, and `Prerelease` with the value `Exclude` when the rule is an Allow rule and `IncludePrerelease` is not `true`.
-For any other `Exact`, `Version` has `Minimum` and `Maximum`, each a copy of its single entry.
+The `Version` condition has these keys and no other:
+
+- for a `Range` that has a 2.x form, `Minimum` with a copy of `MinVersion` when it is present, and `Maximum` with a copy of `MaxVersion` when it is present;
+- for an `Exact` that has a 2.x form, `Minimum` and `Maximum`, each a copy of its single entry;
+- `Prerelease` with the value `Exclude`, when the rule excludes pre-releases ([§pre-release-settings](#pre-release-settings)), or is an Allow rule whose `Match` has a `Range` whose `IncludePrerelease` is not `true`.
+
+So the `Version` condition of a rule that excludes pre-releases, and whose `Match` has no `Version` or one with no 2.x form, is `{ "Prerelease": "Exclude" }`.
 
 <a id="converted-grants"></a>
 ### Grants
@@ -493,7 +502,8 @@ That `Id` never equals the id of an uninstall rule, which ends with `.Uninstall`
 <a id="rule-pairs"></a>
 ### Pairs of rules
 
-[§priority-order](#priority-order) and [§grants-overlap](#grants-overlap) compare converted rules whose `Enabled` is not `false`.
+[§priority-order](#priority-order) and [§grants-overlap](#grants-overlap) compare 1.x rules whose `Enabled` is not `false`.
+Two 1.x rules are disjoint when every converted rule of one is disjoint from every converted rule of the other, so an omitted rule is disjoint from every rule.
 Two converted rules are disjoint when at least one of these holds for their `Select` objects:
 
 - both have `Operations`, and no operation is in both;
@@ -515,30 +525,31 @@ Two package names that some manager's canonical form makes equal, or equal ignor
 This holds because every canonical form of that contract changes a name only in the case of its letters and in its runs of `-`, `_` and `.`; a canonical form that changes a name in another way changes this test with it.
 No request makes an Allow rule applicable together with a rule that is disjoint from it.
 This test is the whole analysis: a converter performs no other, so two rules that no request makes both applicable, yet that the test does not find disjoint, count as not disjoint.
+It reads `Select` alone, and of a `Version` only `Minimum` and `Maximum`, so neither `Except` nor `Prerelease` makes two rules disjoint.
 
 <a id="priority-order"></a>
 ### Priority order
 
 In format 1.x an Allow rule with a lower `Priority` number decides a request that a Deny rule also matches, and in format 2.x the Deny rule decides it.
 The converted document keeps every Deny rule, so it denies such a request, and `PriorityOrder` names each Allow rule that can lose a request this way ([§differences](#differences)).
-`PriorityOrder` applies to an enabled Allow rule that is not omitted when an enabled Deny rule has a higher `Priority` number, and a converted rule of that Deny rule is neither disjoint from the Allow rule's converted rule nor kept apart from it by opt-ins.
-Opt-ins keep the two apart when the converted Deny rule has `Forbids` and no key of that `Forbids` is a key of the Allow rule's grants as [§converted-grants](#converted-grants) gives them.
+`PriorityOrder` applies to an enabled Allow rule that is not omitted when an enabled Deny rule has a higher `Priority` number, is not disjoint from the Allow rule ([§rule-pairs](#rule-pairs)) and is not kept apart from it by opt-ins.
+Opt-ins keep the two apart when the Deny rule's converted rules have `Forbids` and no key of that `Forbids` is a key of the Allow rule's grants as [§converted-grants](#converted-grants) gives them.
 A Deny rule whose `Priority` number is equal or lower decides such a request in both formats, so it gives no difference.
 
 <a id="grants-overlap"></a>
 ### Grants overlap
 
 In format 1.x an Allow rule lets a request through only when that one rule lets all its opt-ins through, and in format 2.x the grants of every applicable Allow rule add up.
-So that no two converted rules together grant what neither 1.x rule allows, the grants of two enabled Allow rules whose converted rules are not disjoint are nested: one includes the other.
+So that no two converted rules together grant what neither 1.x rule allows, the grants of two enabled Allow rules that are not disjoint ([§rule-pairs](#rule-pairs)) are nested: one includes the other.
 A set of grants includes another when it has every key of the other and, for each `CustomParameters` or `CustomInstallLocation` key of the other, its value either equals the other's value as a JSON value or is exactly `{ "Patterns": ["*"] }`.
 A rule without grants has a set with no key.
 
 When `DefaultDecision` is `Deny`, the grants of the enabled Allow rules that are not omitted are settled one rule after another, in the order of `Rules`.
-The overlapping rules of an Allow rule are the earlier enabled Allow rules whose converted rules are not disjoint from its own ([§rule-pairs](#rule-pairs)).
+The overlapping rules of an Allow rule are the earlier enabled Allow rules that are not disjoint from it.
 When, for every overlapping rule, the rule's grants as [§converted-grants](#converted-grants) gives them include that rule's settled grants or are included in them, the rule's settled grants are its grants unchanged.
 Otherwise `GrantsOverlap` applies to the rule ([§differences](#differences)), and its settled grants keep a key of its grants only when every overlapping rule's settled grants have it too.
 A `CustomParameters` or `CustomInstallLocation` key is kept only when, in addition, the values that are not exactly `{ "Patterns": ["*"] }`, among the rule's own and those of its overlapping rules' settled grants, are all equal as JSON values; its value is then that common value, or `{ "Patterns": ["*"] }` when there is none.
-`Grants` of the converted rule is its settled grants.
+`Grants` of each converted rule of the rule is its settled grants.
 
 When `DefaultDecision` is `Allow`, or a rule's `Enabled` is `false`, `Grants` is as [§converted-grants](#converted-grants) gives it and `GrantsOverlap` does not apply.
 With `DefaultDecision` `Allow` the default rule grants every opt-in to every request, as format 1.x then allows every request that no Deny rule decides.
@@ -560,14 +571,17 @@ Every row except the last two applies to each rule that meets it, whatever its `
 | `SeveralExactVersions`         | a `Version` has an `Exact` with more than one entry                                            | `/Rules/i/Match/Version/Exact`                   |
 | `UnsupportedVersion`           | a `Version` has an `Exact` whose only entry is not a version ([CONTRACT.policy.md §version-scheme](CONTRACT.policy.md#version-scheme)) | `/Rules/i/Match/Version/Exact/0` |
 | `EmptyVersionRange`            | a `Range` has a `MinVersion` higher than its `MaxVersion` ([CONTRACT.policy.md §version-scheme](CONTRACT.policy.md#version-scheme)) | `/Rules/i/Match/Version/Range` |
-| `SourceOnUninstall`            | a `Match` has `SourceNames` and no `Version`, and the rule's effective operations include `Uninstall` | `/Rules/i/Match/SourceNames`              |
+| `SourceOnUninstall`            | a `Match` has `SourceNames` and the rule's kept operations include `Uninstall` ([§converted-operations](#converted-operations)) | `/Rules/i/Match/SourceNames` |
+| `PreReleaseSetting`            | a `Match` has `PreRelease`, whatever its value                                                 | `/Rules/i/Match/PreRelease`                      |
+| `PreReleaseSetting`            | a `Constraints` has `AllowPreRelease` with the value `false`                                   | `/Rules/i/Constraints/AllowPreRelease`           |
 | `LiteralAsterisk`              | the `CustomParameters` row of an Allow rule is open and entry `k` of its `AllowedCustomParameters` contains `*` | `/Rules/i/Constraints/AllowedCustomParameters/k` |
 | `RestrictedInstallerArguments` | an Allow rule that can select `Winget` requests has an open `CustomParameters` row, has at least one of the three custom parameter lists, and its lists admit `--override` or `--custom` ([§constraints-meaning](#constraints-meaning)) | `/Rules/i/Constraints` |
 | `PriorityOrder`                | [§priority-order](#priority-order)                                                             | `/Rules/i/Priority`, of the Allow rule           |
 | `GrantsOverlap`                | [§grants-overlap](#grants-overlap)                                                             | `/Rules/i`, of the rule whose grants are reduced |
 
 A conversion lists every difference that applies to its input, each pair of code and pointer once, in any order.
-Each difference marks a place where the converted document may deny or audit a request that the 1.x document allows, or names a rule that matches no request.
+Each difference except `SourceOnUninstall` and `PreReleaseSetting` marks a place where the converted document may deny or audit a request that the 1.x document allows, or names a rule that matches no request.
+`SourceOnUninstall` and `PreReleaseSetting` mark a setting that a reader of the earlier request encoding judged from what the client sent, so the converted document may allow a request that such a reader denied, and deny one that it allowed ([§meaning](#meaning)).
 
 <a id="refusals"></a>
 ## Refusals
@@ -576,25 +590,17 @@ Each difference marks a place where the converted document may deny or audit a r
 ### Refusal reasons
 
 This table is the closed set of refusal reasons.
-Each reason carries its code and a [JSON Pointer][rfc6901] into the input, where `i` is the index of a rule in `Rules`.
+Each reason carries its code and a [JSON Pointer][rfc6901] into the input.
 
-| Reason                     | Applies when                                                                                   | Pointer                                |
-| -------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Reason                     | Applies when                                                                                   | Pointer                |
+| -------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------- |
 | `UnsupportedFormatVersion` | the input is within the size limit, is not malformed, repeats no key in any object, and its `PolicyFormatVersion` is absent or is not a 1.x format version, whatever else it contains | `/PolicyFormatVersion` |
-| `InvalidDocument`          | the input breaks a rule of [§input](#input) and `UnsupportedFormatVersion` does not apply      | the empty pointer                      |
-| `PreReleaseSetting`        | a `Match` has `PreRelease`, whatever its value                                                 | `/Rules/i/Match/PreRelease`            |
-| `PreReleaseSetting`        | a `Constraints` has `AllowPreRelease` with the value `false`                                   | `/Rules/i/Constraints/AllowPreRelease` |
-
-`PreReleaseSetting` applies to a rule whatever its `Enabled`, because no converted rule could stand for it once enabled ([§pre-release-flag](#pre-release-flag)).
+| `InvalidDocument`          | the input breaks a rule of [§input](#input) and `UnsupportedFormatVersion` does not apply      | the empty pointer      |
 
 <a id="report"></a>
 ### Report
 
-A refusal lists every refusal reason that applies to the input, each pair of code and pointer once, in any order, where:
-
-- `UnsupportedFormatVersion` and `InvalidDocument` never apply together, and each is the only reason of its refusal, listed once;
-- `PreReleaseSetting` applies only to a 1.x document.
-
+`UnsupportedFormatVersion` and `InvalidDocument` never apply together, so a refusal carries exactly one refusal reason.
 A refusal carries no difference and no converted document.
 
 <a id="broker-use"></a>
@@ -602,7 +608,7 @@ A refusal carries no difference and no converted document.
 
 The broker converts a policy file that is within the size limit, is not malformed, repeats no key in any object, and has a 1.x format version as its `PolicyFormatVersion`, and reads every other policy file as a 2.x policy document.
 When the result is a conversion, the converted document is the broker's accepted policy, and the broker decides requests against it as [CONTRACT.policy.md §evaluation](CONTRACT.policy.md#evaluation) states.
-When the result is a refusal, the broker holds no accepted policy, and its policy management state has the `InvalidReason` `Unconvertible`, whatever the refusal reasons ([CONTRACT.wire.md §management-state](CONTRACT.wire.md#management-state)).
+When the result is a refusal, the broker holds no accepted policy, and its policy management state has the `InvalidReason` `Unconvertible`, whatever the refusal reason ([CONTRACT.wire.md §management-state](CONTRACT.wire.md#management-state)).
 
 <a id="properties"></a>
 ## Properties
@@ -615,6 +621,7 @@ These properties follow from the rules above, so an implementation that breaks o
 For every 1.x document that converts without a difference, every well-formed package request and every evaluation time, the decision under the converted document has the outcome and the audited value of the 1.x outcome ([§outcome](#outcome)).
 For every 1.x document that converts, a decision under the converted document that is `Allow` and not audited has a 1.x outcome that is `Allow` and not audited.
 So a converted document denies or audits every request that the 1.x document denies or audits.
+The 1.x outcome is the one that [§meaning](#meaning) states, so these properties say nothing of what a reader of the earlier request encoding decided from the source name sent with an uninstall or from a pre-release flag.
 The check, the rules and the opt-ins that a decision names are those of format 2.x and have no 1.x counterpart.
 
 <a id="validity"></a>
@@ -628,7 +635,7 @@ The limit binds a saved document, not the conversion: a broker holds such a conv
 ### Agreement
 
 For every input, the Rust and C# implementations both convert it or both refuse it.
-When they convert it, their converted documents are the same ([§result](#result)) and they list the same differences, and when they refuse it, they list the same refusal reasons.
+When they convert it, their converted documents are the same ([§result](#result)) and they list the same differences, and when they refuse it, they give the same refusal reason.
 
 [rfc6901]: https://www.rfc-editor.org/rfc/rfc6901
 [semver]: https://semver.org/spec/v2.0.0.html

@@ -8,7 +8,7 @@ Every expected value comes from the contract or a published source that the case
 
 - `documents/*.json`: validation cases; a document is either valid or has the listed errors.
 - `evaluation/*.json`: decision cases; a valid policy, a request and an evaluation time give one decision.
-- `conversion/*.json`: conversion cases; a 1.x input either converts to one 2.x document with the listed differences or is refused with the listed reasons.
+- `conversion/*.json`: conversion cases; a 1.x input either converts to one 2.x document with the listed differences or is refused with the listed reason.
 - `COVERAGE.*.md`: which cases check each contract section, and what is deliberately left unchecked, one file per part of the suite.
 
 A runner loads every `*.json` file of the directories it runs, so new files need no registration.
@@ -113,7 +113,7 @@ A conversion case has its input under `document`, `text` or `base64`, with an op
 | Value                                                               | Meaning                                                                                       |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `{ "converted": <document>, "differences": [ <difference>, ... ] }` | the converter returns this 2.x policy document and exactly these differences, in any order    |
-| `{ "refused": [ <reason>, ... ] }`                                  | the converter refuses the input with exactly these reasons, in any order                      |
+| `{ "refused": [ <reason> ] }`                                       | the converter refuses the input with exactly this reason                                      |
 
 `differences` is always present, and is `[]` for a conversion without a difference.
 A `<difference>` or a `<reason>` is `{ "code": "<code>", "pointer": "<JSON Pointer>" }`, with the codes of the conversion contract's §differences or §reasons and an RFC 6901 pointer into the input, `""` for the whole input.
