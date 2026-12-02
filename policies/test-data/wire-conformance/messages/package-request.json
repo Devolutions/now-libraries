@@ -577,6 +577,14 @@
       "expect": {"rejected": true}
     },
     {
+      "name": "pkg-scope-absent-elevated-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "`Scope` is optional, and only a `Scope` of `User` makes an elevated request `BadRequest`.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "Elevated"},
+      "expect": {"accepted": true}
+    },
+    {
       "name": "pkg-scope-machine-elevated-valid",
       "oracle": "contract policies/CONTRACT.wire.md §package-request",
       "note": "Only `Machine` with `NonElevated` and `User` with `Elevated` are `BadRequest`.",

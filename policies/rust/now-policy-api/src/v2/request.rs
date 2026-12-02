@@ -242,8 +242,7 @@ fn check_pre_post_commands(value: &PrePostCommands) -> Result<(), &'static str> 
 }
 
 /// A package request whose `Scope` is `Machine` contradicts itself when it is non-elevated.
-/// One whose `Scope` is `User` must not be elevated, because a run as administrator would write
-/// into folders that the user's non-elevated processes can change.
+/// One whose `Scope` is `User` must not be elevated, because a run as administrator would write into folders that the user's non-elevated processes can change.
 fn check_scope_elevation(scope: Option<Scope>, elevation: Elevation) -> Result<(), &'static str> {
     match (scope, elevation) {
         (Some(Scope::Machine), Elevation::NonElevated) => Err("Scope Machine contradicts Elevation NonElevated"),

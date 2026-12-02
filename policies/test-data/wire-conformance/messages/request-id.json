@@ -48,6 +48,14 @@
       "expect": {"rejected": true}
     },
     {
+      "name": "rid-execution-scope-absent-elevated-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "rid-execution-full-valid without `Scope`: only a `Scope` of `User` makes an elevated request `BadRequest`.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}, "RequestId": "req-1"},
+      "expect": {"accepted": true}
+    },
+    {
       "name": "rid-execution-user-elevated-rejected",
       "oracle": "contract policies/CONTRACT.wire.md §package-request",
       "note": "Control: rid-execution-full-valid with `Scope` `User`.",
