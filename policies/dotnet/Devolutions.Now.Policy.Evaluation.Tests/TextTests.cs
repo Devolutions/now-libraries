@@ -67,6 +67,9 @@ public sealed class TextTests
     [InlineData("a*c", "ac", true)]
     [InlineData("a*a", "a", false)]
     [InlineData("a**c", "ac", true)]
+    [InlineData("a**c", "abc", true)]
+    [InlineData("a***", "a", true)]
+    [InlineData("**", "", true)]
     [InlineData("*b*", "abc", true)]
     [InlineData("*b*", "ac", false)]
     [InlineData("*aab*", "aaab", true)]
@@ -80,6 +83,35 @@ public sealed class TextTests
     public void ExactPatternsMatchTheWholeValue(string pattern, string value, bool expected)
     {
         Assert.Equal(expected, Text.PatternMatchesExact(pattern, value));
+    }
+
+    // oracle: mutant; a matcher whose allocation grows with the pattern instead of the value lets a pattern within the document size limit cost hundreds of megabytes per request.
+    // The patterns hold a million characters, and the bound is far below the size of any array of that length.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void MatchingAllocatesInProportionToTheValueNotThePattern(bool ignoreCase)
+    {
+        string[] patterns =
+        [
+            "*" + new string('a', 1_000_000) + "*",
+            new string('*', 1_000_000),
+            new string('a', 1_000_000),
+            "*b*" + new string('a', 1_000_000),
+        ];
+        const string Value = "abc";
+
+        foreach (string pattern in patterns)
+        {
+            Text.PatternMatchesExact(pattern, Value);
+            Text.PatternMatchesIgnoreCase(pattern, Value);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            bool matched = ignoreCase ? Text.PatternMatchesIgnoreCase(pattern, Value) : Text.PatternMatchesExact(pattern, Value);
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            Assert.Equal(pattern.All(static c => c == '*'), matched);
+            Assert.True(allocated < 64 * 1024, $"allocated {allocated} bytes for pattern {Array.IndexOf(patterns, pattern)}");
+        }
     }
 
     // oracle: contract policies/CONTRACT.policy.md §patterns and §text-comparison.
