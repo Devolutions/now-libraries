@@ -1821,7 +1821,7 @@
     {
       "name": "read-request-scope-field-and-parameter",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "Set by a field and by a custom parameter, even to the same value: unknown. The observer has one Allow rule per value and a catch-all; an unknown property matches no value rule (§applicability), so only the catch-all applies. Elevated, because a scope a custom parameter makes unknown is unreadable with NonElevated (§reading).",
+      "note": "Scope User and '--scope user' set the scope twice, even to the same value, so a custom parameter makes it unknown and the request is unreadable (§reading). NonElevated, because Scope User with Elevated is not well-formed. Control: read-request-scope-from-field, which has no custom parameter.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -1944,6 +1944,294 @@
           "Version": "1.2.3"
         },
         "Scope": "User",
+        "Elevation": "NonElevated",
+        "OptIns": {
+          "CustomParameters": {
+            "Values": [
+              "--scope",
+              "user"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-scope-field-and-parameter-elevated",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "Scope Machine and '--scope machine' set the scope twice, even to the same value, so a custom parameter makes it unknown and the request is unreadable whatever its Elevation (§reading). Control: read-input-scope-machine, which has no custom parameter.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {},
+            "Grants": {
+              "CustomParameters": {
+                "Patterns": [
+                  "*"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Install",
+        "Manager": "Winget",
+        "Source": {
+          "Name": "winget"
+        },
+        "Package": {
+          "Id": "Contoso.Tool",
+          "Version": "1.2.3"
+        },
+        "Scope": "Machine",
+        "Elevation": "Elevated",
+        "OptIns": {
+          "CustomParameters": {
+            "Values": [
+              "--scope",
+              "machine"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-scope-field-and-parameter-different-elevated",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "Scope Machine and '--scope user' set the scope twice to different values, so a custom parameter makes it unknown and the request is unreadable whatever its Elevation (§reading). Control: read-input-scope-machine, which has no custom parameter.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {},
+            "Grants": {
+              "CustomParameters": {
+                "Patterns": [
+                  "*"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Install",
+        "Manager": "Winget",
+        "Source": {
+          "Name": "winget"
+        },
+        "Package": {
+          "Id": "Contoso.Tool",
+          "Version": "1.2.3"
+        },
+        "Scope": "Machine",
         "Elevation": "Elevated",
         "OptIns": {
           "CustomParameters": {
@@ -1955,13 +2243,9 @@
         }
       },
       "expect": {
-        "outcome": "Allow",
-        "check": "AllowRules",
-        "rules": [
-          {
-            "id": "allow-any"
-          }
-        ],
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
         "optIns": [],
         "audited": false
       }
@@ -1969,7 +2253,7 @@
     {
       "name": "read-request-scope-two-parameters-same",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "Set by two custom parameters: unknown. The observer has one Allow rule per value and a catch-all; an unknown property matches no value rule (§applicability), so only the catch-all applies. Elevated, because a scope a custom parameter makes unknown is unreadable with NonElevated (§reading).",
+      "note": "A scope set by two custom parameters, even to the same value, is unknown, and a custom parameter that makes the scope unknown makes the request unreadable whatever its Elevation (§reading). Control: read-winget-scope-machine, which sets it once.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -2096,21 +2380,17 @@
           "CustomParameters": {
             "Values": [
               "--scope",
-              "user",
+              "machine",
               "--scope",
-              "user"
+              "machine"
             ]
           }
         }
       },
       "expect": {
-        "outcome": "Allow",
-        "check": "AllowRules",
-        "rules": [
-          {
-            "id": "allow-any"
-          }
-        ],
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
         "optIns": [],
         "audited": false
       }
@@ -2118,7 +2398,7 @@
     {
       "name": "read-request-scope-two-parameters-different",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "The observer has one Allow rule per value and a catch-all; an unknown property matches no value rule (§applicability), so only the catch-all applies. Elevated, because a scope a custom parameter makes unknown is unreadable with NonElevated (§reading).",
+      "note": "A scope set by two custom parameters to different values is unknown, and a custom parameter that makes the scope unknown makes the request unreadable whatever its Elevation (§reading). Control: read-winget-scope-machine, which has only the second pair.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -2253,13 +2533,9 @@
         }
       },
       "expect": {
-        "outcome": "Allow",
-        "check": "AllowRules",
-        "rules": [
-          {
-            "id": "allow-any"
-          }
-        ],
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
         "optIns": [],
         "audited": false
       }
