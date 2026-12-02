@@ -6517,8 +6517,8 @@
     },
     {
       "name": "read-powershell-scope-uninstall-machine",
-      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
-      "note": "Uninstall-Module takes no scope, so the scope of a PowerShell Uninstall is unknown whatever Scope says (§manager-powershell), and the request stays readable because it has a Scope member (§reading). The observer has one Allow rule per value and a catch-all; an unknown property matches no value rule (§applicability), so only the catch-all applies. Controls: read-powershell7-scope-uninstall-machine, which differs in the manager only and has the scope Machine, and read-powershell-scope-uninstall-absent-elevated, which has no Scope and is unreadable.",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "Uninstall-Module takes no scope, so the scope of a PowerShell Uninstall is unknown whatever Scope says (§manager-powershell), and an unknown scope without a custom parameter makes an Elevated request unreadable whatever its Scope member (§reading). The observer's catch-all Allow rule grants the request, so the Deny comes only from its being unreadable. Controls: read-powershell7-scope-uninstall-machine, which differs in the manager only, has the scope Machine and is readable, and read-powershell-scope-update-machine, which differs in the operation only (apart from the Version that an Update needs, §missing-version), has the scope Machine and is readable.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -6636,13 +6636,9 @@
         "Elevation": "Elevated"
       },
       "expect": {
-        "outcome": "Allow",
-        "check": "AllowRules",
-        "rules": [
-          {
-            "id": "allow-any"
-          }
-        ],
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
         "optIns": [],
         "audited": false
       }
@@ -6917,7 +6913,7 @@
     {
       "name": "read-powershell-scope-install-machine",
       "oracle": "contract policies/CONTRACT.policy.md §managers",
-      "note": "The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, while an unknown one matches none (§applicability), so only the catch-all applies to it. Control for read-powershell-scope-install-absent-elevated.",
+      "note": "The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, while an unknown one matches none (§applicability), so only the catch-all applies to it. The scope of an Install is Scope, here Machine (§managers). Controls: read-powershell-scope-install-absent-elevated, and read-powershell-scope-uninstall-machine, which differs in the operation only (apart from the Version that an Install needs, §missing-version) and is unreadable because the scope of a PowerShell Uninstall is unknown (§manager-powershell).",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -7323,7 +7319,7 @@
     {
       "name": "read-powershell-scope-update-machine",
       "oracle": "contract policies/CONTRACT.policy.md §managers",
-      "note": "The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, while an unknown one matches none (§applicability), so only the catch-all applies to it. Control for read-powershell-scope-update-absent-elevated.",
+      "note": "The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, while an unknown one matches none (§applicability), so only the catch-all applies to it. The scope of an Update is Scope, here Machine (§managers). Controls: read-powershell-scope-update-absent-elevated, and read-powershell-scope-uninstall-machine, which differs in the operation only (apart from the Version that an Update needs, §missing-version) and is unreadable because the scope of a PowerShell Uninstall is unknown (§manager-powershell).",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -8270,7 +8266,7 @@
     {
       "name": "read-powershell-scope-uninstall-absent-elevated",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "Uninstall-Module takes no scope, so the scope of a PowerShell Uninstall is unknown (§manager-powershell), and an unknown scope without a custom parameter makes a request with Scope absent and Elevation Elevated unreadable (§reading). Controls: read-powershell-scope-uninstall-absent, which is NonElevated, and read-powershell-scope-uninstall-machine, which has Scope Machine; both are readable.",
+      "note": "Uninstall-Module takes no scope, so the scope of a PowerShell Uninstall is unknown (§manager-powershell), and an unknown scope without a custom parameter makes an Elevated request unreadable whatever its Scope member (§reading). Controls: read-powershell-scope-uninstall-absent, which is NonElevated and readable, and read-powershell7-scope-uninstall-absent-elevated, which differs in the manager only and is readable because its scope is Machine.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -8528,7 +8524,7 @@
     {
       "name": "read-powershell7-scope-uninstall-absent-elevated",
       "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
-      "note": "With Scope absent and Elevation Elevated the broker passes -Scope AllUsers on a PowerShell7 Uninstall, so the scope is Machine (§manager-powershell). The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, so allow-machine applies and allow-user does not. Controls: read-powershell7-scope-uninstall-absent, which is NonElevated and has an unknown scope, and read-powershell7-scope-uninstall-machine, which has Scope Machine.",
+      "note": "With Scope absent and Elevation Elevated the broker passes -Scope AllUsers on a PowerShell7 Uninstall, so the scope is Machine (§manager-powershell). The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, so allow-machine applies and allow-user does not. Controls: read-powershell7-scope-uninstall-absent, which is NonElevated and has an unknown scope, read-powershell7-scope-uninstall-machine, which has Scope Machine, and read-powershell-scope-uninstall-absent-elevated, which differs in the manager only and is unreadable because its scope is unknown.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -8662,7 +8658,7 @@
     {
       "name": "read-powershell7-scope-uninstall-machine",
       "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
-      "note": "With Scope present the broker passes -Scope AllUsers or -Scope CurrentUser from it to Uninstall-PSResource, so the scope of a PowerShell7 Uninstall is Scope, here Machine (§manager-powershell). The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, so allow-machine applies and allow-user does not. Controls: read-powershell-scope-uninstall-machine, which differs in the manager only and has an unknown scope, and read-powershell7-scope-uninstall-absent-elevated, which has no Scope and reaches the scope Machine through Elevation.",
+      "note": "With Scope present the broker passes -Scope AllUsers or -Scope CurrentUser from it to Uninstall-PSResource, so the scope of a PowerShell7 Uninstall is Scope, here Machine (§manager-powershell). The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, so allow-machine applies and allow-user does not. Controls: read-powershell-scope-uninstall-machine, which differs in the manager only and is unreadable because its scope is unknown, and read-powershell7-scope-uninstall-absent-elevated, which has no Scope and reaches the scope Machine through Elevation.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {

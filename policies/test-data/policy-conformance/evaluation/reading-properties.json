@@ -912,9 +912,9 @@
       }
     },
     {
-      "name": "read-elevation-powershell-uninstall-machine",
+      "name": "read-elevation-powershell-uninstall-user",
       "oracle": "contract policies/CONTRACT.policy.md §request-properties",
-      "note": "The scope of a PowerShell Uninstall is unknown (§manager-powershell); elevation is read from Elevation and is never unknown.",
+      "note": "The scope of a PowerShell Uninstall is unknown whatever Scope says (§manager-powershell), and the request is readable because Elevation is NonElevated (§reading); elevation is read from Elevation and is never unknown, so allow-nonelevated applies although the scope matches no rule. The Elevated request is unreadable, so the known elevation of an unknown scope shows only through a NonElevated one.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -1031,15 +1031,15 @@
         "Package": {
           "Id": "Contoso.Tool"
         },
-        "Scope": "Machine",
-        "Elevation": "Elevated"
+        "Scope": "User",
+        "Elevation": "NonElevated"
       },
       "expect": {
         "outcome": "Allow",
         "check": "AllowRules",
         "rules": [
           {
-            "id": "allow-elevated"
+            "id": "allow-nonelevated"
           },
           {
             "id": "allow-any"
