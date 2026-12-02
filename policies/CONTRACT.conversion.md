@@ -29,13 +29,13 @@ The converted document of a 1.x document is the 2.x policy document that [§conv
 ### Converted rule
 
 A converted rule is a rule of the converted document that stands for a 1.x rule.
-A 1.x rule has no converted rule when it is omitted ([§omitted-rules](#omitted-rules)), two when [§converted-operations](#converted-operations) splits it, and one otherwise.
+A 1.x rule has no converted rule when it is omitted ([§omitted-rules](#omitted-rules)), and otherwise the one or two converted rules that [§converted-operations](#converted-operations) gives it.
 The default rule ([§converted-default](#converted-default)) is not a converted rule.
 
 <a id="def-difference"></a>
 ### Difference
 
-A difference is a 1.x construct that the converted document does not carry over exactly, or that this contract judges from what the broker runs where a reader of the earlier request encoding judged it from what the client sent ([§meaning](#meaning)), from the closed set of [§differences](#differences).
+A difference is an entry of the closed set of [§differences](#differences): a 1.x construct that the converted document does not carry over exactly, or a 1.x setting that [§meaning](#meaning) judges from what the broker runs rather than from what the client declares.
 A conversion lists its differences, and a conversion without any decides every request as the 1.x document does ([§faithfulness](#faithfulness)).
 *Avoid:* warning, which [CONTRACT.policy.md §risk-guidance](CONTRACT.policy.md#risk-guidance) uses for a valid 2.x document.
 
@@ -230,7 +230,9 @@ These four lists may repeat an entry with no effect.
 This section states what a 1.x document decides, which is what a conversion is measured against ([§faithfulness](#faithfulness)).
 It reads a request as [CONTRACT.policy.md §requests](CONTRACT.policy.md#requests) does: the request is a well-formed package request, and its properties, its opt-ins, what is unknown, and every comparison of text, patterns and versions are those of that contract.
 It therefore states what a 1.x document decides for a package request, whatever a reader of the earlier request encoding decides.
-It judges a source name on an Uninstall ([§criteria](#criteria)) and a pre-release setting ([§pre-release-settings](#pre-release-settings)) from what the broker runs, where such a reader judged them from what the client sent, so a converted document may allow a request that such a reader denied.
+In the earlier request encoding, a client declares whether it accepts pre-release versions and names a source with an uninstall, and such a reader judges the source names and pre-release settings of a 1.x document from those declarations ([INTENT.legacy.md §format-1](INTENT.legacy.md#format-1)).
+This section judges them from what the broker runs: a source name places no constraint on an Uninstall ([§criteria](#criteria)), and a pre-release setting tests the version that the command installs ([§pre-release-settings](#pre-release-settings)).
+So a converted document may allow a request that such a reader denies, or deny one that it allows.
 
 <a id="outcome"></a>
 ### Outcome
@@ -271,8 +273,7 @@ Where this table says "as the condition", the criterion matches, does not match 
 | an opt-in setting of `Match` | when its value is `true` and the request has its row's opt-ins, or its value is `false` and the request has none of them ([§opt-in-settings](#opt-in-settings)); never unknown |
 | `PreRelease`         | as [§pre-release-settings](#pre-release-settings) states                                 |
 
-On an Uninstall, `SourceNames` places no constraint, because the source of an Uninstall is unknown under every manager ([CONTRACT.policy.md §managers](CONTRACT.policy.md#managers)); the rule's `Managers` still tests the manager.
-A reader of the earlier request encoding compared the entries with the name that the client sent with the uninstall.
+On an Uninstall, `SourceNames` places no constraint, because no command the broker builds limits an uninstall to the packages installed from a source ([CONTRACT.policy.md §managers](CONTRACT.policy.md#managers)), so a source name decides nothing about what the uninstall removes; the rule's `Managers` still tests the manager.
 `ExecutionElevation` tests the request's `Elevation` alone, because every package request whose `Scope` is `Machine` is `Elevated` ([CONTRACT.wire.md §package-request](CONTRACT.wire.md#package-request)).
 
 <a id="version-meaning"></a>
@@ -330,7 +331,7 @@ The pre-release exclusion is the version condition `{ "Prerelease": "Exclude" }`
 `PreRelease` with the value `true` matches no Uninstall; it matches an Install or Update that the pre-release exclusion does not match, does not match one that the exclusion matches, and is unknown when the exclusion is.
 A 1.x rule excludes pre-releases when its `Match` has `PreRelease` with the value `false` or its `Constraints` has `AllowPreRelease` with the value `false`.
 `AllowPreRelease` with the value `true` places no constraint.
-A reader of the earlier request encoding tested instead a flag with which the client said that it accepted pre-release versions, and a package request carries no such flag ([INTENT.wire.md §fields](INTENT.wire.md#fields)).
+A package request has no member by which the client says that it accepts pre-release versions ([INTENT.wire.md §fields](INTENT.wire.md#fields)), so the version that the command installs is all that these settings can test.
 
 <a id="converted"></a>
 ## Converted document
@@ -461,7 +462,7 @@ The grants of an Allow rule have these keys and no other.
 
 `AllowedInstallLocationPatterns` and the three custom parameter lists have no effect on a rule whose row is closed.
 A rule with one of the three custom parameter lists does not grant `InstallerArguments`, because a 2.x grant of it has no patterns and so cannot let through only the arguments that the lists admit.
-`Grants` of the converted rule is these grants, unless [§grants-overlap](#grants-overlap) reduces them.
+`Grants` of each converted rule of an Allow rule is these grants, unless [§grants-overlap](#grants-overlap) reduces them.
 
 <a id="converted-forbids"></a>
 ### Forbids
@@ -533,7 +534,7 @@ It reads `Select` alone, and of a `Version` only `Minimum` and `Maximum`, so nei
 In format 1.x an Allow rule with a lower `Priority` number decides a request that a Deny rule also matches, and in format 2.x the Deny rule decides it.
 The converted document keeps every Deny rule, so it denies such a request, and `PriorityOrder` names each Allow rule that can lose a request this way ([§differences](#differences)).
 `PriorityOrder` applies to an enabled Allow rule that is not omitted when an enabled Deny rule has a higher `Priority` number, is not disjoint from the Allow rule ([§rule-pairs](#rule-pairs)) and is not kept apart from it by opt-ins.
-Opt-ins keep the two apart when the Deny rule's converted rules have `Forbids` and no key of that `Forbids` is a key of the Allow rule's grants as [§converted-grants](#converted-grants) gives them.
+Opt-ins keep the two apart when the Deny rule's converted rules have `Forbids`, which is the same in each of them ([§converted-operations](#converted-operations)), and no key of it is a key of the Allow rule's grants as [§converted-grants](#converted-grants) gives them.
 A Deny rule whose `Priority` number is equal or lower decides such a request in both formats, so it gives no difference.
 
 <a id="grants-overlap"></a>
@@ -581,7 +582,8 @@ Every row except the last two applies to each rule that meets it, whatever its `
 
 A conversion lists every difference that applies to its input, each pair of code and pointer once, in any order.
 Each difference except `SourceOnUninstall` and `PreReleaseSetting` marks a place where the converted document may deny or audit a request that the 1.x document allows, or names a rule that matches no request.
-`SourceOnUninstall` and `PreReleaseSetting` mark a setting that a reader of the earlier request encoding judged from what the client sent, so the converted document may allow a request that such a reader denied, and deny one that it allowed ([§meaning](#meaning)).
+`SourceOnUninstall` and `PreReleaseSetting` mark a setting that [§meaning](#meaning) judges from what the broker runs, so the converted document may allow a request that a reader of the earlier request encoding denies, or deny one that it allows.
+`PreReleaseSetting` may also name a rule that matches no request because of its pre-release settings.
 
 <a id="refusals"></a>
 ## Refusals
@@ -600,7 +602,7 @@ Each reason carries its code and a [JSON Pointer][rfc6901] into the input.
 <a id="report"></a>
 ### Report
 
-`UnsupportedFormatVersion` and `InvalidDocument` never apply together, so a refusal carries exactly one refusal reason.
+`UnsupportedFormatVersion` and `InvalidDocument` never apply together, and one of them applies to every input that is not a 1.x document, so a refusal carries exactly one refusal reason.
 A refusal carries no difference and no converted document.
 
 <a id="broker-use"></a>
@@ -621,7 +623,7 @@ These properties follow from the rules above, so an implementation that breaks o
 For every 1.x document that converts without a difference, every well-formed package request and every evaluation time, the decision under the converted document has the outcome and the audited value of the 1.x outcome ([§outcome](#outcome)).
 For every 1.x document that converts, a decision under the converted document that is `Allow` and not audited has a 1.x outcome that is `Allow` and not audited.
 So a converted document denies or audits every request that the 1.x document denies or audits.
-The 1.x outcome is the one that [§meaning](#meaning) states, so these properties say nothing of what a reader of the earlier request encoding decided from the source name sent with an uninstall or from a pre-release flag.
+The 1.x outcome is the one that [§meaning](#meaning) states, so these properties say nothing of what a reader of the earlier request encoding decides from the source name sent with an uninstall or from the client's pre-release declaration.
 The check, the rules and the opt-ins that a decision names are those of format 2.x and have no 1.x counterpart.
 
 <a id="validity"></a>
