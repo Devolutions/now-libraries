@@ -385,7 +385,7 @@ An evaluator given one reports that its input is not well-formed and returns no 
 
 Each property is the value that the manager's reading ([§managers](#managers)) assigns to the request, which is the value the manager acts on when the broker runs the command, so a change to how the broker builds commands is a change to this contract.
 A manager's reading may leave unknown a property the command fixes, except a scope that the command fixes without a custom parameter, and doing so only resolves that property toward denial ([§applicability](#applicability)).
-Without a custom parameter, a reading never leaves unknown a scope the command fixes, because such an unknown scope keeps a `NonElevated` request readable although the command acts machine-wide, and makes an `Elevated` request unreadable although the command says its scope.
+That exception holds because such an unknown scope keeps a `NonElevated` request readable when the command acts machine-wide, and makes an `Elevated` request unreadable when the command says that it acts machine-wide.
 A manager's reading may state that the broker makes the command of an `Elevated` request without a `Scope` member machine-wide, as [§manager-winget](#manager-winget) and [§manager-powershell](#manager-powershell) do, so that leaving `Scope` out does not make a run as administrator work for the user alone.
 A value the client sends that the command does not carry has no effect on any property.
 An `OptIns` key makes the request use its opt-in even when the command does not carry what the key asks for, so a decision depends only on the policy and the request, never on what a broker version does with the key.
@@ -677,7 +677,7 @@ When `Scope` is absent and `Elevation` is `Elevated`, the broker passes `-Scope 
 Under `PowerShell7`, when `Scope` is present, the broker passes `-Scope AllUsers` for `Machine` or `-Scope CurrentUser` for `User` to `Uninstall-PSResource`, so the scope of an Uninstall is `Scope`.
 Under `PowerShell7`, when `Scope` is absent and `Elevation` is `NonElevated`, the broker passes no `-Scope` to `Uninstall-PSResource`, so the command names no scope and the scope of an Uninstall is unknown.
 Under `PowerShell`, the scope of an Uninstall is unknown whatever its `Scope` member, because `Uninstall-Module` takes no scope, so the command cannot say that it removes the machine-wide copy of a module.
-So every `Elevated` Uninstall under `PowerShell` is unreadable ([§reading](#reading)), and a machine-wide module is removed through `PowerShell7`, whose Uninstall passes `-Scope`.
+So every `Elevated` Uninstall under `PowerShell` is unreadable ([§reading](#reading)); `PowerShell7` can remove a machine-wide module, because its Uninstall passes `-Scope`.
 
 <a id="install-location"></a>
 ### Install location check
