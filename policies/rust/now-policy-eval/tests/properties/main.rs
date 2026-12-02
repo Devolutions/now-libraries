@@ -200,7 +200,12 @@ fn is_well_formed(request: &Request) -> bool {
         .custom_parameters
         .as_ref()
         .map_or(&[][..], |p| &p.values[..]);
-    !(request.scope == Some(Scope::Machine) && request.elevation == Elevation::NonElevated)
+    let scope_agrees_with_elevation = match request.scope {
+        Some(Scope::Machine) => request.elevation == Elevation::Elevated,
+        Some(Scope::User) => request.elevation == Elevation::NonElevated,
+        None => true,
+    };
+    scope_agrees_with_elevation
         && request.source.as_ref().is_some_and(|source| within(&source.name, 128))
         && within(&request.package.id, 256)
         && request.package.id.chars().all(package_id_character)

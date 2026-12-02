@@ -139,8 +139,12 @@ fn processes_to_kill_have_no_wildcards(#[case] process: &str, #[case] expected: 
 #[case::machine_elevated(Some(Scope::Machine), Elevation::Elevated, Ok(Check::AllowRules))]
 #[case::machine_non_elevated(Some(Scope::Machine), Elevation::NonElevated, Err(BadRequest))]
 #[case::user_non_elevated(Some(Scope::User), Elevation::NonElevated, Ok(Check::AllowRules))]
-#[case::user_elevated(Some(Scope::User), Elevation::Elevated, Ok(Check::AllowRules))]
-fn machine_scope_needs_elevation(
+#[case::user_elevated(Some(Scope::User), Elevation::Elevated, Err(BadRequest))]
+// oracle: contract policies/CONTRACT.wire.md §package-request
+// oracle: contract policies/CONTRACT.policy.md §reading
+#[case::absent_non_elevated(None, Elevation::NonElevated, Ok(Check::AllowRules))]
+#[case::absent_elevated(None, Elevation::Elevated, Ok(Check::AllowRules))]
+fn scope_member_agrees_with_elevation(
     #[case] scope: Option<Scope>,
     #[case] elevation: Elevation,
     #[case] expected: Result<Check, BadRequest>,

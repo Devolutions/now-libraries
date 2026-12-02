@@ -37,8 +37,11 @@ const UNREADABLE: Result<BypassReading, BadRequest> = Ok(BypassReading::Unreadab
 // oracle: contract policies/CONTRACT.wire.md §bypass-reading
 #[case::winget_install(request("Install", "Winget", "winget", "Contoso.Tool"), "winget")]
 #[case::chocolatey_update_elevated(elevated(request("Update", "Chocolatey", "chocolatey", "git")), "chocolatey")]
+// oracle: contract policies/CONTRACT.wire.md §bypass-reading
+// oracle: contract policies/CONTRACT.policy.md §reading
+// oracle: contract policies/CONTRACT.policy.md §managers
 // The rule on elevated requests concerns only requests without `Source`.
-#[case::dotnet_install_elevated(elevated(request("Install", "Dotnet", "nuget.org", "dotnet-ef")), "nuget.org")]
+#[case::powershell7_install_elevated(elevated(with(request("Install", "PowerShell7", "PSGallery", "Pester"), |r| r.scope = Some(Scope::Machine))), "PSGallery")]
 // oracle: contract policies/CONTRACT.wire.md §bypass-reading
 // oracle: contract policies/CONTRACT.policy.md §managers
 // A reading that names the only source name compares `Source.Name` with it ignoring ASCII case.
@@ -63,6 +66,10 @@ fn bypass_request_with_source_is_read_with_its_own(#[case] subject: Request, #[c
 // oracle: contract policies/CONTRACT.wire.md §bypass-reading
 // oracle: contract policies/CONTRACT.policy.md §managers
 #[case::manager_without_command(request("Install", "Apt", "main", "git"))]
+// oracle: contract policies/CONTRACT.wire.md §bypass-reading
+// oracle: contract policies/CONTRACT.policy.md §reading
+// oracle: contract policies/CONTRACT.policy.md §managers
+#[case::powershell_default_user_scope_elevated(elevated(request("Install", "PowerShell", "PSGallery", "Pester")))]
 fn bypass_request_with_source_is_unreadable_when_its_package_request_is(#[case] subject: Request) {
     assert_eq!(read_bypass(&subject), UNREADABLE);
 }
@@ -124,12 +131,13 @@ fn bypass_request_without_source_leaves_the_source_to_the_manager(#[case] subjec
 
 #[rstest]
 // oracle: contract policies/CONTRACT.wire.md §bypass-reading
-// These managers read an elevated request with `Source`, so the rule on elevated requests without it alone decides.
+// These managers read an elevated request with `Source` and `Scope` `Machine`, so the rule on elevated requests without `Source` alone decides.
 fn bypass_install_or_update_without_source_that_runs_elevated_is_unreadable(
     #[values(Operation::Install, Operation::Update)] operation: Operation,
-    #[values(Manager::PowerShell, Manager::PowerShell7, Manager::Dotnet)] manager: Manager,
+    #[values(Manager::PowerShell, Manager::PowerShell7)] manager: Manager,
 ) {
-    let subject = elevated(without_source(operation.as_str(), manager.as_str(), "Contoso.Tool"));
+    let mut subject = elevated(without_source(operation.as_str(), manager.as_str(), "Contoso.Tool"));
+    subject.scope = Some(Scope::Machine);
     assert_eq!(read_bypass(&subject), UNREADABLE);
 }
 
@@ -220,6 +228,7 @@ fn bypass_request_may_ask_for_no_upgrade() {
 // oracle: contract policies/CONTRACT.wire.md §bypass
 // oracle: contract policies/CONTRACT.wire.md §package-request
 #[case::machine_scope_non_elevated(with(without_source("Install", "Winget", "Contoso.Tool"), |r| r.scope = Some(Scope::Machine)))]
+#[case::user_scope_elevated(elevated(with(without_source("Install", "Winget", "Contoso.Tool"), |r| r.scope = Some(Scope::User))))]
 #[case::empty_source_name(request("Install", "Winget", "", "Contoso.Tool"))]
 #[case::source_name_over_128_bytes(with(without_source("Update", "Winget", "Contoso.Tool"), |r| r.source = source_named(&"s".repeat(129))))]
 fn malformed_bypass_request_is_bad_request(#[case] subject: Request) {

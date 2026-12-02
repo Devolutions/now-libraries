@@ -311,9 +311,11 @@ pub(crate) fn request() -> impl Strategy<Value = Request> {
                     architecture.map(|name| Architecture::from_name(name).expect("generator architecture"));
                 request.scope = scope.map(|name| Scope::from_name(name).expect("generator scope"));
                 request.elevation = Elevation::from_name(elevation).expect("generator elevation");
-                // A machine-wide request is elevated, as the wire contract requires.
-                if request.scope == Some(Scope::Machine) {
-                    request.elevation = Elevation::Elevated;
+                // A request whose `Scope` is `Machine` is elevated, and one whose `Scope` is `User` is not, as the wire contract requires.
+                match request.scope {
+                    Some(Scope::Machine) => request.elevation = Elevation::Elevated,
+                    Some(Scope::User) => request.elevation = Elevation::NonElevated,
+                    None => {}
                 }
                 request.opt_ins.interactive = flags[0];
                 request.opt_ins.skip_hash_check = flags[1];

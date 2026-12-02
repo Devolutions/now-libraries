@@ -13,7 +13,7 @@ use crate::values::{Architecture, Elevation, InstallerArgumentsMode, Manager, Op
 
 /// A request to install, update or uninstall one package through one manager.
 ///
-/// The types allow requests that the wire contract rejects as `BadRequest` ([§package-request]): an absent `source`, a member outside its lengths, an empty list or string, a `Package.Id` outside its character set, `PrePostCommands` with neither `Pre` nor `Post`, a `*` or `?` in `Processes`, and `Scope` `Machine` with `Elevation` `NonElevated`.
+/// The types allow requests that the wire contract rejects as `BadRequest` ([§package-request]): an absent `source`, a member outside its lengths, an empty list or string, a `Package.Id` outside its character set, `PrePostCommands` with neither `Pre` nor `Post`, a `*` or `?` in `Processes`, `Scope` `Machine` with `Elevation` `NonElevated`, and `Scope` `User` with `Elevation` `Elevated`.
 /// [`evaluate`](crate::evaluate) returns [`BadRequest`] for such a request, whatever the policy says.
 ///
 /// The same type holds the body of a bypass request without its `RequestId` ([§bypass]), which [`read_bypass`](crate::read_bypass) reads.
@@ -189,6 +189,7 @@ impl Request {
         };
 
         !(self.scope == Some(Scope::Machine) && self.elevation == Elevation::NonElevated)
+            && !(self.scope == Some(Scope::User) && self.elevation == Elevation::Elevated)
             && within(&self.package.id, 256)
             && self.package.id.bytes().all(package_id_character)
             && self
