@@ -385,7 +385,7 @@ An evaluator given one reports that its input is not well-formed and returns no 
 
 Each property is the value that the manager's reading ([§managers](#managers)) assigns to the request, which is the value the manager acts on when the broker runs the command, so a change to how the broker builds commands is a change to this contract.
 A manager's reading may leave unknown a property the command fixes, except a scope that the command fixes without a custom parameter, and doing so only resolves that property toward denial ([§applicability](#applicability)).
-Without a custom parameter, a reading never leaves unknown a scope the command fixes, because such an unknown scope keeps a `NonElevated` request readable although the command acts machine-wide, and an `Elevated` one although the command works for the user alone.
+That exception holds because such an unknown scope keeps a `NonElevated` request readable when the command acts machine-wide, and makes an `Elevated` request unreadable when the command says that it acts machine-wide.
 A manager's reading may state that the broker makes the command of an `Elevated` request without a `Scope` member machine-wide, as [§manager-winget](#manager-winget) and [§manager-powershell](#manager-powershell) do, so that leaving `Scope` out does not make a run as administrator work for the user alone.
 A value the client sends that the command does not carry has no effect on any property.
 An `OptIns` key makes the request use its opt-in even when the command does not carry what the key asks for, so a decision depends only on the policy and the request, never on what a broker version does with the key.
@@ -399,7 +399,7 @@ A request is unreadable when:
 - its scope property is `Machine`, its `Scope` member is absent or `User`, and its `Elevation` is `NonElevated`, whatever its operation, because it would install, update or uninstall machine-wide without saying so in `Scope`;
 - its scope property is `User`, its `Scope` member is absent or `Machine`, and its `Elevation` is `Elevated`, whatever its operation, because a run as administrator would write with administrator rights into folders that the user's non-elevated processes can change;
 - a custom parameter makes its scope unknown, such as a scope option without a valid value or a scope set twice, because nothing then tells whether it acts machine-wide while its `Elevation` is `NonElevated`, or works for the user alone while its `Elevation` is `Elevated`;
-- its manager's reading leaves its scope unknown other than through a custom parameter, its `Scope` member is absent, and its `Elevation` is `Elevated`, as for an Uninstall through `PowerShell`, because the run as administrator may then work for the user alone; any other scope that a manager's reading leaves unknown other than through a custom parameter, such as WinGet's without `Scope` and `--scope` when `Elevation` is `NonElevated`, does not make the request unreadable;
+- its manager's reading leaves its scope unknown other than through a custom parameter and its `Elevation` is `Elevated`, whatever its `Scope` member, as for an Uninstall through `PowerShell`, because the command cannot say that it acts machine-wide, so the run as administrator may work for the user alone; a scope that a manager's reading leaves unknown other than through a custom parameter does not make a `NonElevated` request unreadable, as for WinGet without `Scope` and `--scope`;
 - its `Package.Version` is present and the broker cannot pin a version through its manager ([§managers](#managers));
 - it is through `Winget` or `Dotnet` and its `Package.Id` starts with `-`, so that the manager never reads the id as an option;
 - a custom parameter, `OptIns.InstallerArguments.Arguments`, `Package.Id` or `Source.Name` contains U+0000, U+000A or U+000D, which the broker cannot pass to a manager;
@@ -676,7 +676,8 @@ The architecture is always `Neutral`.
 When `Scope` is absent and `Elevation` is `Elevated`, the broker passes `-Scope AllUsers` on an Install or Update, and under `PowerShell7` on an Uninstall as well, so the scope is `Machine`.
 Under `PowerShell7`, when `Scope` is present, the broker passes `-Scope AllUsers` for `Machine` or `-Scope CurrentUser` for `User` to `Uninstall-PSResource`, so the scope of an Uninstall is `Scope`.
 Under `PowerShell7`, when `Scope` is absent and `Elevation` is `NonElevated`, the broker passes no `-Scope` to `Uninstall-PSResource`, so the command names no scope and the scope of an Uninstall is unknown.
-Under `PowerShell`, the scope of an Uninstall is unknown, because `Uninstall-Module` takes no scope, so the command names none.
+Under `PowerShell`, the scope of an Uninstall is unknown whatever its `Scope` member, because `Uninstall-Module` takes no scope, so the command cannot say that it removes the machine-wide copy of a module.
+So every `Elevated` Uninstall under `PowerShell` is unreadable ([§reading](#reading)); `PowerShell7` can remove a machine-wide module, because its Uninstall passes `-Scope`.
 
 <a id="install-location"></a>
 ### Install location check
