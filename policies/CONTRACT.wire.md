@@ -108,7 +108,9 @@ The broker ignores `Content-Type` on a request to an endpoint without a request 
 Every response defined here has the media type `application/json` and the HTTP status that [§errors](#errors) gives its error code, or 200 when it is not an error response.
 The broker may close a connection without a response when the request header is not complete 5 seconds after the connection opened, or when the exchange is not complete 30 seconds after it opened.
 While the broker serves other connections, it may have no pipe instance listening, so that opening the pipe fails with `ERROR_PIPE_BUSY`, or it may answer a request with `BrokerBusy`, except as [§bypass](#bypass) states ([§errors](#errors)).
-In either case the client may send the request again, after waiting for an instance with `WaitNamedPipe` when opening the pipe failed.
+The broker may also close a connection without reading it and without a response while it serves as many connections as it allows and reads or answers as many further ones as it allows, both implementation-defined.
+The broker starts and changes nothing for a connection it closes so, and the close can meet any request, including a bypass request whose token the broker holds ([§bypass](#bypass)), because the broker has not read the header that carries the token.
+In each of these cases the client may send the request again, after waiting for an instance with `WaitNamedPipe` when opening the pipe failed.
 
 <a id="endpoints"></a>
 ### Endpoints
@@ -410,6 +412,7 @@ A bypass token authorizes a bypass request when the broker holds it, the request
 In a bypass request, `RequestId` is the one the token binds, which the Agent chooses rather than the owner.
 No response and no event channel frame carries a bypass token.
 A bypass request with exactly one `X-Devolutions-Bypass-Token` header whose field value is a token the broker holds is `BrokerBusy` only while the broker serves another bypass request with exactly one such header and the same field value, so that each token the broker holds needs at most one connection beyond those the broker allows.
+This limits the `BrokerBusy` response only: the broker may still close the connection of such a request without a response as [§transport](#transport) states.
 The outcomes of a bypass request, in the order of [§errors](#errors) item 8, are:
 
 1. the replayed bypass response, when the request has exactly one `X-Devolutions-Bypass-Token` header and the broker holds an operation started for a bypass request of the same owner whose header carried the same token, with an equal body and the same `RequestId`;
