@@ -2754,7 +2754,7 @@
     {
       "name": "read-scope-unknown-matches-deny",
       "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
-      "note": "Winget's scope is unknown when neither Scope nor --scope sets it (§manager-winget); an unknown property matches a Deny rule's selection. Control: read-scope-known-user-not-denied.",
+      "note": "Winget's scope is unknown when Scope is absent, no custom parameter names --scope and Elevation is NonElevated (§manager-winget); an unknown property matches a Deny rule's selection. Control: read-scope-known-user-not-denied.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -3372,7 +3372,7 @@
     {
       "name": "read-scope-unknown-powershell-uninstall-nonelevated",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "The scope of a PowerShell Uninstall is unknown without a custom parameter (§manager-powershell), which keeps a NonElevated request readable.",
+      "note": "The scope of a PowerShell Uninstall is unknown without a custom parameter (§manager-powershell), which keeps a NonElevated request readable. Control for read-powershell-scope-uninstall-absent-elevated.",
       "request": {
         "Operation": "Uninstall",
         "Manager": "PowerShell",

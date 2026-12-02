@@ -6518,7 +6518,7 @@
     {
       "name": "read-powershell-scope-uninstall-machine",
       "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
-      "note": "The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, while an unknown one matches none (§applicability), so only the catch-all applies to it.",
+      "note": "The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, while an unknown one matches none (§applicability), so only the catch-all applies to it. Control for read-powershell-scope-uninstall-absent-elevated.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -6650,7 +6650,7 @@
     {
       "name": "read-powershell7-scope-uninstall-absent",
       "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
-      "note": "The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, while an unknown one matches none (§applicability), so only the catch-all applies to it.",
+      "note": "The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, while an unknown one matches none (§applicability), so only the catch-all applies to it. Control for read-powershell7-scope-uninstall-absent-elevated.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -7052,8 +7052,8 @@
     },
     {
       "name": "read-powershell-scope-install-absent-elevated",
-      "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "PowerShell's scope is User when Scope is absent (§managers), and a User scope with Elevation Elevated is unreadable whatever its operation (§reading). Controls: read-powershell-scope-install-absent, which is NonElevated, and read-powershell-scope-install-machine, which has Scope Machine.",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "With Scope absent and Elevation Elevated the broker passes -Scope AllUsers on an Install, so the scope is Machine (§manager-powershell). The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, so allow-machine applies and allow-user does not. Controls: read-powershell-scope-install-absent, which is NonElevated and has the scope User, and read-powershell-scope-install-machine, which has Scope Machine.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -7171,9 +7171,16 @@
         "Elevation": "Elevated"
       },
       "expect": {
-        "outcome": "Deny",
-        "check": "UnreadableRequest",
-        "rules": [],
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-machine"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
         "optIns": [],
         "audited": false
       }
@@ -7451,8 +7458,8 @@
     },
     {
       "name": "read-powershell-scope-update-absent-elevated",
-      "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "PowerShell's scope is User when Scope is absent (§managers), and a User scope with Elevation Elevated is unreadable whatever its operation (§reading). Controls: read-powershell-scope-update-absent, which is NonElevated, and read-powershell-scope-update-machine, which has Scope Machine.",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "With Scope absent and Elevation Elevated the broker passes -Scope AllUsers on an Update, so the scope is Machine (§manager-powershell). The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, so allow-machine applies and allow-user does not. Controls: read-powershell-scope-update-absent, which is NonElevated and has the scope User, and read-powershell-scope-update-machine, which has Scope Machine.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -7570,9 +7577,16 @@
         "Elevation": "Elevated"
       },
       "expect": {
-        "outcome": "Deny",
-        "check": "UnreadableRequest",
-        "rules": [],
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-machine"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
         "optIns": [],
         "audited": false
       }
@@ -7850,8 +7864,8 @@
     },
     {
       "name": "read-powershell7-scope-install-absent-elevated",
-      "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "PowerShell7's scope is User when Scope is absent (§managers), and a User scope with Elevation Elevated is unreadable whatever its operation (§reading). Controls: read-powershell7-scope-install-absent, which is NonElevated, and read-powershell7-scope-install-machine, which has Scope Machine.",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "With Scope absent and Elevation Elevated the broker passes -Scope AllUsers on an Install, so the scope is Machine (§manager-powershell). The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, so allow-machine applies and allow-user does not. Controls: read-powershell7-scope-install-absent, which is NonElevated and has the scope User, and read-powershell7-scope-install-machine, which has Scope Machine.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -7969,9 +7983,16 @@
         "Elevation": "Elevated"
       },
       "expect": {
-        "outcome": "Deny",
-        "check": "UnreadableRequest",
-        "rules": [],
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-machine"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
         "optIns": [],
         "audited": false
       }
@@ -8113,8 +8134,8 @@
     },
     {
       "name": "read-powershell7-scope-update-absent-elevated",
-      "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "PowerShell7's scope is User when Scope is absent (§managers), and a User scope with Elevation Elevated is unreadable whatever its operation (§reading). Controls: read-powershell7-scope-update-absent, which is NonElevated, and read-powershell7-scope-update-machine, which has Scope Machine.",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "With Scope absent and Elevation Elevated the broker passes -Scope AllUsers on an Update, so the scope is Machine (§manager-powershell). The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, so allow-machine applies and allow-user does not. Controls: read-powershell7-scope-update-absent, which is NonElevated and has the scope User, and read-powershell7-scope-update-machine, which has Scope Machine.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -8232,9 +8253,409 @@
         "Elevation": "Elevated"
       },
       "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-machine"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-scope-uninstall-absent-elevated",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "Uninstall-Module takes no scope, so the scope of a PowerShell Uninstall is unknown (§manager-powershell), and an unknown scope without a custom parameter makes a request with Scope absent and Elevation Elevated unreadable (§reading). Controls: read-scope-unknown-powershell-uninstall-nonelevated, which is NonElevated, and read-powershell-scope-uninstall-machine, which has Scope Machine; both are readable.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
         "outcome": "Deny",
         "check": "UnreadableRequest",
         "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell7-scope-uninstall-absent-elevated",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "With Scope absent and Elevation Elevated the broker passes -Scope AllUsers on a PowerShell7 Uninstall, so the scope is Machine (§manager-powershell). The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, so allow-machine applies and allow-user does not. Controls: read-powershell7-scope-uninstall-absent, which is NonElevated and has an unknown scope, and read-powershell7-scope-uninstall-machine, which has Scope Machine.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "PowerShell7",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-machine"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell7-scope-uninstall-machine",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "The broker passes -Scope AllUsers on a PowerShell7 Uninstall only when Scope is absent, so the scope of this Uninstall is unknown (§manager-powershell), and the request stays readable because it has a Scope member (§reading). The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, while an unknown one matches none (§applicability), so only the catch-all applies to it. Control: read-powershell7-scope-uninstall-absent-elevated, which has no Scope and the scope Machine.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "PowerShell7",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine"
+        },
+        "Scope": "Machine",
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-any"
+          }
+        ],
         "optIns": [],
         "audited": false
       }
