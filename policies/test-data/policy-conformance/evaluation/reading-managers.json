@@ -8270,7 +8270,7 @@
     {
       "name": "read-powershell-scope-uninstall-absent-elevated",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "Uninstall-Module takes no scope, so the scope of a PowerShell Uninstall is unknown (§manager-powershell), and an unknown scope without a custom parameter makes a request with Scope absent and Elevation Elevated unreadable (§reading). Controls: read-scope-unknown-powershell-uninstall-nonelevated, which is NonElevated, and read-powershell-scope-uninstall-machine, which has Scope Machine; both are readable.",
+      "note": "Uninstall-Module takes no scope, so the scope of a PowerShell Uninstall is unknown (§manager-powershell), and an unknown scope without a custom parameter makes a request with Scope absent and Elevation Elevated unreadable (§reading). Controls: read-powershell-scope-uninstall-absent, which is NonElevated, and read-powershell-scope-uninstall-machine, which has Scope Machine; both are readable.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -8390,6 +8390,137 @@
         "outcome": "Deny",
         "check": "UnreadableRequest",
         "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-scope-uninstall-absent",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "The scope of a PowerShell Uninstall is unknown (§manager-powershell), and Elevation is NonElevated, so the request is readable. The observer has one Allow rule per value and a catch-all; an unknown property matches no value rule (§applicability), so only the catch-all applies. Control for read-powershell-scope-uninstall-absent-elevated.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-any"
+          }
+        ],
         "optIns": [],
         "audited": false
       }
