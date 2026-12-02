@@ -59,7 +59,8 @@ public sealed class DocumentConformanceTests(ITestOutputHelper output)
             }
         }
 
-        List<string> actual = Sorted(PolicyReader.Read(bytes).Errors.Select(Describe));
+        PolicyReadResult result = PolicyReader.Read(bytes);
+        List<string> actual = Sorted(result.Errors.Select(Describe));
 
         if (!testCase.TryGetProperty("expect", out JsonElement expect) || expect.ValueKind != JsonValueKind.Object)
         {
@@ -67,6 +68,12 @@ public sealed class DocumentConformanceTests(ITestOutputHelper output)
         }
 
         Dictionary<string, JsonElement> members = expect.EnumerateObject().ToDictionary(static p => p.Name, static p => p.Value);
+
+        // A valid document gives a policy and no errors, and an invalid one gives errors and no policy, whatever the expectation.
+        if ((result.Policy is null) != (result.Errors.Count > 0))
+        {
+            return $"the reader gave {(result.Policy is null ? "no policy" : "a policy")} and the errors {Format(actual)}";
+        }
 
         if (members.Count == 1 && members.TryGetValue("valid", out JsonElement valid) && valid.ValueKind == JsonValueKind.True)
         {
