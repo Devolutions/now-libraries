@@ -160,7 +160,7 @@ This table is the closed set of error codes.
 
 | Code                    | HTTP status | The request                                                                                        |
 | ----------------------- | ----------- | -------------------------------------------------------------------------------------------------- |
-| `BrokerBusy`            | 503         | arrives while the broker serves as many connections as it allows, which is implementation-defined  |
+| `BrokerBusy`            | 503         | arrives while the broker serves as many connections as it allows, which is implementation-defined, except as [§bypass](#bypass) states for a request that carries a token the broker holds |
 | `UnknownEndpoint`       | 404         | has a method and path that match no endpoint ([§endpoints](#endpoints))                            |
 | `UnsupportedMediaType`  | 415         | has no `application/json` content type ([§transport](#transport))                                  |
 | `Unauthenticated`       | 401         | comes from a client process the broker does not authenticate ([§authentication](#authentication)) |
@@ -334,7 +334,7 @@ The evaluation response has these members.
 | `Policy`      | the identity of the policy that decided ([§policy-identity](#policy-identity)) |
 | `EvaluatedAt` | the evaluation time, a timestamp                                               |
 
-An evaluation response means that an execution request at that time, with a `RequestId` the broker does not hold, would start an operation exactly when its `Outcome` is `Allow`; it reserves nothing, and a later execution request is evaluated again.
+An evaluation response means that an execution request at that time, with a `RequestId` the broker does not hold, would start an operation exactly when its `Outcome` is `Allow`, unless that request is `BrokerBusy` or, its body being larger by its `RequestId`, `RequestTooLarge`; it reserves nothing, and a later execution request is evaluated again.
 
 <a id="not-runnable"></a>
 ### Not runnable
@@ -386,8 +386,9 @@ Once the broker no longer holds it, including after the broker restarts, the sam
 
 The broker, which Devolutions Agent hosts, starts no operation for a request that names the Agent as a package to uninstall: no policy and no bypass token lets a protected uninstall start one.
 A request removes a package when its `Operation` is `Uninstall`, or when its `OptIns` has `UninstallPrevious`, which has the manager uninstall the installed version ([CONTRACT.policy.md §opt-ins](CONTRACT.policy.md#opt-ins)).
-A protected uninstall is an evaluation request, an execution request or a bypass request that removes a package and either names Devolutions Agent, or arrives while the broker cannot read the product code of the installed Devolutions Agent, so that the broker cannot verify that the request does not name it.
+A protected uninstall is an evaluation request, an execution request or a bypass request that removes a package and either names Devolutions Agent, or has the `Manager` `Winget` and arrives while the broker cannot read the product code of the installed Devolutions Agent, so that the broker cannot verify that its `Package.Id` does not contain it.
 A request names Devolutions Agent when its `Manager` and `Package.Id` are `Winget` and `Devolutions.Agent`, or `Chocolatey` and `devo-agent`, comparing `Package.Id` ignoring ASCII case after removing its text from its first `#` and then its text from its last `@`, or when its `Manager` is `Winget` and its `Package.Id` contains the product code of the installed Devolutions Agent in hyphenated form, ignoring ASCII case.
+When no Devolutions Agent is installed from its MSI package, there is no product code: the broker reads that there is none, which is not a failure to read it, and no `Package.Id` contains one.
 An Install or Update that names Devolutions Agent and has no `UninstallPrevious` is not a protected uninstall.
 [§evaluate](#evaluate), [§execute](#execute) and [§bypass](#bypass) give where `ProtectedPackage` falls among their outcomes.
 
@@ -408,6 +409,7 @@ A restart of the broker discards every token, and the broker may discard one ear
 A bypass token authorizes a bypass request when the broker holds it, the request has exactly one `X-Devolutions-Bypass-Token` header and that header's field value ([RFC 9110 §5.5][rfc9110-field-values]) is the token with exact characters, the request's body is equal to the bound request ([§equal-requests](#equal-requests)) with the same `RequestId`, and the SID of the request's owner is the bound user's.
 In a bypass request, `RequestId` is the one the token binds, which the Agent chooses rather than the owner.
 No response and no event channel frame carries a bypass token.
+A bypass request with exactly one `X-Devolutions-Bypass-Token` header whose field value is a token the broker holds is `BrokerBusy` only while the broker serves another request that carries the same token: the client can send a refused request again only until the broker discards the token, and one token adds at most one connection to those the broker serves.
 The outcomes of a bypass request, in the order of [§errors](#errors) item 8, are:
 
 1. the replayed bypass response, when the request has exactly one `X-Devolutions-Bypass-Token` header and the broker holds an operation started for a bypass request of the same owner whose header carried the same token, with an equal body and the same `RequestId`;
@@ -427,7 +429,9 @@ The bypass response has these members.
 For the bypass response, the broker uses up the token and starts one operation for the request before writing the response, and the operation's owner is the request's owner.
 The broker runs every process of the operation with a token of the bound user that is elevated exactly when `Elevation` is `Elevated`; when it cannot, the operation runs no step and ends `Failed`.
 A used-up token never authorizes a request again, even when its operation fails or the response is lost.
-The broker remembers a used-up token until 60 seconds after the Agent gave it, and does not hold a token that the Agent gives again while the broker remembers it; a token with the same characters that the Agent gives after that is a new token to the broker.
+The broker remembers a used-up token until 60 seconds after the Agent gave it, and does not hold a token that the Agent gives again while the broker remembers it.
+After that the broker cannot tell a used-up token from one it was never given, so the rule that a token starts at most one operation relies on the Agent giving each token once, which belongs to the Agent's contract ([CONTRACT.package-management.md][agent-contract]).
+A token the Agent gives again after that is held as one never given, except that, while the broker holds the operation that token started, it may treat the token as the used-up one and not hold it.
 A bypass request that starts no operation does not use up its token, and its response says nothing about any other request with the same token: `BypassTokenRejected` does not tell whether another request used the token up, and `BrokerBusy`, for which the broker reads none of the body, does not tell whether an earlier request did.
 A replayed bypass response has the `OperationId` and `EventPipe` of the response to the request that started the operation, and the operation's current `Status`; the broker starts nothing for it.
 When several bypass requests with one token arrive together, the broker starts at most one operation for them, every response to them that carries an `OperationId` carries that operation's, and each of them that has the owner, body and `RequestId` of the one that started it gets the bypass response or the replayed bypass response.
@@ -631,6 +635,8 @@ A policy error is an object with these members, reporting one error of [CONTRACT
 | `Code`    | an error code from that section                                        |
 | `Pointer` | the error's location, a [JSON Pointer][rfc6901] string, possibly empty |
 
+A list of policy errors may hold one error, with the same `Code` and `Pointer`, more than once, as a reader may report it more than once ([CONTRACT.policy.md §errors](CONTRACT.policy.md#errors)).
+
 <a id="validation"></a>
 ## Policy validation
 
@@ -674,6 +680,7 @@ A package request evaluated after the response is evaluated against the new poli
 When several replacement requests with the same `ExpectedStoreToken` arrive together, at most one of them succeeds, and no other writes the policy file.
 A client that does not know the outcome of a replacement reads the policy management state: a `Document` equal to the one it sent shows that its replacement, or one with the same document, succeeded.
 
+[agent-contract]: https://github.com/Devolutions/devolutions-gateway/blob/master/crates/agent-channel-proto/CONTRACT.package-management.md
 [rfc6901]: https://www.rfc-editor.org/rfc/rfc6901
 [rfc8259]: https://www.rfc-editor.org/rfc/rfc8259
 [rfc9110-field-values]: https://www.rfc-editor.org/rfc/rfc9110#section-5.5
