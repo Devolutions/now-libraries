@@ -106,17 +106,20 @@ pub(crate) fn read(request: &Request) -> Result<ReadRequest, Unreadable> {
         && !matches!(manager, Manager::Scoop | Manager::Vcpkg)
         && version.is_none();
 
-    let scope = read_scope(manager, operation, request.scope, &parameters);
+    let scope = read_scope(manager, operation, request.scope, request.elevation, &parameters);
     let architecture = read_architecture(manager, request.package.architecture, source_name, &parameters);
 
     // A request that acts machine-wide without saying so in `Scope` is unreadable when it runs non-elevated, and one that works for the user alone without saying so is unreadable when it runs elevated.
     // A request whose scope a custom parameter makes unknown may do either, so it is unreadable under both elevations.
+    // An elevated request without `Scope` whose scope its reading leaves unknown other than through a custom parameter may work for the user alone.
     let scope_contradicts_elevation = match request.elevation {
         Elevation::NonElevated => scope == Some(Scope::Machine),
         Elevation::Elevated => scope == Some(Scope::User),
     };
     let scope_unknown_by_parameter = !parameters.scopes.is_empty() && scope.is_none();
-    if scope_contradicts_elevation || scope_unknown_by_parameter {
+    let scope_unknown_while_elevated_without_member =
+        scope.is_none() && request.scope.is_none() && request.elevation == Elevation::Elevated;
+    if scope_contradicts_elevation || scope_unknown_by_parameter || scope_unknown_while_elevated_without_member {
         return Err(Unreadable);
     }
 
@@ -941,21 +944,34 @@ fn concrete_version(
     resolved_exactly.then(|| version.to_owned())
 }
 
-/// Returns the scope, or `None` when it is unknown.
+/// Returns the scope, or `None` when it is unknown ([§managers], [§manager-winget], [§manager-powershell]).
+///
+/// [§managers]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#managers
+/// [§manager-winget]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#manager-winget
+/// [§manager-powershell]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#manager-powershell
 fn read_scope(
     manager: Manager,
     operation: Operation,
     requested: Option<Scope>,
+    elevation: Elevation,
     parameters: &ParameterEffects,
 ) -> Option<Scope> {
+    // Under WinGet, and under PowerShell except for an Uninstall through `Uninstall-Module`, the broker makes the command of an elevated request without `Scope` machine-wide.
+    let elevated_without_member = requested.is_none() && elevation == Elevation::Elevated;
+
     match manager {
         Manager::Winget => {
             let mut settings = requested.map(Some).into_iter().chain(parameters.scopes.iter().copied());
             match (settings.next(), settings.next()) {
                 (Some(scope), None) => scope,
+                // The broker passes `--scope machine` when no custom parameter names the long option `--scope`.
+                (None, _) if elevated_without_member => Some(Scope::Machine),
                 _ => None,
             }
         }
+        // The broker passes `-Scope AllUsers`, which `Uninstall-Module` does not take.
+        Manager::PowerShell if elevated_without_member && operation != Operation::Uninstall => Some(Scope::Machine),
+        Manager::PowerShell7 if elevated_without_member => Some(Scope::Machine),
         Manager::Pip | Manager::PowerShell | Manager::PowerShell7 if operation == Operation::Uninstall => None,
         Manager::Chocolatey => Some(requested.unwrap_or(Scope::Machine)),
         _ => Some(requested.unwrap_or(Scope::User)),

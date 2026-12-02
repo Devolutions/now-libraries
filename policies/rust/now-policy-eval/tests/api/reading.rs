@@ -618,6 +618,9 @@ fn known_scopes(#[case] subject: Request, #[case] scope: &str) {
 #[case::pip_uninstall(with(request("Uninstall", "Pip", "pip", "requests"), |r| r.scope = Some(Scope::User)))]
 #[case::powershell_uninstall(request("Uninstall", "PowerShell", "PSGallery", "Pester"))]
 #[case::powershell7_uninstall(request("Uninstall", "PowerShell7", "PSGallery", "Pester"))]
+// oracle: contract policies/CONTRACT.policy.md §manager-powershell
+// oracle: contract policies/CONTRACT.policy.md §applicability
+#[case::powershell_uninstall_elevated_with_machine_scope(elevated(with(request("Uninstall", "PowerShell", "PSGallery", "Pester"), |r| r.scope = Some(Scope::Machine))))]
 fn unknown_scopes(#[case] subject: Request) {
     assert_eq!(
         check_selecting(r#""Scopes":["User","Machine"]"#, &subject),
@@ -649,10 +652,11 @@ fn scope_that_may_be_machine_without_elevation_is_unreadable(#[case] subject: Re
 #[case::scope_option_and_field(elevated(with_parameters(with(winget_install(), |r| r.scope = Some(Scope::Machine)), &["--scope", "machine"])))]
 // oracle: contract policies/CONTRACT.policy.md §reading
 // oracle: contract policies/CONTRACT.policy.md §managers
-#[case::powershell_default_user(elevated(install("PowerShell", "PSGallery", "Pester", "5.0")))]
-#[case::powershell7_update_default_user(elevated(with(install("PowerShell7", "PSGallery", "Pester", "5.0"), |r| r.operation = Operation::Update)))]
 #[case::dotnet_default_user(elevated(install("Dotnet", "nuget.org", "dotnet-ef", "8.0.0")))]
 #[case::dotnet_uninstall_default_user(elevated(request("Uninstall", "Dotnet", "nuget.org", "dotnet-ef")))]
+// oracle: contract policies/CONTRACT.policy.md §reading
+// oracle: contract policies/CONTRACT.policy.md §manager-powershell
+#[case::powershell_uninstall_without_scope(elevated(request("Uninstall", "PowerShell", "PSGallery", "Pester")))]
 fn scope_that_may_be_user_while_elevated_is_unreadable(#[case] subject: Request) {
     assert_eq!(check_of(GRANT_ALL, &subject), Check::UnreadableRequest);
 }
@@ -665,6 +669,21 @@ fn scope_that_may_be_user_while_elevated_is_unreadable(#[case] subject: Request)
 #[case::winget_option(elevated(with_parameters(winget_install(), &["--scope", "machine"])))]
 fn machine_scope_while_elevated_is_readable(#[case] subject: Request) {
     assert_eq!(check_of(GRANT_ALL, &subject), Check::AllowRules);
+}
+
+#[rstest]
+// oracle: contract policies/CONTRACT.policy.md §manager-winget
+#[case::winget_install(elevated(winget_install()))]
+#[case::winget_uninstall(elevated(request("Uninstall", "Winget", "winget", "Contoso.Tool")))]
+#[case::winget_scope_text_after_end_of_options(elevated(with_parameters(winget_install(), &["--", "--scope", "user"])))]
+// oracle: contract policies/CONTRACT.policy.md §manager-powershell
+#[case::powershell_install(elevated(install("PowerShell", "PSGallery", "Pester", "5.0")))]
+#[case::powershell_update(elevated(with(install("PowerShell", "PSGallery", "Pester", "5.0"), |r| r.operation = Operation::Update)))]
+#[case::powershell7_install(elevated(install("PowerShell7", "PSGallery", "Pester", "5.0")))]
+#[case::powershell7_update(elevated(with(install("PowerShell7", "PSGallery", "Pester", "5.0"), |r| r.operation = Operation::Update)))]
+#[case::powershell7_uninstall(elevated(request("Uninstall", "PowerShell7", "PSGallery", "Pester")))]
+fn elevated_request_without_scope_is_machine_where_the_broker_names_the_scope(#[case] subject: Request) {
+    assert_eq!(check_selecting(r#""Scopes":["Machine"]"#, &subject), Check::AllowRules);
 }
 
 #[rstest]

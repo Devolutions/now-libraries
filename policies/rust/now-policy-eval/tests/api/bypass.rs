@@ -43,6 +43,12 @@ const UNREADABLE: Result<BypassReading, BadRequest> = Ok(BypassReading::Unreadab
 // The rule on elevated requests concerns only requests without `Source`.
 #[case::powershell7_install_elevated(elevated(with(request("Install", "PowerShell7", "PSGallery", "Pester"), |r| r.scope = Some(Scope::Machine))), "PSGallery")]
 // oracle: contract policies/CONTRACT.wire.md §bypass-reading
+// oracle: contract policies/CONTRACT.policy.md §manager-powershell
+#[case::powershell_install_elevated_without_scope(
+    elevated(request("Install", "PowerShell", "PSGallery", "Pester")),
+    "PSGallery"
+)]
+// oracle: contract policies/CONTRACT.wire.md §bypass-reading
 // oracle: contract policies/CONTRACT.policy.md §managers
 // A reading that names the only source name compares `Source.Name` with it ignoring ASCII case.
 #[case::npm_source_name_in_another_case(request("Install", "Npm", "NPM", "left-pad"), "NPM")]
@@ -66,10 +72,6 @@ fn bypass_request_with_source_is_read_with_its_own(#[case] subject: Request, #[c
 // oracle: contract policies/CONTRACT.wire.md §bypass-reading
 // oracle: contract policies/CONTRACT.policy.md §managers
 #[case::manager_without_command(request("Install", "Apt", "main", "git"))]
-// oracle: contract policies/CONTRACT.wire.md §bypass-reading
-// oracle: contract policies/CONTRACT.policy.md §reading
-// oracle: contract policies/CONTRACT.policy.md §managers
-#[case::powershell_default_user_scope_elevated(elevated(request("Install", "PowerShell", "PSGallery", "Pester")))]
 fn bypass_request_with_source_is_unreadable_when_its_package_request_is(#[case] subject: Request) {
     assert_eq!(read_bypass(&subject), UNREADABLE);
 }
@@ -166,6 +168,10 @@ fn bypass_install_or_update_without_source_that_runs_elevated_is_unreadable(
 // oracle: contract policies/CONTRACT.wire.md §bypass-reading
 // oracle: contract policies/CONTRACT.policy.md §managers
 #[case::manager_without_command(without_source("Uninstall", "Apt", "git"))]
+// oracle: contract policies/CONTRACT.wire.md §bypass-reading
+// oracle: contract policies/CONTRACT.policy.md §reading
+// oracle: contract policies/CONTRACT.policy.md §manager-powershell
+#[case::powershell_uninstall_elevated_without_scope(elevated(without_source("Uninstall", "PowerShell", "Pester")))]
 fn bypass_request_without_source_is_unreadable_when_a_case_on_its_other_members_holds(#[case] subject: Request) {
     assert_eq!(read_bypass(&subject), UNREADABLE);
 }
