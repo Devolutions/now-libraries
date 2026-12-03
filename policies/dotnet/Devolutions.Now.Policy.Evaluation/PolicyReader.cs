@@ -645,7 +645,7 @@ public static class PolicyReader
     private static int? ParseRevision(string spelling)
     {
         // The reader accepts no leading zero in the integer part of a number other than 0, so a longer spelling of digits is a larger number.
-        if (spelling.Length is 0 or > 10 || !spelling.All(static c => c is >= '0' and <= '9'))
+        if (spelling.Length is 0 or > 10 || !spelling.All(Ascii.IsDigit))
         {
             return null;
         }

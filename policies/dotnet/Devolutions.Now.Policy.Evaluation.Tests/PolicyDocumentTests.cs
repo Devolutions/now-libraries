@@ -11,8 +11,7 @@ public sealed class PolicyDocumentTests
 
     private const string Metadata = RequestFixtures.Metadata;
 
-    private static string Document(string trustedSources, string rules) =>
-        $$"""{"PolicyFormatVersion":"2.0.0","Metadata":{{Metadata}},"TrustedSources":{{trustedSources}},"Rules":{{rules}}}""";
+    private static string Document(string trustedSources, string rules) => Envelope(trustedSources: trustedSources, rules: rules);
 
     // The helpers below write a version 2.0.0 document from the part a case changes, and the minimal document for the rest.
     private static string Envelope(string metadata = Metadata, string trustedSources = "[]", string rules = "[]", string? enforcement = null)

@@ -87,10 +87,8 @@ public sealed class TextTests
 
     // oracle: mutant; a matcher whose allocation grows with the pattern instead of the value lets a pattern within the document size limit cost hundreds of megabytes per request.
     // The patterns hold a million characters, and the bound is far below the size of any array of that length.
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void MatchingAllocatesInProportionToTheValueNotThePattern(bool ignoreCase)
+    [Fact]
+    public void MatchingAllocatesInProportionToTheValueNotThePattern()
     {
         string[] patterns =
         [
@@ -100,17 +98,20 @@ public sealed class TextTests
             "*b*" + new string('a', 1_000_000),
         ];
         const string Value = "abc";
+        (string Name, Func<string, string, bool> Match)[] matchers = [("exact", Text.PatternMatchesExact), ("ignoring case", Text.PatternMatchesIgnoreCase)];
 
         foreach (string pattern in patterns)
         {
-            Text.PatternMatchesExact(pattern, Value);
-            Text.PatternMatchesIgnoreCase(pattern, Value);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            bool matched = ignoreCase ? Text.PatternMatchesIgnoreCase(pattern, Value) : Text.PatternMatchesExact(pattern, Value);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            foreach ((string name, Func<string, string, bool> match) in matchers)
+            {
+                match(pattern, Value);
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                bool matched = match(pattern, Value);
+                long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-            Assert.Equal(pattern.All(static c => c == '*'), matched);
-            Assert.True(allocated < 64 * 1024, $"allocated {allocated} bytes for pattern {Array.IndexOf(patterns, pattern)}");
+                Assert.Equal(pattern.All(static c => c == '*'), matched);
+                Assert.True(allocated < 64 * 1024, $"allocated {allocated} bytes matching {name} for pattern {Array.IndexOf(patterns, pattern)}");
+            }
         }
     }
 
