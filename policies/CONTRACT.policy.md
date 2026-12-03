@@ -672,8 +672,11 @@ A source name that is not a plain source name, or a `Package.Id` that contains `
 An identifier names itself and selects no version, because the broker passes it whole as the value of `-Name`.
 Under `PowerShell`, `Update-Module` updates a module from the repository recorded when it was installed, so the broker checks that record ([§managers](#managers)); under `PowerShell7`, the broker passes `Source.Name` as `-Repository` to `Update-PSResource`, which searches only that repository.
 Under `PowerShell7`, a `Package.Version` may also contain `[`, `]`, `(`, `)`, `,`, `*` and spaces.
+An Install or Update under `PowerShell7` whose `Elevation` is `Elevated` is unreadable, because PSResourceGet resolves a repository name only through the registrations in the user's profile, which the user's non-elevated processes can change, and the broker cannot give it other registrations.
+The broker runs an `Elevated` Install or Update under `PowerShell` with a repository store that only administrators can change, which PowerShellGet uses in place of the registrations in the user's profile and in which the only registration is the `PSGallery` that PowerShellGet creates by itself, so the user's non-elevated processes cannot change where a repository name of that run points.
+So an Install or Update under `PowerShell` whose `Elevation` is `Elevated` is unreadable when its `Source.Name` does not equal `PSGallery` ignoring ASCII case, because that store registers no other name.
 The architecture is always `Neutral`.
-When `Scope` is absent and `Elevation` is `Elevated`, the broker passes `-Scope AllUsers` on an Install or Update, and under `PowerShell7` on an Uninstall as well, so the scope is `Machine`.
+When `Scope` is absent and `Elevation` is `Elevated`, the broker passes `-Scope AllUsers` on an Install or Update under `PowerShell` and on an Uninstall under `PowerShell7`, so the scope is `Machine`.
 Under `PowerShell7`, when `Scope` is present, the broker passes `-Scope AllUsers` for `Machine` or `-Scope CurrentUser` for `User` to `Uninstall-PSResource`, so the scope of an Uninstall is `Scope`.
 Under `PowerShell7`, when `Scope` is absent and `Elevation` is `NonElevated`, the broker passes no `-Scope` to `Uninstall-PSResource`, so the command names no scope and the scope of an Uninstall is unknown.
 Under `PowerShell`, the scope of an Uninstall is unknown whatever its `Scope` member, because `Uninstall-Module` takes no scope, so the command cannot say that it removes the machine-wide copy of a module.
