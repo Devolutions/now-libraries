@@ -100,6 +100,9 @@ A response body is one JSON object, encoded in UTF-8 without a byte order mark.
 The broker writes exactly the members that the response's table lists and whose presence condition holds.
 A client accepts any key order and whitespace, and ignores a response member this contract does not define.
 
+An integer in a request or response body is a JSON number written without a fraction, without an exponent and without a minus sign on zero, so `3.0`, `3e0` and `-0` are not integers.
+A number written in one of these ways is outside the domain of a member whose value is an integer.
+
 <a id="transport"></a>
 ## Transport
 
