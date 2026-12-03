@@ -10256,7 +10256,118 @@
     {
       "name": "read-winget-scope-user-update",
       "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
-      "note": "'--scope user' with Elevation NonElevated is readable. Control for read-winget-scope-user-elevated-update.",
+      "note": "The observer has one Allow rule per value and a catch-all; the scope User makes allow-user apply and allow-machine not, while an unknown scope would match neither (§applicability), so the decision names allow-user and allow-any. '--scope user' with Elevation NonElevated is readable. Control for read-winget-scope-user-elevated-update.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {},
+            "Grants": {
+              "CustomParameters": {
+                "Patterns": [
+                  "*"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "request": {
         "Operation": "Update",
         "Manager": "Winget",
@@ -10282,7 +10393,10 @@
         "check": "AllowRules",
         "rules": [
           {
-            "id": "allow-all"
+            "id": "allow-user"
+          },
+          {
+            "id": "allow-any"
           }
         ],
         "optIns": [],
@@ -10292,7 +10406,118 @@
     {
       "name": "read-winget-scope-user-uninstall",
       "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
-      "note": "'--scope user' with Elevation NonElevated is readable. Control for read-winget-scope-user-elevated-uninstall.",
+      "note": "The observer has one Allow rule per value and a catch-all; the scope User makes allow-user apply and allow-machine not, while an unknown scope would match neither (§applicability), so the decision names allow-user and allow-any. '--scope user' with Elevation NonElevated is readable. Control for read-winget-scope-user-elevated-uninstall.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {},
+            "Grants": {
+              "CustomParameters": {
+                "Patterns": [
+                  "*"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "request": {
         "Operation": "Uninstall",
         "Manager": "Winget",
@@ -10317,7 +10542,10 @@
         "check": "AllowRules",
         "rules": [
           {
-            "id": "allow-all"
+            "id": "allow-user"
+          },
+          {
+            "id": "allow-any"
           }
         ],
         "optIns": [],
@@ -10422,7 +10650,118 @@
     {
       "name": "read-winget-scope-attached-any-case-user",
       "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
-      "note": "'--SCOPE=User' sets the scope to User, because a long option and its value match ignoring ASCII case, and Elevation NonElevated is readable. Control for read-winget-scope-attached-any-case-user-elevated.",
+      "note": "The observer has one Allow rule per value and a catch-all; the scope User makes allow-user apply and allow-machine not, while an unknown scope would match neither (§applicability), so the decision names allow-user and allow-any. '--SCOPE=User' sets the scope to User, because a long option and its value match ignoring ASCII case, and Elevation NonElevated is readable. Control for read-winget-scope-attached-any-case-user-elevated.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {},
+            "Grants": {
+              "CustomParameters": {
+                "Patterns": [
+                  "*"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "request": {
         "Operation": "Install",
         "Manager": "Winget",
@@ -10447,7 +10786,10 @@
         "check": "AllowRules",
         "rules": [
           {
-            "id": "allow-all"
+            "id": "allow-user"
+          },
+          {
+            "id": "allow-any"
           }
         ],
         "optIns": [],
@@ -12757,7 +13099,7 @@
     },
     {
       "name": "read-winget-scope-field-machine-elevated-missing-value",
-      "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
       "note": "'--scope' as the last custom parameter names the option without a value, which still has its effect and makes the scope unknown (§manager-winget), so the request is unreadable whatever its Elevation (§reading). Control: read-winget-scope-field-machine-elevated-no-effect-parameter, whose custom parameter names no option.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
@@ -13649,7 +13991,7 @@
     },
     {
       "name": "read-winget-scope-field-user-nonelevated-missing-value",
-      "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
       "note": "'--scope' as the last custom parameter names the option without a value, which still has its effect and makes the scope unknown (§manager-winget), so the request is unreadable whatever its Elevation (§reading). Control: read-winget-scope-field-user-nonelevated-no-effect-parameter, whose custom parameter names no option.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
