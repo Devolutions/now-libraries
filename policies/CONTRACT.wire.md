@@ -466,7 +466,7 @@ It is read in the same way, with the `Source.Name` this list gives it, or with n
 - under `Vcpkg`, the request has no `Source.Name`, the broker passes `Package.Id` as it is, so the command uses its triplet, or Vcpkg's default triplet when it has none, and the architecture is unknown;
 - in every other case, the request has no `Source.Name`, and the broker passes no source to the manager, which uses the sources configured for it.
 
-An Install or Update without `Source` whose `Elevation` is `Elevated` is unreadable unless its manager is `Winget` or `Chocolatey`, because a run as administrator uses only sources from machine-wide configuration, and only an administrator can change the sources those two managers are configured with.
+An Install or Update without `Source` whose `Elevation` is `Elevated` is unreadable unless its manager is `Winget` or `Chocolatey`, because a run as administrator uses only sources from machine-wide configuration that only an administrator can change, as the sources that those two managers are configured with are; under `PowerShell` such a run is readable only when its request names `PSGallery` ([CONTRACT.policy.md §manager-powershell](CONTRACT.policy.md#manager-powershell)), which a request without `Source` does not.
 
 <a id="operations"></a>
 ## Operations

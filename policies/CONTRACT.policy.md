@@ -386,6 +386,7 @@ An evaluator given one reports that its input is not well-formed and returns no 
 Each property is the value that the manager's reading ([§managers](#managers)) assigns to the request, which is the value the manager acts on when the broker runs the command, so a change to how the broker builds commands is a change to this contract.
 A manager's reading may leave unknown a property the command fixes, except a scope that the command fixes without a custom parameter, and doing so only resolves that property toward denial ([§applicability](#applicability)).
 That exception holds because such an unknown scope keeps a `NonElevated` request readable when the command acts machine-wide, and makes an `Elevated` request unreadable when the command says that it acts machine-wide.
+It covers a `User` scope as well, so that an Allow rule that selects the `User` scope applies to a `NonElevated` request whose command acts for the user alone.
 A manager's reading may state that the broker makes the command of an `Elevated` request without a `Scope` member machine-wide, as [§manager-winget](#manager-winget) and [§manager-powershell](#manager-powershell) do, so that leaving `Scope` out does not make a run as administrator work for the user alone.
 A value the client sends that the command does not carry has no effect on any property.
 An `OptIns` key makes the request use its opt-in even when the command does not carry what the key asks for, so a decision depends only on the policy and the request, never on what a broker version does with the key.
@@ -511,6 +512,8 @@ An option that takes no value, because its element names other short options or 
 When `Scope` is present, the broker passes `--scope` and `user` for `User` or `machine` for `Machine` as two elements.
 When `Scope` is absent, no custom parameter names the long option `--scope` and `Elevation` is `Elevated`, the broker passes `--scope` and `machine` as two elements; the scope is then `Machine`, and WinGet runs no installer that the package's manifest declares for the user alone.
 When `Scope` is absent, no custom parameter names the long option `--scope` and `Elevation` is `NonElevated`, the broker passes no `--scope` and the scope is unknown.
+When `Scope` is absent and a custom parameter names the long option `--scope`, the broker passes no `--scope` of its own, whatever `Elevation` is, so the scope is read from the custom parameters alone.
+A scope of `User` or `Machine` is the one the command asks WinGet for, not the one an installer acts in: WinGet chooses among a package's installers by the scope that the manifest declares for each, and nothing detects an installer that does not act in the scope its manifest declares.
 
 <a id="manager-scoop"></a>
 #### Scoop
