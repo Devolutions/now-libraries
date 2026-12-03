@@ -160,6 +160,16 @@ fn transport_names_follow_the_contract() {
     assert_eq!(BYPASS_TOKEN_HEADER, "X-Devolutions-Bypass-Token");
 }
 
+#[test]
+fn bypass_token_debug_output_hides_the_token() {
+    let token = BypassToken::parse("secret-token-123").unwrap();
+
+    // oracle: mutant (a derived or partial `Debug` that prints the token or a part of it)
+    assert!(!format!("{token:?}").contains("secret"));
+    // oracle: contract policies/CONTRACT.wire.md §bypass (the header's field value is the token with exact characters)
+    assert_eq!(token.expose(), "secret-token-123");
+}
+
 // The contract says only "an integer", so whether -0 is one is open; the Rust and .NET readers both reject it.
 // The bug: a serde_json change that reads -0 as an integer, so the Rust reader accepts a response the .NET reader rejects.
 #[test]

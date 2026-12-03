@@ -7,6 +7,7 @@
 use core::fmt;
 
 use chrono::{DateTime, Datelike as _, Timelike as _, Utc};
+use secrecy::{ExposeSecret as _, SecretString};
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Error returned when a value is outside the domain the wire contract gives it.
@@ -197,13 +198,53 @@ string_type!(
     EventPipe,
     check_event_pipe
 );
-string_type!(
-    /// A bypass token, which travels in the [`BYPASS_TOKEN_HEADER`](crate::v2::BYPASS_TOKEN_HEADER) header and never in a body ([§bypass]).
-    ///
-    /// [§bypass]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#bypass
-    BypassToken,
-    check_bypass_token
+/// A bypass token, which travels in the [`BYPASS_TOKEN_HEADER`](crate::v2::BYPASS_TOKEN_HEADER) header and never in a body ([§bypass]).
+///
+/// The value is a secret: `Debug` redacts it, there is no `Display`, `Serialize` or `Deserialize`, and the memory holding it is zeroed when it is dropped.
+///
+/// [§bypass]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#bypass
+#[derive(Clone)]
+pub struct BypassToken(
+    // UNTESTED: the token's memory is zeroed on drop, and the type has no `Display`, `Serialize` or `Deserialize`.
+    // No test checks either, and a token that outlives its use in memory or reaches a log or a body leaks an authorization to skip the policy.
+    // When changing this field or the impls below, keep a zeroizing secret type and add none of those traits.
+    SecretString,
 );
+
+impl BypassToken {
+    /// Validates `value` and wraps it.
+    ///
+    /// The error never carries the value.
+    pub fn parse(value: &str) -> Result<Self, ValueError> {
+        check_bypass_token(value).map_err(|reason| ValueError {
+            type_name: "BypassToken",
+            reason,
+        })?;
+        Ok(Self(SecretString::from(value)))
+    }
+
+    /// Returns the token's text, to compare it or to write the header.
+    ///
+    /// Comparing with `==`, here or through [`PartialEq`], takes time that depends on where the texts first differ.
+    pub fn expose(&self) -> &str {
+        self.0.expose_secret()
+    }
+}
+
+impl PartialEq for BypassToken {
+    fn eq(&self, other: &Self) -> bool {
+        self.expose() == other.expose()
+    }
+}
+
+impl Eq for BypassToken {}
+
+impl fmt::Debug for BypassToken {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("BypassToken(<redacted>)")
+    }
+}
+
 string_type!(
     /// A store token, which a client only compares and sends back ([§management-state]).
     ///
