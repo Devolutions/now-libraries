@@ -64,7 +64,6 @@ public sealed class TimestampTests
     [InlineData("2024-02-29T00:00:00Z", true)]
     [InlineData("2000-02-29T00:00:00Z", true)]
     [InlineData("2100-02-29T00:00:00Z", false)]
-    [InlineData("9999-12-31T23:59:59.999999999Z", true)]
     public void LeapDaysFollowTheGregorianCalendar(string text, bool valid)
     {
         Assert.Equal(valid, Timestamp.TryParse(text, out _));

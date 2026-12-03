@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Devolutions.Now.Policy.Evaluation;
 
 /// <summary>A rule a decision names, with its <c>Reason</c> when it has one (§decision).</summary>
@@ -289,7 +291,8 @@ public static class PolicyEvaluator
     /// <summary>Matches <c>Packages</c> patterns against the request's package names (§package-identity).</summary>
     private static Match PackagesMatch(IReadOnlyList<string> patterns, ReadRequest request)
     {
-        string[] canonical = [.. patterns.Select(pattern => string.Join('*', pattern.Split('*').Select(segment => RequestReader.Canonicalize(request.CanonicalForm, segment))))];
+        // No canonical form changes a character across a `*`, so the whole pattern canonicalizes like its segments between stars.
+        string[] canonical = [.. patterns.Select(pattern => RequestReader.Canonicalize(request.CanonicalForm, CollapseStars(pattern)))];
 
         bool allMatch = true;
         bool noneMatch = true;
@@ -319,6 +322,26 @@ public static class PolicyEvaluator
         }
 
         return noneMatch ? Match.No : Match.Unknown;
+    }
+
+    /// <summary>Returns <paramref name="pattern"/> with each run of <c>*</c> replaced by one, which matches the same values; a pattern with no run is returned as it is.</summary>
+    private static string CollapseStars(string pattern)
+    {
+        if (!pattern.Contains("**", StringComparison.Ordinal))
+        {
+            return pattern;
+        }
+
+        StringBuilder collapsed = new();
+        foreach (char c in pattern)
+        {
+            if (c != '*' || collapsed.Length == 0 || collapsed[^1] != '*')
+            {
+                collapsed.Append(c);
+            }
+        }
+
+        return collapsed.ToString();
     }
 
     /// <summary>Matches a version condition against the request's version (§version-condition).</summary>

@@ -57,7 +57,7 @@ public sealed class PolicyPropertyTests
 
                     Decision original = PolicyEvaluator.Evaluate(policy.Parse(), request, time);
                     Decision shuffled = PolicyEvaluator.Evaluate(reordered.Parse(shuffler), request, time);
-                    Assert.Equal(Comparable(original), Comparable(shuffled));
+                    Assert.Equal(WithSortedRules(original), WithSortedRules(shuffled));
                 },
                 iter: Iterations);
 
@@ -145,11 +145,9 @@ public sealed class PolicyPropertyTests
         return (before, after);
     }
 
-    /// <summary>A decision as text with its rules sorted, since reordering may change only the order in which a decision names rules.</summary>
-    private static string Comparable(Decision decision)
-        => $"{decision.Outcome} {decision.Check} audited={decision.Audited} optIns=[{string.Join(',', decision.OptIns)}] rules=["
-            + string.Join(',', decision.Rules.OrderBy(rule => rule.Id, StringComparer.Ordinal).Select(rule => $"{rule.Id}:{rule.Reason}"))
-            + "]";
+    /// <summary>The decision with its rules sorted by id, since reordering may change only the order in which a decision names rules.</summary>
+    private static Decision WithSortedRules(Decision decision)
+        => decision with { Rules = [.. decision.Rules.OrderBy(rule => rule.Id, StringComparer.Ordinal)] };
 
     private static void AssertPolicyOrErrors(byte[] bytes)
     {

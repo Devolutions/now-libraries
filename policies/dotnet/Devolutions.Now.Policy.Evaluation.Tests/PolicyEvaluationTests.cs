@@ -282,6 +282,10 @@ public sealed class PolicyEvaluationTests
         { "Npm scoped alias target", (Req("Install", "Npm", "npm", "ui:@contoso/ui", "1.0.0"), "*ui", Check.AllowRules, Check.DenyRule) },
         { "Pip runs of separators", (Req("Install", "Pip", "pip", "Foo__Bar.baz", "1.0"), "foo-bar_BAZ", Check.AllowRules, Check.DenyRule) },
         { "Pip pattern segments are canonical", (Req("Install", "Pip", "pip", "zope.interface", "1.0"), "Zope_*", Check.AllowRules, Check.DenyRule) },
+        { "Pip separators next to a star", (Req("Install", "Pip", "pip", "zope.interface.common", "1.0"), "Zope_*.COMMON", Check.AllowRules, Check.DenyRule) },
+        { "Pip runs of stars", (Req("Install", "Pip", "pip", "zope.interface", "1.0"), "Zope**_*", Check.AllowRules, Check.DenyRule) },
+        { "Pip separators on both sides of a star stay apart", (Req("Install", "Pip", "pip", "zope.interface", "1.0"), "Zope_*_Interface", Check.DefaultDeny, Check.AllowRules) },
+        { "Cargo underscore next to a star", (Req("Install", "Cargo", "crates.io", "serde-json-core", "1.0.0"), "Serde_*_Core", Check.AllowRules, Check.DenyRule) },
         { "Cargo underscore is dash", (Req("Install", "Cargo", "crates.io", "Serde_JSON", "1.0.0"), "serde-json", Check.AllowRules, Check.DenyRule) },
         { "Vcpkg port", (Req("Install", "Vcpkg", "x64-windows", "zlib[core,bzip2]:x64-windows"), "zlib", Check.AllowRules, Check.DenyRule) },
         { "Vcpkg update names its port", (Req("Update", "Vcpkg", "x64-windows", "zlib[core]:x64-windows"), "zlib", Check.AllowRules, Check.DenyRule) },
@@ -302,6 +306,26 @@ public sealed class PolicyEvaluationTests
         string deny = """[{"Id":"all","Decision":"Allow","Select":{}},{"Id":"d","Decision":"Deny","Select":{"Packages":["PATTERN"]}}]""".Replace("PATTERN", pattern, StringComparison.Ordinal);
 
         Assert.Equal((allowCheck, denyCheck), (CheckOf(allow, request), CheckOf(deny, request)));
+    }
+
+    // oracle: mutant; evaluation that splits a pattern at each star and canonicalizes the segments allocates a string per star, so a pattern within the document size limit costs tens of megabytes per request.
+    [Fact]
+    public void PatternOfManyStarsAllocatesLittle()
+    {
+        string rules = """[{"Id":"a","Decision":"Allow","Select":{"Packages":["PATTERN"]}}]""".Replace("PATTERN", new string('*', 4_000_000), StringComparison.Ordinal);
+        Policy policy = ReadPolicy(Document(TrustAll, rules));
+
+        // Pip lowercases names, so its canonical form copies the pattern unless the runs of stars are collapsed first.
+        PackageRequest request = Req("Install", "Pip", "pip", "zope.interface", "1.0");
+        Timestamp time = Time(EvaluationTime);
+        PolicyEvaluator.Evaluate(policy, request, time);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        Decision decision = PolicyEvaluator.Evaluate(policy, request, time);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(Check.AllowRules, decision.Check);
+        Assert.True(allocated < 1024 * 1024, $"allocated {allocated} bytes");
     }
 
     // oracle: contract policies/CONTRACT.policy.md §package-identity
