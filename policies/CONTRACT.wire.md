@@ -100,6 +100,9 @@ A response body is one JSON object, encoded in UTF-8 without a byte order mark.
 The broker writes exactly the members that the response's table lists and whose presence condition holds.
 A client accepts any key order and whitespace, and ignores a response member this contract does not define.
 
+An integer in a request or response body is a JSON number written without a fraction, without an exponent and without a minus sign on zero, so `3.0`, `3e0` and `-0` are not integers.
+A number written in one of these ways is outside the domain of a member whose value is an integer.
+
 <a id="transport"></a>
 ## Transport
 
@@ -290,10 +293,12 @@ This table gives the value of each key.
 | `NoUpgrade`             | `{}`                                                                                    |
 
 An image name, such as `notepad.exe`, is the file name of a process's executable, and the operation stops the processes with that image name as [`taskkill /F /IM`][taskkill] does, among the processes in the Windows session that its request's owner ([§def-owner](#def-owner)) ran in when it sent the request only.
-The broker runs that `taskkill` as it runs the operation's other processes, so a request whose `Elevation` is `NonElevated` stops only processes that its user can stop without administrator rights.
+The broker runs that `taskkill` as it runs the operation's other processes, so a request whose `Elevation` is `NonElevated` runs it with its user's own token, the one the broker runs the operation's processes with, and stops only the processes that this token can stop.
+Where that user is an administrator and User Account Control is disabled, that token is an elevated administrator token, and [§bypass](#bypass) and [§operations](#operations) state which operations then run.
 When the request's `Elevation` is `Elevated`, the operation stops only those of them that run as the owner's Windows user, so that a run as administrator stops no other user's process.
 `*` is excluded because `taskkill` reads it as a wildcard, and `?` because no Windows file name contains it.
-The broker stops no process for an image name that contains `\`, `/`, `:`, `"`, `'` or a control character (Unicode general category Cc), because it passes each name to `taskkill` on a command line, and it stops the processes of every other image name, whatever the name's extension; a name it stops no process for is still well-formed.
+The broker stops no process for an image name that contains `\`, `/`, `:`, `"`, `'` or a control character (Unicode general category Cc), because it passes each name to `taskkill` on a command line, or for one that starts with `-`, because `taskkill` reads such a name as one of its switches and not as an image name.
+It stops the processes of every other image name, whatever the name's extension, and for a name without a `.`, those of that name followed by `.exe`, so `notepad` stops the processes of `notepad.exe`; a name it stops no process for is still well-formed.
 
 Every key is well-formed with every manager; which managers accept a key is defined by [CONTRACT.policy.md §reading](CONTRACT.policy.md#reading), and what a value does by that contract's [§reading](CONTRACT.policy.md#reading), [§opt-ins](CONTRACT.policy.md#opt-ins), [§install-location](CONTRACT.policy.md#install-location) and [§managers](CONTRACT.policy.md#managers), and by [§operations](#operations) here.
 
