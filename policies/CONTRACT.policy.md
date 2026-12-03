@@ -831,7 +831,7 @@ A pattern `*` means a pattern made only of `*` characters.
 | a `CustomParameters` grant with the pattern `*`             | High   | every custom parameter passes                                                                         |
 | a `CustomParameters` grant with other patterns              | Medium | a pattern can match more arguments than its author meant                                              |
 | a grant of `CustomInstallLocation`                          | Medium | an elevated install can place files where other programs load code from                              |
-| a grant of `KillBeforeOperation`                            | Medium | the user can stop any process, including security software                                            |
+| a grant of `KillBeforeOperation`                            | Medium | the user can stop processes in their Windows session, including security software that runs there     |
 | a grant of `UninstallPrevious` or `NoUpgrade`               | Low    | the effect is limited to the package the request names                                                |
 | an `AnySource` trusted source for `Scoop`                   | High   | a manifest URL lets a user install from any address                                                   |
 | an `AnySource` trusted source for another manager           | Medium | every source configured on the machine is trusted, including ones added later                         |
