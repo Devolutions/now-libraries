@@ -108,6 +108,20 @@ public sealed class RiskGuidanceTests
         Assert.Equal(expected, Warnings(Document(AllowRule(select))));
     }
 
+    // oracle: contract policies/CONTRACT.policy.md §risk-guidance, "For a row about a grant or an Allow rule ... one level lower ... when ... one of its Except entries has Elevation: Elevated and no other key"; the rows "whose Select is {}" (High) and "without Packages" (Medium) become Medium and Low.
+    [Fact]
+    public void ExceptOnElevatedLowersTheRulesOwnRows()
+    {
+        string rule = AllowRule(string.Empty, extra: """ "Except": [{"Elevation": "Elevated"}], """);
+
+        Assert.Equal(
+            [
+                new RiskWarning(RiskLevel.Medium, RiskKind.AllowRuleSelectsEverything, "/Rules/0"),
+                new RiskWarning(RiskLevel.Low, RiskKind.AllowRuleWithoutPackages, "/Rules/0"),
+            ],
+            Warnings(Document(rule)));
+    }
+
     public static TheoryData<string, RiskWarning[]> CustomParameterReadings => new()
     {
         // oracle: mutant the reading RiskGuidance.Readings.CustomParametersRows, which gives the High row only for a * pattern among others; the contract does not say whether the Medium row also applies.
@@ -144,6 +158,10 @@ public sealed class RiskGuidanceTests
         { "Except Elevated with another key keeps the level", Reviewed, """ "Except": [{"Elevation": "Elevated", "Packages": ["b"]}], """, RiskLevel.High },
         // oracle: contract policies/CONTRACT.policy.md §risk-guidance, same sentence; an entry excluding NonElevated keeps the level.
         { "Except NonElevated keeps the level", Reviewed, """ "Except": [{"Elevation": "NonElevated"}], """, RiskLevel.High },
+        // oracle: contract policies/CONTRACT.policy.md §risk-guidance, "one level lower"; two of the cases together still lower by one level.
+        { "Two cases together lower by one level", """ "Packages": ["a"], "Elevation": "NonElevated" """, """ "Except": [{"Elevation": "Elevated"}], """, RiskLevel.Medium },
+        // oracle: mutant the reading RiskGuidance.Readings.LowersRuleRows, under which a rule that excludes elevated requests in a way the sentence does not list keeps the full level; the contract does not say what such a rule gives.
+        { "Except Scopes Machine keeps the level", Reviewed, """ "Except": [{"Scopes": ["Machine"]}], """, RiskLevel.High },
     };
 
     // oracle: mutant a wrong RiskKind or pointer in a warning; the contract states the level of each row, and the kind and pointer are the RiskKind and RiskWarning.Pointer documentation's.

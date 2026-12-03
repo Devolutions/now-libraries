@@ -60,7 +60,7 @@ public enum RiskKind
 }
 
 /// <summary>A risk warning about a valid policy (§risk-guidance).</summary>
-/// <param name="Level">The level of the row, one lower, never below Low, for a grant or an Allow rule that cannot select an <c>Elevated</c> request: its <c>Select</c> has <c>Elevation: NonElevated</c> or only <c>User</c> in <c>Scopes</c>, or an <c>Except</c> entry is exactly <c>{"Elevation": "Elevated"}</c>.</param>
+/// <param name="Level">The level of the row, one lower, never below Low, for a grant or an Allow rule whose <c>Select</c> has <c>Elevation: NonElevated</c> or only <c>User</c> in <c>Scopes</c>, or whose <c>Except</c> has an entry that is exactly <c>{"Elevation": "Elevated"}</c>.</param>
 /// <param name="Kind">The row.</param>
 /// <param name="Pointer">The RFC 6901 JSON Pointer to the construct: a grant key, a trusted-source entry, a rule, <c>/Enforcement/AuditMode</c>, or <c>/Metadata/ValidUntil</c> for a missing <c>ValidUntil</c>.</param>
 public readonly record struct RiskWarning(RiskLevel Level, RiskKind Kind, string Pointer);
@@ -114,11 +114,11 @@ public static class RiskGuidance
 
     private static void AddAllowRuleWarnings(List<RiskWarning> warnings, Rule rule, string rulePointer)
     {
-        bool nonElevated = Readings.LowersRuleRows(rule);
+        bool lowered = Readings.LowersRuleRows(rule);
 
         foreach ((RiskLevel level, RiskKind kind) in Readings.RuleRows(rule.Select))
         {
-            warnings.Add(new RiskWarning(Lowered(level, nonElevated), kind, rulePointer));
+            warnings.Add(new RiskWarning(Lowered(level, lowered), kind, rulePointer));
         }
 
         // OptIn declares its members in the order of the §opt-ins table.
@@ -126,7 +126,7 @@ public static class RiskGuidance
         {
             foreach ((RiskLevel level, RiskKind kind) in GrantRows(grant))
             {
-                warnings.Add(new RiskWarning(Lowered(level, nonElevated), kind, $"{rulePointer}/Grants/{ClosedSet.NameOf(grant.OptIn)}"));
+                warnings.Add(new RiskWarning(Lowered(level, lowered), kind, $"{rulePointer}/Grants/{ClosedSet.NameOf(grant.OptIn)}"));
             }
         }
     }
@@ -144,8 +144,8 @@ public static class RiskGuidance
         _ => throw new UnreachableException(),
     };
 
-    private static RiskLevel Lowered(RiskLevel level, bool nonElevated)
-        => nonElevated && level > RiskLevel.Low ? level - 1 : level;
+    private static RiskLevel Lowered(RiskLevel level, bool lowered)
+        => lowered && level > RiskLevel.Low ? level - 1 : level;
 
     /// <summary>The readings of §risk-guidance that a later wording of the contract may change; each is answered in one place.</summary>
     private static class Readings
@@ -169,6 +169,7 @@ public static class RiskGuidance
         /// <summary>
         /// Whether the rows of an Allow rule and its grants are one level lower.
         /// Reading: "the level applies when the rule can select `Elevated` requests, and is one level lower, never below Low, when its `Select` has `Elevation: NonElevated`, its `Select` has `Scopes` whose every entry is `User`, or one of its `Except` entries has `Elevation: Elevated` and no other key."
+        /// A rule that cannot select an <c>Elevated</c> request in another way, such as through <c>Except: [{"Scopes": ["Machine"]}]</c>, fits none of these cases and keeps the full level, the more cautious answer.
         /// </summary>
         internal static bool LowersRuleRows(Rule rule)
             => rule.Select.Elevation == Elevation.NonElevated
