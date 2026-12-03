@@ -1,0 +1,339 @@
+{
+  "cases": [
+    {
+      "name": "eval-resp-allow-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §evaluate",
+      "note": "An allowed decision whose rules have and lack a `Reason`; the control for this file.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "eval-resp-deny-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §evaluate",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Deny", "Check": "DefaultDeny", "Rules": [], "OptIns": ["Interactive", "NoUpgrade"], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "eval-resp-missing-decision-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Control: eval-resp-allow-valid without `Decision`, which the evaluation response always has; a response that lacks a member its table makes present is one the contract does not allow.",
+      "type": "EvaluationResponse",
+      "input": {"Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-missing-policy-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Control: eval-resp-allow-valid without `Policy`, which the evaluation response always has; a response that lacks a member its table makes present is one the contract does not allow.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-missing-evaluatedat-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Control: eval-resp-allow-valid without `EvaluatedAt`, which the evaluation response always has; a response that lacks a member its table makes present is one the contract does not allow.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-unknown-member-ignored",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "eval-resp-allow-valid plus `Trace`; a client ignores a response member the contract does not define.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "Trace": "x"},
+      "expect": {"accepted": true, "serializesAs": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"}}
+    },
+    {
+      "name": "eval-resp-unknown-decision-member-ignored",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "eval-resp-allow-valid plus `Decision.Score`; a member of a nested response object is a response member too.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false, "Score": 1}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true, "serializesAs": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"}}
+    },
+    {
+      "name": "eval-resp-unknown-member-null-ignored",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "eval-resp-unknown-member-ignored with `Trace` set to `null`; a client ignores the member, so it does not read its value.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "Trace": null},
+      "expect": {"accepted": true, "serializesAs": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"}}
+    },
+    {
+      "name": "eval-resp-unknown-member-repeated-ignored",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "eval-resp-unknown-member-ignored with `Trace` written twice; a client ignores the member however often it appears.",
+      "type": "EvaluationResponse",
+      "inputText": "{\"Decision\": {\"Outcome\": \"Allow\", \"Check\": \"AllowRules\", \"Rules\": [{\"Id\": \"allow-contoso\", \"Reason\": \"Approved tools\"}, {\"Id\": \"allow-all-winget\"}], \"OptIns\": [], \"Audited\": false}, \"Policy\": {\"Id\": \"contoso-policy\", \"Revision\": 3}, \"EvaluatedAt\": \"2026-03-01T12:34:56Z\", \"Trace\": 1, \"Trace\": 2}",
+      "expect": {"accepted": true, "serializesAs": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"}}
+    },
+    {
+      "name": "eval-resp-unknown-decision-member-null-ignored",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "eval-resp-unknown-decision-member-ignored with `Decision.Score` set to `null`.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false, "Score": null}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true, "serializesAs": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"}}
+    },
+    {
+      "name": "eval-resp-check-unreadablerequest-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "A decision with this check whose outcome, rules, opt-ins and audited flag agree with CONTRACT.policy.md §decision.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Deny", "Check": "UnreadableRequest", "Rules": [], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "eval-resp-check-validitywindow-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "A decision with this check whose outcome, rules, opt-ins and audited flag agree with CONTRACT.policy.md §decision.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Deny", "Check": "ValidityWindow", "Rules": [], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "eval-resp-check-installlocation-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "A decision with this check whose outcome, rules, opt-ins and audited flag agree with CONTRACT.policy.md §decision.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Deny", "Check": "InstallLocation", "Rules": [], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "eval-resp-check-missingversion-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "A decision with this check whose outcome, rules, opt-ins and audited flag agree with CONTRACT.policy.md §decision.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Deny", "Check": "MissingVersion", "Rules": [], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "eval-resp-check-untrustedsource-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "A decision with this check whose outcome, rules, opt-ins and audited flag agree with CONTRACT.policy.md §decision.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "UntrustedSource", "Rules": [], "OptIns": [], "Audited": true}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "eval-resp-check-denyrule-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "A decision with this check whose outcome, rules, opt-ins and audited flag agree with CONTRACT.policy.md §decision.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Deny", "Check": "DenyRule", "Rules": [{"Id": "deny-x", "Reason": "Blocked"}], "OptIns": ["Interactive"], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "eval-resp-check-ungranted-opt-in-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "A decision with this check whose outcome, rules, opt-ins and audited flag agree with CONTRACT.policy.md §decision.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Deny", "Check": "UngrantedOptIn", "Rules": [{"Id": "allow-contoso"}], "OptIns": ["SkipHashCheck"], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "eval-resp-check-defaultdeny-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "A decision with this check whose outcome, rules, opt-ins and audited flag agree with CONTRACT.policy.md §decision.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Deny", "Check": "DefaultDeny", "Rules": [], "OptIns": ["PrePostCommands"], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "eval-resp-check-allowrules-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "A decision with this check whose outcome, rules, opt-ins and audited flag agree with CONTRACT.policy.md §decision.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "eval-resp-check-lowercase-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: eval-resp-allow-valid with `Check` `allowrules`, which differs from `AllowRules` in case.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "allowrules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-check-unknown-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "Control: eval-resp-allow-valid with a `Check` not in CONTRACT.policy.md §precedence.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "PolicyAllows", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-outcome-lowercase-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: eval-resp-allow-valid with `Outcome` `allow`.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-outcome-integer-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "Control: eval-resp-allow-valid with `Outcome` the integer 0 instead of a string.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": 0, "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-audited-string-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "Control: eval-resp-allow-valid with `Audited` the string `false` instead of a boolean.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": "false"}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-opt-in-name-lowercase-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "Control: eval-resp-deny-valid with the opt-in name `interactive`, which is not a name of CONTRACT.policy.md §opt-ins.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Deny", "Check": "DefaultDeny", "Rules": [], "OptIns": ["interactive", "NoUpgrade"], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-missing-rules-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "Control: eval-resp-allow-valid without `Decision.Rules`; every member of the decision table is present.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-missing-audited-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "Control: eval-resp-allow-valid without `Decision.Audited`.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": []}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-rule-reason-null-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "Control: eval-resp-allow-valid with `Reason` `null` on the rule that has none; `Reason` is present only when the rule has one, and `null` is not a string.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget", "Reason": null}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-rule-missing-id-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §decision",
+      "note": "Control: eval-resp-allow-valid with a rule object lacking `Id`.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-revision-1-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-identity",
+      "note": "`Revision` is the policy's `Revision`, an integer from 1 to 2147483647 (CONTRACT.policy.md §metadata).",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 1}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "eval-resp-revision-2147483647-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-identity",
+      "note": "`Revision` is the policy's `Revision`, an integer from 1 to 2147483647 (CONTRACT.policy.md §metadata).",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 2147483647}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "eval-resp-revision-0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-identity",
+      "note": "Control: eval-resp-allow-valid. `Revision` is the policy's `Revision`, whose domain is 1 to 2147483647 (CONTRACT.policy.md §metadata), so this value is outside it.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 0}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-revision-2147483648-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-identity",
+      "note": "Control: eval-resp-allow-valid. `Revision` is the policy's `Revision`, whose domain is 1 to 2147483647 (CONTRACT.policy.md §metadata), so this value is outside it.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 2147483648}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-revision-minus-1-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-identity",
+      "note": "Control: eval-resp-allow-valid. `Revision` is the policy's `Revision`, whose domain is 1 to 2147483647 (CONTRACT.policy.md §metadata), so this value is outside it.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": -1}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-revision-fraction-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-identity",
+      "note": "Control: eval-resp-allow-valid with `Revision` 3.5, which is not an integer.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3.5}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-revision-string-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-identity",
+      "note": "Control: eval-resp-allow-valid with `Revision` the string `3`.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": "3"}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-number-revision-3-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-identity",
+      "note": "`Revision` 3 written `3`, as text; the control for the cases that write 3 with a fraction or an exponent.",
+      "type": "EvaluationResponse",
+      "inputText": "{\"Decision\": {\"Outcome\": \"Allow\", \"Check\": \"AllowRules\", \"Rules\": [{\"Id\": \"allow-contoso\", \"Reason\": \"Approved tools\"}, {\"Id\": \"allow-all-winget\"}], \"OptIns\": [], \"Audited\": false}, \"Policy\": {\"Id\": \"contoso-policy\", \"Revision\": 3}, \"EvaluatedAt\": \"2026-03-01T12:34:56Z\"}",
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "eval-resp-number-revision-3-point-0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: eval-resp-number-revision-3-valid. `Revision` is written `3.0`, with a fraction, so it is not an integer.",
+      "type": "EvaluationResponse",
+      "inputText": "{\"Decision\": {\"Outcome\": \"Allow\", \"Check\": \"AllowRules\", \"Rules\": [{\"Id\": \"allow-contoso\", \"Reason\": \"Approved tools\"}, {\"Id\": \"allow-all-winget\"}], \"OptIns\": [], \"Audited\": false}, \"Policy\": {\"Id\": \"contoso-policy\", \"Revision\": 3.0}, \"EvaluatedAt\": \"2026-03-01T12:34:56Z\"}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-number-revision-3e0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: eval-resp-number-revision-3-valid. `Revision` is written `3e0`, with an exponent, so it is not an integer.",
+      "type": "EvaluationResponse",
+      "inputText": "{\"Decision\": {\"Outcome\": \"Allow\", \"Check\": \"AllowRules\", \"Rules\": [{\"Id\": \"allow-contoso\", \"Reason\": \"Approved tools\"}, {\"Id\": \"allow-all-winget\"}], \"OptIns\": [], \"Audited\": false}, \"Policy\": {\"Id\": \"contoso-policy\", \"Revision\": 3e0}, \"EvaluatedAt\": \"2026-03-01T12:34:56Z\"}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-number-revision-3-upper-e0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: eval-resp-number-revision-3-valid. `Revision` is written `3E0`, with an uppercase exponent, so it is not an integer.",
+      "type": "EvaluationResponse",
+      "inputText": "{\"Decision\": {\"Outcome\": \"Allow\", \"Check\": \"AllowRules\", \"Rules\": [{\"Id\": \"allow-contoso\", \"Reason\": \"Approved tools\"}, {\"Id\": \"allow-all-winget\"}], \"OptIns\": [], \"Audited\": false}, \"Policy\": {\"Id\": \"contoso-policy\", \"Revision\": 3E0}, \"EvaluatedAt\": \"2026-03-01T12:34:56Z\"}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-policy-id-empty-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-identity",
+      "note": "Control: eval-resp-allow-valid. `Id` is the policy's `Id`, a non-empty string (CONTRACT.policy.md §metadata).",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-policy-missing-revision-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-identity",
+      "note": "Control: eval-resp-allow-valid without `Policy.Revision`.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy"}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    }
+  ]
+}

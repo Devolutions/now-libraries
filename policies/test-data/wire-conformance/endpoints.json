@@ -1,0 +1,14 @@
+{
+  "endpoints": [
+    {"method": "GET", "path": "/v2/health", "bodyLimit": 0, "client": "any", "requestType": null, "responseType": "HealthResponse"},
+    {"method": "GET", "path": "/v2/capabilities", "bodyLimit": 0, "client": "authenticated", "requestType": null, "responseType": "CapabilitiesResponse"},
+    {"method": "POST", "path": "/v2/package-requests/evaluate", "bodyLimit": 262144, "client": "authenticated", "requestType": "EvaluationRequest", "responseType": "EvaluationResponse"},
+    {"method": "POST", "path": "/v2/package-requests/execute", "bodyLimit": 262144, "client": "authenticated", "requestType": "ExecutionRequest", "responseType": "ExecutionResponse"},
+    {"method": "POST", "path": "/v2/package-requests/execute-bypass", "bodyLimit": 262144, "client": "authenticated", "requestType": "BypassRequest", "responseType": "BypassResponse"},
+    {"method": "GET", "path": "/v2/operations/{OperationId}", "bodyLimit": 0, "client": "authenticated", "requestType": null, "responseType": "StatusResponse"},
+    {"method": "POST", "path": "/v2/operations/{OperationId}/cancel", "bodyLimit": 0, "client": "authenticated", "requestType": null, "responseType": "CancelResponse"},
+    {"method": "GET", "path": "/v2/policy/management", "bodyLimit": 0, "client": "authenticated", "requestType": null, "responseType": "ManagementResponse"},
+    {"method": "POST", "path": "/v2/policy/validate", "bodyLimit": 33554432, "client": "authenticated", "requestType": "ValidationRequest", "responseType": "ValidationResponse"},
+    {"method": "POST", "path": "/v2/policy", "bodyLimit": 33554432, "client": "administrator", "requestType": "ReplacementRequest", "responseType": "ReplacementResponse"}
+  ]
+}

@@ -1,0 +1,194 @@
+{
+  "cases": [
+    {
+      "name": "bypass-full-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "Every member a bypass request may have; the control for most cases in this file.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}}, "RequestId": "bypass-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "bypass-minimal-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "rid-execution-minimal-valid as a bypass request.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "req-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "bypass-install-without-source-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "`Source` is optional for an Install.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}}, "RequestId": "bypass-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "bypass-update-without-source-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "`Source` is optional for an Update.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Update", "Manager": "Winget", "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}}, "RequestId": "bypass-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "bypass-uninstall-without-source-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "An Uninstall names no source.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Uninstall", "Manager": "Winget", "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "RequestId": "bypass-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "bypass-uninstall-with-source-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "Control: bypass-uninstall-without-source-valid plus `Source`.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Uninstall", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "RequestId": "bypass-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-missing-request-id-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "Control: bypass-full-valid without `RequestId`; the body is an execution request, where it is required.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-request-id-dash-first-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: bypass-full-valid. `RequestId` is an identifier, which starts with a letter or digit.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}}, "RequestId": "-bypass"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-package-architecture-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "Control: bypass-full-valid plus `Package.Architecture`.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}}, "RequestId": "bypass-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-opt-ins-empty-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {}, "RequestId": "bypass-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "bypass-opt-ins-absent-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "RequestId": "bypass-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "bypass-opt-in-interactive-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "Control: bypass-full-valid plus `Interactive`; `OptIns` has no key other than `NoUpgrade`.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}, "Interactive": {}}, "RequestId": "bypass-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-opt-in-skiphashcheck-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "Control: bypass-full-valid plus `SkipHashCheck`; `OptIns` has no key other than `NoUpgrade`.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}, "SkipHashCheck": {}}, "RequestId": "bypass-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-opt-in-custominstalllocation-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "Control: bypass-full-valid plus `CustomInstallLocation`; `OptIns` has no key other than `NoUpgrade`.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}}, "RequestId": "bypass-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-opt-in-customparameters-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "Control: bypass-full-valid plus `CustomParameters`; `OptIns` has no key other than `NoUpgrade`.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}, "CustomParameters": {"Values": ["--locale", "en-US"]}}, "RequestId": "bypass-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-opt-in-installerarguments-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "Control: bypass-full-valid plus `InstallerArguments`; `OptIns` has no key other than `NoUpgrade`.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}}, "RequestId": "bypass-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-opt-in-prepostcommands-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "Control: bypass-full-valid plus `PrePostCommands`; `OptIns` has no key other than `NoUpgrade`.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}}, "RequestId": "bypass-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-opt-in-killbeforeoperation-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "Control: bypass-full-valid plus `KillBeforeOperation`; `OptIns` has no key other than `NoUpgrade`.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}, "KillBeforeOperation": {"Processes": ["tool.exe"]}}, "RequestId": "bypass-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-opt-in-uninstallprevious-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "Control: bypass-full-valid plus `UninstallPrevious`; `OptIns` has no key other than `NoUpgrade`.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}, "UninstallPrevious": {}}, "RequestId": "bypass-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-user-elevated-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: bypass-full-valid with `Scope` `User`.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "User", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}}, "RequestId": "bypass-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-machine-nonelevated-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: bypass-full-valid with `Elevation` `NonElevated` and `Scope` `Machine`.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "NonElevated", "OptIns": {"NoUpgrade": {}}, "RequestId": "bypass-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-uninstall-devolutions-agent-well-formed",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "`ProtectedPackage` is an outcome after BadRequest, not a body rule, so the body is well-formed.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Uninstall", "Manager": "Winget", "Package": {"Id": "Devolutions.Agent"}, "Elevation": "Elevated", "RequestId": "bypass-2"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "bypass-token-member-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "Control: bypass-full-valid. The token travels in a header; a body member for it is one the request table does not list.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}}, "RequestId": "bypass-1", "BypassToken": "tok"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-unknown-member-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: bypass-full-valid plus `Channel`, a member no table lists.",
+      "type": "BypassRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"NoUpgrade": {}}, "RequestId": "bypass-1", "Channel": "stable"},
+      "expect": {"rejected": true}
+    }
+  ]
+}

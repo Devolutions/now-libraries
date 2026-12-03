@@ -1,0 +1,68 @@
+{
+  "cases": [
+    {
+      "name": "text-minimal-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "pkg-minimal-valid written as text; the control for the cases in this file.",
+      "type": "EvaluationRequest",
+      "inputText": "{\"Operation\": \"Install\", \"Manager\": \"Winget\", \"Source\": {\"Name\": \"winget\"}, \"Package\": {\"Id\": \"Contoso.Tool\"}, \"Elevation\": \"NonElevated\"}",
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "text-repeated-key-same-value-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: text-minimal-valid with `Operation` repeated with the same value; an object that repeats a key is malformed, so the request is BadRequest.",
+      "type": "EvaluationRequest",
+      "inputText": "{\"Operation\": \"Install\", \"Operation\": \"Install\", \"Manager\": \"Winget\", \"Source\": {\"Name\": \"winget\"}, \"Package\": {\"Id\": \"Contoso.Tool\"}, \"Elevation\": \"NonElevated\"}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "text-repeated-key-other-value-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: text-minimal-valid with `Operation` repeated with another value, which neither the first nor the last value may win.",
+      "type": "EvaluationRequest",
+      "inputText": "{\"Operation\": \"Install\", \"Operation\": \"Uninstall\", \"Manager\": \"Winget\", \"Source\": {\"Name\": \"winget\"}, \"Package\": {\"Id\": \"Contoso.Tool\"}, \"Elevation\": \"NonElevated\"}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "text-repeated-key-after-escape-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: text-minimal-valid. `\\u004Fperation` decodes to `Operation`, so the key repeats after JSON escapes are decoded.",
+      "type": "EvaluationRequest",
+      "inputText": "{\"Operation\": \"Install\", \"\\u004Fperation\": \"Install\", \"Manager\": \"Winget\", \"Source\": {\"Name\": \"winget\"}, \"Package\": {\"Id\": \"Contoso.Tool\"}, \"Elevation\": \"NonElevated\"}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "text-repeated-key-nested-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: text-minimal-valid with `Package.Id` repeated; the rule holds for every object of the body.",
+      "type": "EvaluationRequest",
+      "inputText": "{\"Operation\": \"Install\", \"Manager\": \"Winget\", \"Source\": {\"Name\": \"winget\"}, \"Package\": {\"Id\": \"Contoso.Tool\", \"Id\": \"Contoso.Tool\"}, \"Elevation\": \"NonElevated\"}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "text-repeated-opt-in-key-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: opt-in-only-noupgrade-valid written as text, with the `NoUpgrade` key repeated.",
+      "type": "EvaluationRequest",
+      "inputText": "{\"Operation\": \"Install\", \"Manager\": \"Winget\", \"Source\": {\"Name\": \"winget\"}, \"Package\": {\"Id\": \"Contoso.Tool\"}, \"Elevation\": \"NonElevated\", \"OptIns\": {\"NoUpgrade\": {}, \"NoUpgrade\": {}}}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "text-escaped-key-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Keys match after JSON escapes are decoded (CONTRACT.policy.md §json), so `\\u004Fperation` is `Operation`; the value equals text-minimal-valid's.",
+      "type": "EvaluationRequest",
+      "inputText": "{\"\\u004Fperation\": \"Install\", \"Manager\": \"Winget\", \"Source\": {\"Name\": \"winget\"}, \"Package\": {\"Id\": \"Contoso.Tool\"}, \"Elevation\": \"NonElevated\"}",
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "text-escaped-enum-value-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "The string's characters after decoding are `Install`, which matches exactly; the value equals text-minimal-valid's.",
+      "type": "EvaluationRequest",
+      "inputText": "{\"Operation\": \"Ins\\u0074all\", \"Manager\": \"Winget\", \"Source\": {\"Name\": \"winget\"}, \"Package\": {\"Id\": \"Contoso.Tool\"}, \"Elevation\": \"NonElevated\"}",
+      "expect": {"accepted": true}
+    }
+  ]
+}

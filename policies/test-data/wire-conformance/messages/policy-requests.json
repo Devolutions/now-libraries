@@ -1,0 +1,195 @@
+{
+  "cases": [
+    {
+      "name": "validate-request-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §validation",
+      "type": "ValidationRequest",
+      "input": {"Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "validate-request-empty-document-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §validation",
+      "note": "`Document` is any string; an empty one is an invalid policy, which the response reports, not a bad request.",
+      "type": "ValidationRequest",
+      "input": {"Document": ""},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "validate-request-document-with-bom-character-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §validation",
+      "note": "A leading U+FEFF in the string is policy content (its byte order mark), not a body byte order mark.",
+      "type": "ValidationRequest",
+      "input": {"Document": "﻿{\"PolicyFormatVersion\": \"2.0.0\"}"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "validate-request-missing-document-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §validation",
+      "note": "Control: validate-request-valid without `Document`.",
+      "type": "ValidationRequest",
+      "input": {},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "validate-request-document-object-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: validate-request-valid with the document as a JSON object instead of a string, which is the wrong JSON type.",
+      "type": "ValidationRequest",
+      "input": {"Document": {"PolicyFormatVersion": "2.0.0"}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "validate-request-document-null-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: validate-request-valid with `Document` `null`.",
+      "type": "ValidationRequest",
+      "input": {"Document": null},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "validate-request-unknown-member-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: validate-request-valid plus `Strict`.",
+      "type": "ValidationRequest",
+      "input": {"Document": "{\"PolicyFormatVersion\": \"2.0.0\"}", "Strict": true},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "replace-request-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §replacement",
+      "note": "A store token using every punctuation character it allows, none first; the control for the replacement request cases.",
+      "type": "ReplacementRequest",
+      "input": {"ExpectedStoreToken": "v1.AbC-0_9:x~y", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "replace-request-missing-token-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §replacement",
+      "note": "Control: replace-request-valid without `ExpectedStoreToken`.",
+      "type": "ReplacementRequest",
+      "input": {"Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "replace-request-missing-document-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §replacement",
+      "note": "Control: replace-request-valid without `Document`.",
+      "type": "ReplacementRequest",
+      "input": {"ExpectedStoreToken": "v1.AbC-0_9:x~y"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "replace-request-unknown-member-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: replace-request-valid plus `Force`.",
+      "type": "ReplacementRequest",
+      "input": {"ExpectedStoreToken": "v1.AbC-0_9:x~y", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}", "Force": true},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "replace-request-document-object-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: replace-request-valid with the document as an object instead of a string.",
+      "type": "ReplacementRequest",
+      "input": {"ExpectedStoreToken": "v1.AbC-0_9:x~y", "Document": {"PolicyFormatVersion": "2.0.0"}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "replace-store-token-512-characters-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §management-state",
+      "note": "A store token of 512 characters, the upper bound.",
+      "type": "ReplacementRequest",
+      "input": {"ExpectedStoreToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "replace-store-token-one-digit-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §management-state",
+      "note": "A store token of 1 character, a digit.",
+      "type": "ReplacementRequest",
+      "input": {"ExpectedStoreToken": "0", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "replace-store-token-513-characters-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §management-state",
+      "note": "Control: replace-request-valid with an `ExpectedStoreToken` that has 513 characters (control: replace-store-token-512-characters-valid).",
+      "type": "ReplacementRequest",
+      "input": {"ExpectedStoreToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "replace-store-token-empty-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §management-state",
+      "note": "Control: replace-request-valid with an `ExpectedStoreToken` that is empty.",
+      "type": "ReplacementRequest",
+      "input": {"ExpectedStoreToken": "", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "replace-store-token-dash-first-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §management-state",
+      "note": "Control: replace-request-valid with an `ExpectedStoreToken` that starts with `-`.",
+      "type": "ReplacementRequest",
+      "input": {"ExpectedStoreToken": "-abc", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "replace-store-token-tilde-first-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §management-state",
+      "note": "Control: replace-request-valid with an `ExpectedStoreToken` that starts with `~`.",
+      "type": "ReplacementRequest",
+      "input": {"ExpectedStoreToken": "~abc", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "replace-store-token-dot-first-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §management-state",
+      "note": "Control: replace-request-valid with an `ExpectedStoreToken` that starts with `.`.",
+      "type": "ReplacementRequest",
+      "input": {"ExpectedStoreToken": ".abc", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "replace-store-token-slash-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §management-state",
+      "note": "Control: replace-request-valid with an `ExpectedStoreToken` that contains `/`.",
+      "type": "ReplacementRequest",
+      "input": {"ExpectedStoreToken": "ab/c", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "replace-store-token-plus-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §management-state",
+      "note": "Control: replace-request-valid with an `ExpectedStoreToken` that contains `+`.",
+      "type": "ReplacementRequest",
+      "input": {"ExpectedStoreToken": "ab+c", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "replace-store-token-equals-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §management-state",
+      "note": "Control: replace-request-valid with an `ExpectedStoreToken` that contains `=`.",
+      "type": "ReplacementRequest",
+      "input": {"ExpectedStoreToken": "ab=", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "replace-store-token-space-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §management-state",
+      "note": "Control: replace-request-valid with an `ExpectedStoreToken` that contains a space.",
+      "type": "ReplacementRequest",
+      "input": {"ExpectedStoreToken": "ab c", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "replace-store-token-non-ascii-letter-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §management-state",
+      "note": "Control: replace-request-valid with an `ExpectedStoreToken` that contains a non-ASCII letter.",
+      "type": "ReplacementRequest",
+      "input": {"ExpectedStoreToken": "abé", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"},
+      "expect": {"rejected": true}
+    }
+  ]
+}
