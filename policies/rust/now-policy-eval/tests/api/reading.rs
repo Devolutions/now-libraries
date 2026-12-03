@@ -278,6 +278,8 @@ fn install_manifest(url: &str) -> Request {
 #[case::last_segment_is_a_dot("https://example.test/git.json/.")]
 #[case::last_segment_is_dot_dot("https://example.test/..")]
 #[case::empty_segment_before_a_dot_segment("https://example.test//./git.json")]
+#[case::segment_of_three_dots("https://example.test/.../git.json")]
+#[case::segment_ending_with_a_dot("https://example.test/a./git.json")]
 fn manifest_urls_with_another_spelling_are_unreadable(#[case] url: &str) {
     assert_eq!(check_of(GRANT_ALL, &install_manifest(url)), Check::UnreadableRequest);
 }
@@ -294,8 +296,6 @@ fn manifest_urls_with_another_spelling_are_unreadable(#[case] url: &str) {
 #[case::numeric_text_after_the_host("https://example.test/1/git.json")]
 #[case::segment_starting_with_a_dot("https://example.test/.x/git.json")]
 #[case::dots_inside_a_segment("https://example.test/x..y/git.json")]
-#[case::segment_of_three_dots("https://example.test/.../git.json")]
-#[case::segment_ending_with_a_dot("https://example.test/a./git.json")]
 fn manifest_urls_without_another_spelling_are_readable(#[case] url: &str) {
     assert_eq!(check_of(GRANT_ALL, &install_manifest(url)), Check::AllowRules);
 }
