@@ -161,6 +161,38 @@
       "expect": {"rejected": true}
     },
     {
+      "name": "caps-number-timeout-3-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §capabilities",
+      "note": "`OperationTimeoutSeconds` 3 written `3`, as text, within 1 to 2147483647; the control for the cases that write 3 with a fraction or an exponent.",
+      "type": "CapabilitiesResponse",
+      "inputText": "{\"ServerVersion\": \"2026.1.0\", \"OperationTimeoutSeconds\": 3, \"Managers\": [{\"Manager\": \"Winget\", \"Operations\": [\"Install\", \"Update\", \"Uninstall\"], \"Scopes\": [\"User\", \"Machine\"], \"Architectures\": [\"X86\", \"X64\", \"Arm64\", \"Neutral\"], \"OptIns\": [\"Interactive\", \"SkipHashCheck\", \"CustomInstallLocation\", \"CustomParameters\", \"InstallerArguments\", \"PrePostCommands\", \"KillBeforeOperation\", \"UninstallPrevious\", \"NoUpgrade\"]}, {\"Manager\": \"Scoop\", \"Operations\": [\"Install\"], \"Scopes\": [], \"Architectures\": [], \"OptIns\": []}]}",
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "caps-number-timeout-3-point-0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: caps-number-timeout-3-valid. `OperationTimeoutSeconds` is written `3.0`, with a fraction, so it is not an integer.",
+      "type": "CapabilitiesResponse",
+      "inputText": "{\"ServerVersion\": \"2026.1.0\", \"OperationTimeoutSeconds\": 3.0, \"Managers\": [{\"Manager\": \"Winget\", \"Operations\": [\"Install\", \"Update\", \"Uninstall\"], \"Scopes\": [\"User\", \"Machine\"], \"Architectures\": [\"X86\", \"X64\", \"Arm64\", \"Neutral\"], \"OptIns\": [\"Interactive\", \"SkipHashCheck\", \"CustomInstallLocation\", \"CustomParameters\", \"InstallerArguments\", \"PrePostCommands\", \"KillBeforeOperation\", \"UninstallPrevious\", \"NoUpgrade\"]}, {\"Manager\": \"Scoop\", \"Operations\": [\"Install\"], \"Scopes\": [], \"Architectures\": [], \"OptIns\": []}]}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-number-timeout-3e0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: caps-number-timeout-3-valid. `OperationTimeoutSeconds` is written `3e0`, with an exponent, so it is not an integer.",
+      "type": "CapabilitiesResponse",
+      "inputText": "{\"ServerVersion\": \"2026.1.0\", \"OperationTimeoutSeconds\": 3e0, \"Managers\": [{\"Manager\": \"Winget\", \"Operations\": [\"Install\", \"Update\", \"Uninstall\"], \"Scopes\": [\"User\", \"Machine\"], \"Architectures\": [\"X86\", \"X64\", \"Arm64\", \"Neutral\"], \"OptIns\": [\"Interactive\", \"SkipHashCheck\", \"CustomInstallLocation\", \"CustomParameters\", \"InstallerArguments\", \"PrePostCommands\", \"KillBeforeOperation\", \"UninstallPrevious\", \"NoUpgrade\"]}, {\"Manager\": \"Scoop\", \"Operations\": [\"Install\"], \"Scopes\": [], \"Architectures\": [], \"OptIns\": []}]}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "caps-number-timeout-3-upper-e0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: caps-number-timeout-3-valid. `OperationTimeoutSeconds` is written `3E0`, with an uppercase exponent, so it is not an integer.",
+      "type": "CapabilitiesResponse",
+      "inputText": "{\"ServerVersion\": \"2026.1.0\", \"OperationTimeoutSeconds\": 3E0, \"Managers\": [{\"Manager\": \"Winget\", \"Operations\": [\"Install\", \"Update\", \"Uninstall\"], \"Scopes\": [\"User\", \"Machine\"], \"Architectures\": [\"X86\", \"X64\", \"Arm64\", \"Neutral\"], \"OptIns\": [\"Interactive\", \"SkipHashCheck\", \"CustomInstallLocation\", \"CustomParameters\", \"InstallerArguments\", \"PrePostCommands\", \"KillBeforeOperation\", \"UninstallPrevious\", \"NoUpgrade\"]}, {\"Manager\": \"Scoop\", \"Operations\": [\"Install\"], \"Scopes\": [], \"Architectures\": [], \"OptIns\": []}]}",
+      "expect": {"rejected": true}
+    },
+    {
       "name": "caps-duplicate-manager-rejected",
       "oracle": "contract policies/CONTRACT.wire.md §capabilities",
       "note": "Control: caps-valid with both entries naming `Winget`; each entry names a different manager.",

@@ -183,6 +183,70 @@
       "expect": {"rejected": true}
     },
     {
+      "name": "status-number-exit-code-0-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "`ExitCode` 0 written `0`; `Completed` allows `ExitCode`, written as text; the control for the next case.",
+      "type": "StatusResponse",
+      "inputText": "{\"Status\": \"Completed\", \"StartedAt\": \"2026-03-01T12:00:00Z\", \"CompletedAt\": \"2026-03-01T12:05:00Z\", \"ExitCode\": 0}",
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-number-exit-code-minus-zero-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: status-number-exit-code-0-valid. `ExitCode` is written `-0`, with a minus sign on zero, so it is not an integer.",
+      "type": "StatusResponse",
+      "inputText": "{\"Status\": \"Completed\", \"StartedAt\": \"2026-03-01T12:00:00Z\", \"CompletedAt\": \"2026-03-01T12:05:00Z\", \"ExitCode\": -0}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-number-exit-code-3-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "`ExitCode` 3 written `3`, as text; the control for the cases that write 3 with a fraction or an exponent.",
+      "type": "StatusResponse",
+      "inputText": "{\"Status\": \"Failed\", \"StartedAt\": \"2026-03-01T12:00:00Z\", \"CompletedAt\": \"2026-03-01T12:05:00Z\", \"ExitCode\": 3}",
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-number-exit-code-3-point-0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: status-number-exit-code-3-valid. `ExitCode` is written `3.0`, with a fraction, so it is not an integer.",
+      "type": "StatusResponse",
+      "inputText": "{\"Status\": \"Failed\", \"StartedAt\": \"2026-03-01T12:00:00Z\", \"CompletedAt\": \"2026-03-01T12:05:00Z\", \"ExitCode\": 3.0}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-number-exit-code-3e0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: status-number-exit-code-3-valid. `ExitCode` is written `3e0`, with an exponent, so it is not an integer.",
+      "type": "StatusResponse",
+      "inputText": "{\"Status\": \"Failed\", \"StartedAt\": \"2026-03-01T12:00:00Z\", \"CompletedAt\": \"2026-03-01T12:05:00Z\", \"ExitCode\": 3e0}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-number-exit-code-3-upper-e0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: status-number-exit-code-3-valid. `ExitCode` is written `3E0`, with an uppercase exponent, so it is not an integer.",
+      "type": "StatusResponse",
+      "inputText": "{\"Status\": \"Failed\", \"StartedAt\": \"2026-03-01T12:00:00Z\", \"CompletedAt\": \"2026-03-01T12:05:00Z\", \"ExitCode\": 3E0}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-number-exit-code-minus-3-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "`ExitCode` -3 written `-3`, as text, within -2147483648 to 2147483647; the control for the next case.",
+      "type": "StatusResponse",
+      "inputText": "{\"Status\": \"Failed\", \"StartedAt\": \"2026-03-01T12:00:00Z\", \"CompletedAt\": \"2026-03-01T12:05:00Z\", \"ExitCode\": -3}",
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-number-exit-code-minus-3-point-0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: status-number-exit-code-minus-3-valid. `ExitCode` is written `-3.0`, with a fraction, so it is not an integer.",
+      "type": "StatusResponse",
+      "inputText": "{\"Status\": \"Failed\", \"StartedAt\": \"2026-03-01T12:00:00Z\", \"CompletedAt\": \"2026-03-01T12:05:00Z\", \"ExitCode\": -3.0}",
+      "expect": {"rejected": true}
+    },
+    {
       "name": "status-message-2048-bytes-valid",
       "oracle": "contract policies/CONTRACT.wire.md §status",
       "note": "1024 two-byte characters: 2048 bytes in UTF-8, the upper bound.",

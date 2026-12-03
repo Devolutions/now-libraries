@@ -288,6 +288,38 @@
       "expect": {"rejected": true}
     },
     {
+      "name": "eval-resp-number-revision-3-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §policy-identity",
+      "note": "`Revision` 3 written `3`, as text; the control for the cases that write 3 with a fraction or an exponent.",
+      "type": "EvaluationResponse",
+      "inputText": "{\"Decision\": {\"Outcome\": \"Allow\", \"Check\": \"AllowRules\", \"Rules\": [{\"Id\": \"allow-contoso\", \"Reason\": \"Approved tools\"}, {\"Id\": \"allow-all-winget\"}], \"OptIns\": [], \"Audited\": false}, \"Policy\": {\"Id\": \"contoso-policy\", \"Revision\": 3}, \"EvaluatedAt\": \"2026-03-01T12:34:56Z\"}",
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "eval-resp-number-revision-3-point-0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: eval-resp-number-revision-3-valid. `Revision` is written `3.0`, with a fraction, so it is not an integer.",
+      "type": "EvaluationResponse",
+      "inputText": "{\"Decision\": {\"Outcome\": \"Allow\", \"Check\": \"AllowRules\", \"Rules\": [{\"Id\": \"allow-contoso\", \"Reason\": \"Approved tools\"}, {\"Id\": \"allow-all-winget\"}], \"OptIns\": [], \"Audited\": false}, \"Policy\": {\"Id\": \"contoso-policy\", \"Revision\": 3.0}, \"EvaluatedAt\": \"2026-03-01T12:34:56Z\"}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-number-revision-3e0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: eval-resp-number-revision-3-valid. `Revision` is written `3e0`, with an exponent, so it is not an integer.",
+      "type": "EvaluationResponse",
+      "inputText": "{\"Decision\": {\"Outcome\": \"Allow\", \"Check\": \"AllowRules\", \"Rules\": [{\"Id\": \"allow-contoso\", \"Reason\": \"Approved tools\"}, {\"Id\": \"allow-all-winget\"}], \"OptIns\": [], \"Audited\": false}, \"Policy\": {\"Id\": \"contoso-policy\", \"Revision\": 3e0}, \"EvaluatedAt\": \"2026-03-01T12:34:56Z\"}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "eval-resp-number-revision-3-upper-e0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: eval-resp-number-revision-3-valid. `Revision` is written `3E0`, with an uppercase exponent, so it is not an integer.",
+      "type": "EvaluationResponse",
+      "inputText": "{\"Decision\": {\"Outcome\": \"Allow\", \"Check\": \"AllowRules\", \"Rules\": [{\"Id\": \"allow-contoso\", \"Reason\": \"Approved tools\"}, {\"Id\": \"allow-all-winget\"}], \"OptIns\": [], \"Audited\": false}, \"Policy\": {\"Id\": \"contoso-policy\", \"Revision\": 3E0}, \"EvaluatedAt\": \"2026-03-01T12:34:56Z\"}",
+      "expect": {"rejected": true}
+    },
+    {
       "name": "eval-resp-policy-id-empty-rejected",
       "oracle": "contract policies/CONTRACT.wire.md §policy-identity",
       "note": "Control: eval-resp-allow-valid. `Id` is the policy's `Id`, a non-empty string (CONTRACT.policy.md §metadata).",
