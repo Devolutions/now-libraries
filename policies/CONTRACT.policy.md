@@ -409,6 +409,7 @@ A request is unreadable when:
 
 Custom parameters are the elements of `OptIns.CustomParameters.Values`, which the broker passes to the manager as they are and in their order, repeated elements included, neither splitting nor joining them.
 Every element is a custom parameter, including an option's value, and a pattern is matched against one element.
+No custom parameter is empty ([CONTRACT.wire.md §opt-ins](CONTRACT.wire.md#opt-ins)), so no manager takes an empty element as an option's value.
 A custom parameter that sets or affects a property affects it as its manager's reading states.
 When a property is set both by a field and by a custom parameter, or by two custom parameters, it is unknown.
 The broker runs the command whose reading it evaluated, so the version a decision checked is the version the manager installs.
@@ -478,7 +479,8 @@ The batch characters are `"`, `%`, `!`, `^`, `&`, `|`, `<` and `>`, which the br
 The broker builds no WinGet command, so a request is unreadable, when:
 
 - its `Package.Id`, `OptIns.CustomInstallLocation.Path` or a custom parameter contains a batch character;
-- its `Source.Name` is not a plain source name.
+- its `Source.Name` is not a plain source name;
+- a custom parameter starts with `---`, because WinGet drops every `-` at the start of a long option, so that it reads `---dependency-source` as `--dependency-source`, which this reading would not.
 
 An identifier names itself, keeping its case in canonical form, and selects no version, because the broker passes it whole as the value of `--id`, with `--exact`, under which WinGet compares ids with their exact characters.
 The reading accepts custom parameters and installer arguments.
@@ -488,10 +490,21 @@ On an Uninstall the broker passes neither, and the request still uses `Installer
 A request whose `OptIns.InstallerArguments.Arguments` contains a batch character is unreadable whatever its operation.
 An element that is exactly `--` ends the options: no later element names an option.
 Before it, an element that starts with `--` names a long option by its text after `--` and before its first `=`, and a long option matches a name in the table ignoring ASCII case.
-Any other element that starts with `-` and has another character names one short option for each character after `-` and before its first `=`, and a short option matches a name in the table with its exact characters, so `-ei` names `-e` and `-i`.
+Any other element that starts with `-` and has another character names one short option for each character after `-` and before its first `=`, and a short option matches a name in the table with its exact characters, so `-ei` names `-e` and `-i`, and a repeated character counts each time, so `-aa` names two options.
 An option the table lists with a value takes one only when it is a long option or the only short option its element names.
-It then takes the text after the element's first `=` when the element has one, and otherwise the next element, which is then only that value, even when it is `--` or starts with `-`.
-An option that takes no value, because its element names other short options or no element follows, still has its effect: `--scope` or `--architecture` makes its property unknown.
+It then takes the text after the element's first `=` when the element has one, and otherwise the next element, which is then only that value, even when it is `--` or starts with `-`, unless that element is uncertain, as stated below.
+An option that takes no value, because its element names other short options or no element follows, still has its effect: `--scope`, `--architecture` or `-a` makes its property unknown.
+
+WinGet has options that take a value and that the table does not list with one, such as `--log`, and `-r`, which is its `--rename` on an Install, and it gives such an option the next element as its value whatever that element is, so this reading cannot tell whether the element after an option that the table does not list with a value is that option's value.
+An element is uncertain when the element before it names exactly one option, has no `=`, and either names an option that the table does not list with a value, whether or not the table lists it without one, or is itself uncertain.
+An uncertain element is read both as a value and as an element of its own:
+
+- it names the options that its text names, also when the option before it takes it as its value, and each of them has its effect from the table, except as the next bullet states, so a row that makes a request unreadable applies to it, and `--version` or `-v` makes the version unknown and not concrete;
+- when it names `--scope`, `--architecture` or `-a`, that property is unknown, whatever value the option has;
+- when it is exactly `--`, it names no option and does not end the options: the elements after it are read as they would be with an element that names no option, such as `out.txt`, in its place, except that one of them that names `--scope`, `--architecture` or `-a` makes that property unknown, whatever its value, because it names no option if that `--` did end the options; a later `--` that is not uncertain ends the options.
+
+A scope that is unknown in this way is one that a custom parameter makes unknown, so the request is unreadable ([§reading](#reading)).
+So `--log`, `--scope=machine` and `--log`, `--`, `--scope=machine` leave the scope unknown, and `--log`, `--version`, `--interactive` would ask for `Interactive`, while `--log`, `out.txt`, `--scope`, `machine` set the scope, because `--scope` follows an element that names no option.
 
 | Custom parameter                  | Effect                                                                     |
 | --------------------------------- | -------------------------------------------------------------------------- |
