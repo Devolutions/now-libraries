@@ -7,23 +7,14 @@ use now_policy_eval::{
 use rstest::rstest;
 
 use crate::common::{
-    ALLOW_ALL, check_of, evaluate_rules, request, source_named, winget_install, with_location, with_parameters,
+    ALLOW_ALL, check_of, elevated, evaluate_rules, request, source_named, winget_install, with, with_location,
+    with_parameters,
 };
 
 /// A request through `manager` installing `id` at `version` from `source`.
 fn install(manager: &str, source: &str, id: &str, version: &str) -> Request {
     let mut request = request("Install", manager, source, id);
     request.package.version = Some(version.to_owned());
-    request
-}
-
-fn with(mut request: Request, change: fn(&mut Request)) -> Request {
-    change(&mut request);
-    request
-}
-
-fn elevated(mut request: Request) -> Request {
-    request.elevation = Elevation::Elevated;
     request
 }
 

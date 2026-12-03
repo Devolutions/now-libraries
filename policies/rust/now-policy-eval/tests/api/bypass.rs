@@ -1,13 +1,12 @@
 //! Reading bypass requests, which may leave the choice of source to the manager.
 
 use now_policy_eval::{
-    Architecture, BadRequest, BypassReading, CustomInstallLocation, CustomParameters, Elevation, InstallerArguments,
-    InstallerArgumentsMode, KillBeforeOperation, Manager, Operation, PrePostCommands, Request, Scope, Source,
-    read_bypass,
+    Architecture, BadRequest, BypassReading, CustomInstallLocation, CustomParameters, InstallerArguments,
+    InstallerArgumentsMode, KillBeforeOperation, Manager, Operation, PrePostCommands, Request, Scope, read_bypass,
 };
 use rstest::rstest;
 
-use crate::common::{request, source_named};
+use crate::common::{elevated, request, source_named, with};
 
 /// A non-elevated request through `manager` for `id` that names no source.
 fn without_source(operation: &str, manager: &str, id: &str) -> Request {
@@ -16,19 +15,9 @@ fn without_source(operation: &str, manager: &str, id: &str) -> Request {
     request
 }
 
-fn elevated(mut request: Request) -> Request {
-    request.elevation = Elevation::Elevated;
-    request
-}
-
-fn with(mut request: Request, change: fn(&mut Request)) -> Request {
-    change(&mut request);
-    request
-}
-
 fn readable(source: Option<&str>) -> Result<BypassReading, BadRequest> {
     Ok(BypassReading::Readable {
-        source: source.map(|name| Source { name: name.to_owned() }),
+        source: source.and_then(source_named),
     })
 }
 

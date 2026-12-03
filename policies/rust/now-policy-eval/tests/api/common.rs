@@ -88,6 +88,18 @@ pub(crate) fn with_location(mut request: Request, path: &str) -> Request {
     request
 }
 
+/// Returns `request` after `change`.
+pub(crate) fn with(mut request: Request, change: fn(&mut Request)) -> Request {
+    change(&mut request);
+    request
+}
+
+/// Returns `request` run elevated.
+pub(crate) fn elevated(mut request: Request) -> Request {
+    request.elevation = Elevation::Elevated;
+    request
+}
+
 /// A policy that trusts every source of every manager the broker builds commands for and allows everything with no grants.
 pub(crate) const TRUST_ALL: &str = r#"[
     {"Manager":"Winget","AnySource":true},
