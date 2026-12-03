@@ -385,7 +385,7 @@ An evaluator given one reports that its input is not well-formed and returns no 
 
 Each property is the value that the manager's reading ([§managers](#managers)) assigns to the request, which is the value the manager acts on when the broker runs the command, so a change to how the broker builds commands is a change to this contract.
 A manager's reading may leave unknown a property the command fixes, except a scope that the command fixes without a custom parameter, and doing so only resolves that property toward denial ([§applicability](#applicability)).
-That exception holds because such an unknown scope keeps a `NonElevated` request readable when the command acts machine-wide, and makes an `Elevated` request unreadable when the command says that it acts machine-wide.
+That exception holds because such an unknown scope would keep a `NonElevated` request readable although the command acts machine-wide, and would make an `Elevated` request unreadable although the command says that it acts machine-wide.
 It covers a `User` scope as well, so that an Allow rule that selects the `User` scope applies to a `NonElevated` request whose command acts for the user alone.
 A manager's reading may state that the broker makes the command of an `Elevated` request without a `Scope` member machine-wide, as [§manager-winget](#manager-winget) and [§manager-powershell](#manager-powershell) do, so that leaving `Scope` out does not make a run as administrator work for the user alone.
 A value the client sends that the command does not carry has no effect on any property.
