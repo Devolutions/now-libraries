@@ -35,7 +35,7 @@ The default rule ([§converted-default](#converted-default)) is not a converted 
 <a id="def-difference"></a>
 ### Difference
 
-A difference is an entry of the closed set of [§differences](#differences): a 1.x construct that the converted document does not carry over exactly, or a 1.x setting that [§meaning](#meaning) judges from what the broker runs rather than from what the client declares.
+A difference is an entry of the closed set of [§differences](#differences): a 1.x construct that the converted document does not carry over exactly, a 1.x rule that matches no request, a 1.x `Range` that matches no version, or a 1.x setting that [§meaning](#meaning) judges from what the broker runs rather than from what the client declares.
 A conversion lists its differences, and a conversion without any decides every request as the 1.x document does ([§faithfulness](#faithfulness)).
 *Avoid:* warning, which [CONTRACT.policy.md §risk-guidance](CONTRACT.policy.md#risk-guidance) uses for a valid 2.x document.
 
@@ -376,11 +376,11 @@ Enabling it in the saved document is an edit of a 2.x document, whose result thi
 | `Decision` | always                                         | a copy of `Decision`                                     |
 | `Reason`   | when `Reason` is present                       | a copy of `Reason`                                       |
 | `Select`   | always                                         | [§converted-select](#converted-select)                   |
-| `Except`   | when `Match` has `PreRelease` with the value `true` | `[{ "Operations": ["Install", "Update"], "Version": { "Prerelease": "Exclude" } }]` |
+| `Except`   | when one of its entries is present             | `{ "Operations": ["Install", "Update"], "Version": { "Prerelease": "Exclude" } }` when `Match` has `PreRelease` with the value `true`, then the entry that [§converted-version](#converted-version) gives a Deny rule whose `Version` names no version |
 | `Grants`   | on an Allow rule, when it has at least one key | [§converted-grants](#converted-grants), then [§grants-overlap](#grants-overlap) |
 | `Forbids`  | on a Deny rule, when it has at least one key   | [§converted-forbids](#converted-forbids)                 |
 
-The `Except` entry is the pre-release exclusion ([§pre-release-settings](#pre-release-settings)) with the operations it can apply to, so the converted rule leaves out every install and update that the exclusion matches.
+The `Except` entry whose `Version` is `{ "Prerelease": "Exclude" }` is the pre-release exclusion ([§pre-release-settings](#pre-release-settings)) with the operations it can apply to, so the converted rule leaves out every install and update that the exclusion matches.
 `Priority` has no counterpart: a Deny rule wins whatever its `Priority` ([§priority-order](#priority-order)).
 
 <a id="omitted-rules"></a>
@@ -416,7 +416,7 @@ Otherwise it is the first of `<Id>.Uninstall`, `<Id>.Uninstall.2`, `<Id>.Uninsta
 | `Operations`    | `Match` has `Operations`, `Version`, `SourceNames` or `PreRelease`, or the rule excludes pre-releases ([§pre-release-settings](#pre-release-settings)) | the operations of the converted rule ([§converted-operations](#converted-operations)), in the order of the effective operations |
 | `Sources`       | `Match` has `Managers`                                  | below                                                         |
 | `Packages`      | `Match` has `PackageIdentifiers`                        | a copy of its `Exact` or `Patterns`                           |
-| `Version`       | the converted rule is not an uninstall rule, and either `Match` has a `Version` that has a 2.x form or the rule excludes pre-releases | [§converted-version](#converted-version) |
+| `Version`       | the converted rule is not an uninstall rule, and [§converted-version](#converted-version) gives the condition at least one key | [§converted-version](#converted-version) |
 | `Scopes`        | `Match` has `Scopes`                                    | a copy of it                                                  |
 | `Architectures` | `Match` has `Architectures`                             | a copy of it                                                  |
 | `Elevation`     | `Match` has `ExecutionElevation` with exactly one entry | `NonElevated` for `Standard`, `Elevated` for `Elevated`       |
@@ -440,8 +440,21 @@ The `Version` of a rule has no 2.x form when one of these holds:
 - it has an `Exact` and no entry of the `Exact` is a version;
 - it has an `Exact`, the rule is a Deny rule, and an entry of the `Exact` that is not a version contains a code point above U+007F.
 
-A Deny rule whose `Version` has no 2.x form gets no `Minimum` and no `Maximum` from it, so its converted rule is not limited to the versions that the `Version` names, and its operations still exclude `Uninstall` ([§converted-operations](#converted-operations)).
 An Allow rule whose `Version` has no 2.x form is omitted ([§omitted-rules](#omitted-rules)).
+A Deny rule whose `Version` has no 2.x form is not omitted, and its operations still exclude `Uninstall` ([§converted-operations](#converted-operations)).
+
+The `Version` of a Deny rule names no version when it has no 2.x form and, where it has an `Exact`, no entry of that `Exact` contains a code point above U+007F.
+Such a `Version` matches no request whose version is a version, so the rule can match only a request whose version is unknown or is not a version ([§version-meaning](#version-meaning)): a `Range` of this kind matches no version, and a request version that equals an `Exact` entry of this kind ignoring case is not a version, because the version scheme accepts a string whatever the case of its ASCII letters.
+The converted rule of such a rule selects those requests and no other: its `Version` condition has `Minimum` and `Maximum` with the value `"0"`, and its `Except` has the entry `{ "Operations": ["Install", "Update"], "Version": { "Minimum": "0", "Maximum": "0" } }` ([§converted-rules](#converted-rules)).
+A request whose version is a version either does not satisfy the condition of `Select` or matches that entry, so the converted rule is not applicable to it.
+A request whose version is unknown or is not a version makes both unknown, so the converted rule is applicable to it unless another condition of its `Select` does not match ([CONTRACT.policy.md §applicability](CONTRACT.policy.md#applicability)).
+Any version in place of `0` would make the converted rule applicable to the same requests; the fixed version `0` makes every converter write the same document and report the same `PriorityOrder` differences.
+For a `Range`, these are the requests that the 1.x rule matches.
+For an `Exact`, the converted rule also denies a request whose version is not a version and equals no entry, and `UnsupportedVersion` applies to each entry ([§differences](#differences)).
+[§rule-pairs](#rule-pairs) reads this condition by its `Minimum` and `Maximum` like any other, so its `Version` condition does not make this Deny rule disjoint from an Allow rule whose `Version` condition has no `Minimum` higher than `0` and no `Maximum` lower than `0`, and `PriorityOrder` can then name that Allow rule, although no request makes both applicable: an Allow rule with a `Version` condition is applicable only to a request whose version is a version, and this Deny rule only to one whose version is unknown or is not a version.
+
+Every other Deny rule whose `Version` has no 2.x form has an `Exact` entry with a code point above U+007F, and such an entry may equal a version ignoring case, as `1.0-ſ` equals `1.0-S`, so the rule may match a request whose version is a version.
+Its converted rule gets no `Minimum` and no `Maximum` from the `Version`, so it is not limited to the versions that the `Version` names.
 
 A rule that is not omitted is split by version when its `Version` has a 2.x form and more than one entry of its `Exact` is a version, so that the converted document tests each of these entries, where one version condition tests a single range.
 Such a rule has one converted rule for each entry of the `Exact` that is a version, in the order of the entries, also when two entries are equal as versions, and these converted rules differ only in their `Id` and in the `Minimum` and `Maximum` of their `Version` condition.
@@ -460,9 +473,10 @@ The `Version` condition has these keys and no other:
 
 - for a `Range` whose `Version` has a 2.x form, `Minimum` with a copy of `MinVersion` when it is present, and `Maximum` with a copy of `MaxVersion` when it is present;
 - for an `Exact` whose `Version` has a 2.x form, `Minimum` and `Maximum`, each a copy of the entry that the converted rule stands for;
+- for the `Version` of a Deny rule that names no version, `Minimum` and `Maximum`, each `"0"`;
 - `Prerelease` with the value `Exclude`, when the rule excludes pre-releases ([§pre-release-settings](#pre-release-settings)), or is an Allow rule whose `Match` has a `Range` whose `IncludePrerelease` is not `true`.
 
-So the `Version` condition of a rule that excludes pre-releases, and whose `Match` has no `Version` or one with no 2.x form, is `{ "Prerelease": "Exclude" }`.
+So the `Version` condition of a rule that excludes pre-releases, and whose `Match` has no `Version` or one from which the rule gets no `Minimum` and no `Maximum`, is `{ "Prerelease": "Exclude" }`.
 
 <a id="converted-grants"></a>
 ### Grants
@@ -600,7 +614,7 @@ Every row except the last two applies to each rule that meets it, whatever its `
 | `GrantsOverlap`                | [§grants-overlap](#grants-overlap)                                                             | `/Rules/i`, of the rule whose grants are reduced |
 
 A conversion lists every difference that applies to its input, each pair of code and pointer once, in any order.
-Each difference except `SourceOnUninstall` and `PreReleaseSetting` marks a place where the converted document may deny or audit a request that the 1.x document allows, or names a rule that matches no request.
+Each difference except `SourceOnUninstall` and `PreReleaseSetting` marks a place where the converted document may deny or audit a request that the 1.x document allows, or names a rule that matches no request or a range that matches no version.
 `SourceOnUninstall` and `PreReleaseSetting` mark a setting that [§meaning](#meaning) judges from what the broker runs, so the converted document may allow a request that a reader of the earlier request encoding denies, or deny one that it allows.
 `PreReleaseSetting` may also name a rule that matches no request because of its pre-release settings.
 
