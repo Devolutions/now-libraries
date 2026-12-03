@@ -664,7 +664,17 @@ The broker builds no Chocolatey command, so a request is unreadable, when:
 - it has `OptIns.CustomInstallLocation`, `OptIns.NoUpgrade` or `OptIns.UninstallPrevious`;
 - it is an Uninstall with `OptIns.SkipHashCheck`;
 - its `Package.Id` is longer than 100 bytes, starts with `-` or `.`, contains a character other than ASCII letters, digits, `.`, `-` and `_`, ends with `.config` or `.nupkg` ignoring ASCII case, or is `all` ignoring ASCII case;
-- it is an Install or Update whose `Source.Name` is not a plain source name.
+- it is an Install or Update whose `Source.Name` is not a plain source name or names an alternative source.
+
+A `Source.Name` names an alternative source when it is one of:
+
+- `cygwin`, `python`, `ruby`, `webpi`, `windowsfeature` or `windowsfeatures`, ignoring ASCII case;
+- one or more ASCII digits and nothing else.
+
+Alternative sources are Chocolatey's own term: it takes such a name not as one of its configured sources but as another installer to run in its place, such as pip, gem, the Cygwin setup or DISM, and some Chocolatey versions read a number as one of these names.
+The request's `Manager` does not name that installer, so no rule written for `Chocolatey` describes what runs.
+The rule leaves out an Uninstall, because the broker passes no source to Chocolatey on an Uninstall.
+Some Chocolatey versions also read such a name with spaces around it, a number with a sign before it and several names between commas, and can match letters by more than ASCII case: a `Source.Name` with a space at either end is unreadable under every manager ([§reading](#reading)), and one with a sign, a comma or a character outside ASCII is not a plain source name.
 
 The scope is `Machine` when `Scope` is absent, and a requested architecture of `X64` makes the architecture unknown.
 
