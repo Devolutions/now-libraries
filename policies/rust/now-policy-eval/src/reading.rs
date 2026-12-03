@@ -534,7 +534,7 @@ enum WingetOption {
     Version,
     /// Would change the source, or the source of the package's dependencies.
     Source,
-    /// Upgrades every installed package that has an update when the operation is an Update.
+    /// Upgrades every installed package that has an update, which the table lists on an Update only.
     UpgradeAll,
 }
 
@@ -594,6 +594,10 @@ fn read_winget_parameters(operation: Operation, parameters: &[String]) -> Result
     let mut uncertain = false;
     // Whether an uncertain `--` came before, which ends the options if it is an element of its own, so that no later option sets a property.
     let mut after_uncertain_end = false;
+    // The table lists `--all`, `--recurse` and `-r` on an Update only, and each option it does not list is `None`.
+    let listed = |option: Option<WingetOption>| {
+        option.filter(|option| *option != WingetOption::UpgradeAll || operation == Operation::Update)
+    };
 
     while let Some(element) = elements.next() {
         if element == "--" {
@@ -605,7 +609,17 @@ fn read_winget_parameters(operation: Operation, parameters: &[String]) -> Result
             continue;
         }
 
-        let named = winget_named_options(element);
+        let before_equals = element.split('=').next().unwrap_or_default();
+        let named: Vec<Option<WingetOption>> = if let Some(long) = before_equals.strip_prefix("--") {
+            vec![listed(WingetOption::from_long(long))]
+        } else if let Some(shorts) = before_equals.strip_prefix('-').filter(|_| 1 < element.len()) {
+            shorts
+                .chars()
+                .map(|name| listed(WingetOption::from_short(name)))
+                .collect()
+        } else {
+            Vec::new()
+        };
         // An uncertain element takes no value: each option it names that would take one sets its property to unknown, makes the version unknown or makes the request unreadable, whatever the value.
         let takes_value = named.len() == 1 && !uncertain;
 
@@ -627,9 +641,8 @@ fn read_winget_parameters(operation: Operation, parameters: &[String]) -> Result
                 | WingetOption::SkipHashCheck
                 | WingetOption::NoUpgrade
                 | WingetOption::UninstallPrevious
-                | WingetOption::Source => return Err(Unreadable),
-                WingetOption::UpgradeAll if operation == Operation::Update => return Err(Unreadable),
-                WingetOption::UpgradeAll => {}
+                | WingetOption::Source
+                | WingetOption::UpgradeAll => return Err(Unreadable),
                 WingetOption::Scope => effects.scopes.push(value.and_then(|value| {
                     Scope::ALL
                         .iter()
@@ -652,21 +665,7 @@ fn read_winget_parameters(operation: Operation, parameters: &[String]) -> Result
     Ok(effects)
 }
 
-/// Returns the options that a WinGet custom parameter names before the options end, `None` for each that the table does not list ([§manager-winget]).
-///
-/// [§manager-winget]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#manager-winget
-fn winget_named_options(element: &str) -> Vec<Option<WingetOption>> {
-    let names = element.split('=').next().unwrap_or_default();
-    if let Some(long) = names.strip_prefix("--") {
-        vec![WingetOption::from_long(long)]
-    } else if let Some(shorts) = names.strip_prefix('-').filter(|_| 1 < element.len()) {
-        shorts.chars().map(WingetOption::from_short).collect()
-    } else {
-        Vec::new()
-    }
-}
-
-/// Returns whether the WinGet custom parameter after `element`, which names `named` and is `uncertain` or not, is uncertain ([§manager-winget]).
+/// Returns whether the WinGet custom parameter after `element` is uncertain, given the options `element` names, `None` for each that the table does not list for the request's operation, and whether `element` is uncertain itself ([§manager-winget]).
 ///
 /// WinGet gives an option that takes a value, but that the table does not list with one, the next element whatever that element is, so that element may be a value or an element of its own.
 ///
