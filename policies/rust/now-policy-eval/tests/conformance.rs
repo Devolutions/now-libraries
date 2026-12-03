@@ -2,6 +2,7 @@
 //!
 //! The case format is defined by that directory's `README.md`.
 //! Every failing case is reported by its `name`.
+//! A case whose expected pointer is not a JSON Pointer fails, in every directory.
 //! The test fails when `documents`, `evaluation` or `conversion` is missing, unreadable or has no case, and when a file or case carries a key the README does not define.
 //!
 //! This crate has no converter, so a conversion case is checked for what holds without one: its shape, the codes and pointers it names, and that its expected document is a valid 2.x policy document.
@@ -700,6 +701,7 @@ fn request_that_is_not_well_formed_is_reported_not_denied() {
     r#"{"converted": POLICY, "differences": [{"code": "GrantsOverlap", "pointer": "/Rules/0"}, {"code": "GrantsOverlap", "pointer": "/Rules/0"}]}"#,
     "listed twice"
 )]
+// oracle: spec RFC 6901 §3
 #[case::difference_pointer_without_slash(
     r#"{"converted": POLICY, "differences": [{"code": "GrantsOverlap", "pointer": "Rules/0"}]}"#,
     "invalid expected error"
@@ -751,11 +753,18 @@ fn conversion_case_that_states_no_possible_result_is_reported(#[case] expect: &s
     );
 }
 
-/// The checks above reject nothing a converter can return, or every shipped case would fail for the fixture's shape.
+/// Each kind of result a converter can return passes the checks, so they reject only results the contract rules out.
 #[rstest]
 // oracle: contract policies/CONTRACT.conversion.md §differences
 #[case::conversion_with_differences(
     r#"{"converted": POLICY, "differences": [{"code": "GrantsOverlap", "pointer": "/Rules/0"}, {"code": "PriorityOrder", "pointer": "/Rules/0/Priority"}]}"#
+)]
+// oracle: spec RFC 6901 §3
+#[case::difference_pointer_with_both_escapes(
+    r#"{"converted": POLICY, "differences": [{"code": "RequiredOptIn", "pointer": "/Rules/0/Match/a~0b~1c"}]}"#
+)]
+#[case::difference_pointer_with_empty_tokens(
+    r#"{"converted": POLICY, "differences": [{"code": "RequiredOptIn", "pointer": "//"}]}"#
 )]
 // oracle: contract policies/CONTRACT.conversion.md §reasons
 #[case::invalid_document(r#"{"refused": [{"code": "InvalidDocument", "pointer": ""}]}"#)]
