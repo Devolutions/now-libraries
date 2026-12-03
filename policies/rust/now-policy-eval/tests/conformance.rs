@@ -728,7 +728,7 @@ fn request_that_is_not_well_formed_is_reported_not_denied() {
     r#"{"refused": [{"code": "InvalidDocument", "pointer": ""}], "differences": []}"#,
     "`expect` is not one of"
 )]
-// oracle: suite policies/test-data/policy-conformance/README.md "Conversion cases"
+// oracle: spec policies/test-data/policy-conformance/README.md §Conversion cases
 #[case::converted_without_differences(r#"{"converted": POLICY}"#, "`expect` is not one of")]
 // oracle: contract policies/CONTRACT.conversion.md §reasons
 #[case::unknown_reason_code(
@@ -776,6 +776,33 @@ fn conversion_case_that_states_a_possible_result_passes(#[case] expect: &str) {
     let case = conversion_case(expect);
 
     assert_eq!(run_conversion_case(&RawObject::new(), &case), Ok(()));
+}
+
+/// A conversion case has one input and an object as `expect`, so a fixture of another shape is reported instead of passing unchecked.
+#[rstest]
+// oracle: spec policies/test-data/policy-conformance/README.md §Conversion cases
+#[case::no_input(
+    r#"{"expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}}"#,
+    "needs exactly one of"
+)]
+#[case::two_inputs(
+    r#"{"document": {}, "text": "{}", "expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}}"#,
+    "needs exactly one of"
+)]
+#[case::no_expect(r#"{"document": {}}"#, "no `expect`")]
+#[case::expect_is_a_list(
+    r#"{"document": {}, "expect": [{"code": "InvalidDocument", "pointer": ""}]}"#,
+    "`expect` is not an object"
+)]
+fn conversion_case_of_another_shape_is_reported(#[case] case: &str, #[case] reported: &str) {
+    let case: RawObject = serde_json::from_str(case).expect("test case is JSON");
+
+    let result = run_conversion_case(&RawObject::new(), &case);
+
+    assert!(
+        result.as_ref().is_err_and(|error| error.contains(reported)),
+        "expected an error containing `{reported}`, got {result:?}"
+    );
 }
 
 /// Returns a conversion case with an empty input and `expect`, in which `POLICY` stands for a valid 2.x policy document.
