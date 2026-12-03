@@ -144,6 +144,33 @@ proptest! {
         };
         prop_assert_eq!(read_bypass(&request), Ok(expected), "{:?}", request);
     }
+
+    #[test]
+    fn every_allowed_elevated_request_acts_machine_wide(
+        request in generators::elevated_request(),
+        time in generators::time(),
+    ) {
+        // oracle: intent policies/INTENT.wire.md §targeting
+        // A run as administrator never works for the user alone, so an Allow rule that selects only the scope `Machine` applies to every elevated request that a catch-all Allow rule allows.
+        if decide(&allow_all_selecting(""), &request, time).check == Check::AllowRules {
+            let machine_only = decide(&allow_all_selecting(r#""Scopes":["Machine"]"#), &request, time);
+            prop_assert_eq!(machine_only.check, Check::AllowRules, "{:?}", request);
+        }
+    }
+}
+
+/// A policy that trusts every source and has one Allow rule that grants every opt-in and selects with the members `selection`.
+fn allow_all_selecting(selection: &str) -> Policy {
+    let trusted_sources: Vec<String> = Manager::ALL
+        .iter()
+        .map(|manager| format!(r#"{{"Manager":"{}","AnySource":true}}"#, manager.as_str()))
+        .collect();
+    let grants = r#""Interactive":{},"SkipHashCheck":{},"InstallerArguments":{},"PrePostCommands":{},"KillBeforeOperation":{},"UninstallPrevious":{},"NoUpgrade":{},"CustomParameters":{"Patterns":["*"]},"CustomInstallLocation":{"Patterns":["*"]}"#;
+    let text = format!(
+        r#"{{"PolicyFormatVersion":"2.0.0","Metadata":{{"Id":"test","Publisher":"Contoso","Revision":1,"PublishedAt":"2026-01-01T00:00:00Z"}},"TrustedSources":[{}],"Rules":[{{"Id":"all","Decision":"Allow","Select":{{{selection}}},"Grants":{{{grants}}}}}]}}"#,
+        trusted_sources.join(",")
+    );
+    parse_policy(text.as_bytes()).expect("property policy is valid")
 }
 
 /// Makes `request` a bypass Install or Update that keeps its source: an Uninstall becomes an Update, and only `NoUpgrade` remains of its opt-ins and nothing of its architecture.

@@ -29,6 +29,15 @@ const VERSIONS: &[&str] = &["1.0", "1.2.3", "1.2.3-beta", "2.0.0", "3.0.0", "1.2
 const SCOPES: &[&str] = &["User", "Machine"];
 const ARCHITECTURES: &[&str] = &["X86", "X64", "Arm64", "Neutral"];
 const ELEVATIONS: &[&str] = &["NonElevated", "Elevated"];
+const ELEVATED_SOURCES: &[&str] = &["winget", "chocolatey", "nuget.org", "PSGallery", "psgallery", "main"];
+const SCOPE_PARAMETERS: &[&str] = &[
+    "--scope",
+    "user",
+    "machine",
+    "--scope=user",
+    "--scope=machine",
+    "/quiet",
+];
 const SIMPLE_OPT_INS: &[&str] = &[
     "Interactive",
     "SkipHashCheck",
@@ -345,6 +354,34 @@ pub(crate) fn request() -> impl Strategy<Value = Request> {
                 request
             },
         )
+}
+
+/// Elevated requests through every manager, with the source names that their readings name and custom parameters that set a scope, so that many are readable and their scopes vary.
+pub(crate) fn elevated_request() -> impl Strategy<Value = Request> {
+    (
+        select(Manager::ALL),
+        select(Operation::ALL),
+        select(ELEVATED_SOURCES),
+        prop::option::of(Just(Scope::Machine)),
+        prop::option::weighted(0.4, subsequence(SCOPE_PARAMETERS, 1..3)),
+    )
+        .prop_map(|(manager, operation, source, scope, parameters)| {
+            let mut request = request_through(operation.as_str(), manager.as_str());
+            request.source = Some(Source {
+                name: source.to_owned(),
+            });
+            request.package.id = "git".to_owned();
+            // An Install or Update without a version is unreadable, and so is an Uninstall with one under some managers.
+            if operation != Operation::Uninstall {
+                request.package.version = Some("1.0.0".to_owned());
+            }
+            request.scope = scope;
+            request.elevation = Elevation::Elevated;
+            request.opt_ins.custom_parameters = parameters.map(|values| CustomParameters {
+                values: values.into_iter().map(str::to_owned).collect(),
+            });
+            request
+        })
 }
 
 /// A request through `manager` for `operation` with a placeholder package and no opt-in.
