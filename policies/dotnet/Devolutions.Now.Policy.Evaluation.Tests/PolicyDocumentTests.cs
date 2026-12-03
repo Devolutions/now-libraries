@@ -151,6 +151,55 @@ public sealed class PolicyDocumentTests
         Assert.Equal([$"DuplicateKey {pointer}"], ErrorsOf(text));
     }
 
+    /// <summary>A document of the largest size whose <c>Rules</c> is a list of the number <c>1</c>, which is no rule.</summary>
+    private static byte[] DocumentOfNumberRules()
+    {
+        string head = Envelope(rules: "[").TrimEnd(']', '}');
+        string tail = "]}";
+        int entries = (MaxSize - head.Length - tail.Length) / 2;
+        StringBuilder text = new(head, MaxSize);
+        for (int i = 0; i < entries; i++)
+        {
+            text.Append("1,");
+        }
+
+        // The last comma is replaced, so the list stays valid JSON.
+        text.Length--;
+        text.Append(tail);
+        return Encoding.UTF8.GetBytes(text.ToString());
+    }
+
+    // oracle: contract policies/CONTRACT.policy.md §errors, which permits a non-empty subset of the errors that apply to a document with several defects.
+    // oracle: mutant; a reader that keeps one error per invalid entry holds a report as large as the document.
+    [Fact]
+    public void ReportOfManyInvalidEntriesIsBounded()
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(Rules("[" + string.Join(',', Enumerable.Repeat("1", 1000)) + "]"));
+
+        string[] errors = [.. PolicyReader.Read(bytes).Errors.Select(error => $"{error.Code} {error.Pointer}")];
+
+        Assert.Equal(100, errors.Length);
+        Assert.All(errors, error => Assert.Matches(@"^WrongType /Rules/\d+$", error));
+        Assert.Equal(100, errors.Distinct().Count());
+        Assert.Equal("WrongType /Rules/0", errors[0]);
+    }
+
+    // oracle: mutant; a reader that builds a pointer for each entry before validating any, or keeps an error for each, allocates hundreds of megabytes for a document of the largest size.
+    // The parsed document of two million numbers takes about 280 MB on its own, and the old reader added about 500 MB of pointers and errors to it.
+    [Fact]
+    public void ReadingTheLargestListOfInvalidEntriesAllocatesLittle()
+    {
+        byte[] bytes = DocumentOfNumberRules();
+        PolicyReader.Read(bytes);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        PolicyReadResult result = PolicyReader.Read(bytes);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.False(result.IsValid);
+        Assert.True(allocated < 400L * 1024 * 1024, $"allocated {allocated} bytes");
+    }
+
     // oracle: contract policies/CONTRACT.policy.md §errors
     [Fact]
     public void MalformedDocumentHidesDuplicateKeys() =>
@@ -160,7 +209,7 @@ public sealed class PolicyDocumentTests
     // Only DuplicateKey errors are reported, even though the format version is missing.
     [Fact]
     public void KeysRepeatedAfterUnescapingAreDuplicates() =>
-        Assert.Equal(["DuplicateKey /Rules"], ErrorsOf("""{"Rules":[],"Rules":[]}"""));
+        Assert.Equal(["DuplicateKey /Rules"], ErrorsOf("""{"Rules":[],"R\u0075les":[]}"""));
 
     // oracle: contract policies/CONTRACT.policy.md §errors
     // Several duplicates are several defects, so any non-empty subset of their DuplicateKey errors conforms.

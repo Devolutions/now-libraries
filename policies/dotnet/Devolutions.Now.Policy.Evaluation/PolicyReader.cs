@@ -8,6 +8,9 @@ public static class PolicyReader
 
     private const string SupportedFormatVersion = "2.0.0";
 
+    // A document with several defects reports a subset of its errors (§errors), so the report stays small whatever the document.
+    private const int MaxErrors = 100;
+
     /// <summary>Reads the bytes of a policy document.</summary>
     /// <param name="bytes">The document, as UTF-8 with or without a byte order mark.</param>
     /// <returns>The policy when the document is valid, and otherwise its validation errors, which are never empty.</returns>
@@ -44,11 +47,23 @@ public static class PolicyReader
             return new PolicyReadResult(null, validator.Errors);
         }
 
-        Policy? policy = validator.ReadPolicy(top);
+        Policy? policy;
+        try
+        {
+            policy = validator.ReadPolicy(top);
+        }
+        catch (ErrorLimitReachedException)
+        {
+            policy = null;
+        }
+
         return validator.Errors.Count == 0 && policy is not null
             ? new PolicyReadResult(policy, [])
             : new PolicyReadResult(null, validator.Errors);
     }
+
+    /// <summary>Ends validation once the validator holds <see cref="MaxErrors"/> errors.</summary>
+    private sealed class ErrorLimitReachedException : Exception;
 
     private static PolicyReadResult Fail(ErrorCode code, string pointer)
         => new(null, [new ValidationError(code, pointer)]);
@@ -96,7 +111,14 @@ public static class PolicyReader
 
         internal IReadOnlyList<ValidationError> Errors => _errors;
 
-        internal void Error(ErrorCode code, string pointer) => _errors.Add(new ValidationError(code, pointer));
+        internal void Error(ErrorCode code, string pointer)
+        {
+            _errors.Add(new ValidationError(code, pointer));
+            if (_errors.Count >= MaxErrors)
+            {
+                throw new ErrorLimitReachedException();
+            }
+        }
 
         /// <summary>Reports <c>UnknownKey</c> for each member not in <paramref name="known"/>.</summary>
         private void KnownKeys(Members obj, string[] known)
@@ -189,29 +211,27 @@ public static class PolicyReader
         }
 
         /// <summary>Reads a list, reporting <c>InvalidValue</c> when it is empty and <paramref name="nonEmpty"/> is set, and returns each element.</summary>
-        private List<Node> AsList(Node node, bool nonEmpty)
+        /// <remarks>The pointer of an element is built when the element is reached, so a list of many invalid entries costs no more than the entries visited before the error limit.</remarks>
+        private IEnumerable<Node> AsList(Node node, bool nonEmpty)
         {
             if (node.Value.Kind != JsonKind.Array)
             {
                 Error(ErrorCode.WrongType, node.Pointer);
-                return [];
+                yield break;
             }
 
             if (nonEmpty && node.Value.Elements.Count == 0)
             {
                 Error(ErrorCode.InvalidValue, node.Pointer);
-                return [];
+                yield break;
             }
 
-            List<Node> elements = new(node.Value.Elements.Count);
             for (int i = 0; i < node.Value.Elements.Count; i++)
             {
-                elements.Add(new Node(
+                yield return new Node(
                     node.Value.Elements[i],
-                    JsonReader.ChildPointer(node.Pointer, i.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+                    JsonReader.ChildPointer(node.Pointer, i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             }
-
-            return elements;
         }
 
         /// <summary>Reads a non-empty list of values of a closed set.</summary>
