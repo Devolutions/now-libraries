@@ -495,8 +495,10 @@ An option the table lists with a value takes one only when it is a long option o
 It then takes the text after the element's first `=` when the element has one, and otherwise the next element, which is then only that value, even when it is `--` or starts with `-`, unless that element is uncertain, as stated below.
 An option that takes no value, because its element names other short options or no element follows, still has its effect: `--scope`, `--architecture` or `-a` makes its property unknown.
 
-WinGet has options that take a value and that the table does not list with one, such as `--log`, and `-r`, which is its `--rename` on an Install, and it gives such an option the next element as its value whatever that element is, so this reading cannot tell whether the element after an option that the table does not list with a value is that option's value.
-An element is uncertain when the element before it names exactly one option, has no `=`, and either names an option that the table does not list with a value, whether or not the table lists it without one, or is itself uncertain.
+WinGet has options that take a value and that the table does not list, such as `--log`, and it gives such an option the next element as its value whatever that element is, so this reading cannot tell whether the element after an option that the table does not list is that option's value.
+A row whose effect names an operation lists its options for that operation only, and every other row lists them for every operation, so on an Install or an Uninstall the table does not list `--all`, `--recurse` and `-r`: `-r` is WinGet's `--rename` on an Install, which takes a value.
+An element is uncertain when the element before it names exactly one option, has no `=`, and either names an option that the table does not list for the request's operation or is itself uncertain.
+The element after an option that the table lists without a value for the request's operation is not uncertain for that reason: WinGet declares each such option as a flag on that operation when the operation accepts it, a flag never takes the next element, and WinGet runs nothing when the operation does not accept an option.
 An uncertain element is read both as a value and as an element of its own:
 
 - it names the options that its text names, also when the option before it takes it as its value, and each of them has its effect from the table, except as the next bullet states, so a row that makes a request unreadable applies to it, and `--version` or `-v` makes the version unknown and not concrete;
@@ -504,7 +506,7 @@ An uncertain element is read both as a value and as an element of its own:
 - when it is exactly `--`, it names no option and does not end the options: the elements after it are read as they would be with an element that names no option, such as `out.txt`, in its place, except that one of them that names `--scope`, `--architecture` or `-a` makes that property unknown, whatever its value, because it names no option if that `--` did end the options; a later `--` that is not uncertain ends the options.
 
 A scope that is unknown in this way is one that a custom parameter makes unknown, so the request is unreadable ([§reading](#reading)).
-So `--log`, `--scope=machine` and `--log`, `--`, `--scope=machine` leave the scope unknown, and `--log`, `--version`, `--interactive` would ask for `Interactive`, while `--log`, `out.txt`, `--scope`, `machine` set the scope, because `--scope` follows an element that names no option.
+So `--log`, `--scope=machine` and `--log`, `--`, `--scope=machine` leave the scope unknown, and `--log`, `--version`, `--interactive` would ask for `Interactive`, while `--log`, `out.txt`, `--scope`, `machine` set the scope, because `--scope` follows an element that names no option, and so do `--silent`, `--scope`, `machine`, because the table lists `--silent`.
 
 | Custom parameter                  | Effect                                                                     |
 | --------------------------------- | -------------------------------------------------------------------------- |
@@ -520,6 +522,7 @@ So `--log`, `--scope=machine` and `--log`, `--`, `--scope=machine` leave the sco
 | `--source`, `-s`, `--manifest`, `-m` and its value | changes the source, so the request is unreadable          |
 | `--dependency-source` and its value | changes the source dependencies come from, so the request is unreadable |
 | `--all`, `--recurse`, `-r`        | on an Update, upgrades every installed package that has an update, so the request is unreadable |
+| `--silent`, `-h`                  | none                                                                       |
 
 `--scope` with `user` or `machine`, and `--architecture` with `x86`, `x64`, `arm64` or `neutral`, compared ignoring ASCII case, set the matching value; any other value makes the property unknown.
 When `Scope` is present, the broker passes `--scope` and `user` for `User` or `machine` for `Machine` as two elements.
