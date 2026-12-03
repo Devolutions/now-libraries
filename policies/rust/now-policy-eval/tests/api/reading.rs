@@ -599,6 +599,9 @@ fn source_of_an_update_is_the_name_it_carries(#[case] subject: Request, #[case] 
 // oracle: contract policies/CONTRACT.policy.md §manager-powershell
 #[case::powershell7_uninstall_user(with(request("Uninstall", "PowerShell7", "PSGallery", "Pester"), |r| r.scope = Some(Scope::User)), "User")]
 #[case::powershell7_uninstall_machine(elevated(with(request("Uninstall", "PowerShell7", "PSGallery", "Pester"), |r| r.scope = Some(Scope::Machine))), "Machine")]
+// oracle: contract policies/CONTRACT.policy.md §manager-winget
+// An uncertain element that names two options takes no value and does not make the next element uncertain.
+#[case::winget_option_after_an_uncertain_cluster(with_parameters(winget_install(), &["--log", "-ax", "--scope=user"]), "User")]
 fn known_scopes(#[case] subject: Request, #[case] scope: &str) {
     assert_eq!(
         check_selecting(&format!(r#""Scopes":["{scope}"]"#), &subject),
