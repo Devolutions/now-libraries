@@ -31,12 +31,14 @@ pub use value::*;
 /// [§transport]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#transport
 pub const PIPE_NAME: &str = "Devolutions.Now.PackageBroker.v1";
 
-/// The full path of the broker's named pipe.
+/// The full path of the broker's named pipe ([§transport]).
+///
+/// [§transport]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#transport
 pub const PIPE_PATH: &str = r"\\.\pipe\Devolutions.Now.PackageBroker.v1";
 
-/// The prefix of an operation's event channel pipe, which `EventPipe` completes ([§def-event-channel]).
+/// The prefix of an operation's event channel pipe, which `EventPipe` completes ([§event-channel]).
 ///
-/// [§def-event-channel]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#def-event-channel
+/// [§event-channel]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#event-channel
 pub const EVENT_PIPE_PREFIX: &str = r"\\.\pipe\";
 
 /// The header that carries a bypass token ([§bypass]).

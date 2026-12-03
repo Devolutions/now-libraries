@@ -56,9 +56,9 @@ object! {
 
 object! {
     response, no_check;
-    /// A rule a decision names ([§def-decision]).
+    /// A rule a decision names ([§decision]).
     ///
-    /// [§def-decision]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#def-decision
+    /// [§decision]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#decision
     pub struct Rule {
         pub id: RuleId,
         #[serde(default, with = "opt", skip_serializing_if = "Option::is_none")]
@@ -68,9 +68,9 @@ object! {
 
 object! {
     response, no_check;
-    /// A decision ([§def-decision]).
+    /// A decision ([§decision]).
     ///
-    /// [§def-decision]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#def-decision
+    /// [§decision]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#decision
     pub struct Decision {
         pub outcome: Outcome,
         pub check: Check,

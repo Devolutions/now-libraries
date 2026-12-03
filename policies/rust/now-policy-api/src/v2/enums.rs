@@ -105,9 +105,9 @@ closed_set! {
 }
 
 closed_set! {
-    /// A decision's outcome, from [§def-decision].
+    /// A decision's outcome, from [§decision].
     ///
-    /// [§def-decision]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#def-decision
+    /// [§decision]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#decision
     pub enum Outcome { Allow, Deny }
 }
 

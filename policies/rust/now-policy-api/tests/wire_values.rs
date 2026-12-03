@@ -93,6 +93,24 @@ fn timestamps_compare_as_instants() {
 
     let a_nanosecond_later = Timestamp::parse("2026-01-02T03:04:05.500000001Z").unwrap();
     assert_ne!(a_nanosecond_later, same[0]);
+
+    // An offset can move the instant out of the years 0001 to 9999, at both ends of the range.
+    assert_eq!(
+        Timestamp::parse("0001-01-01T00:00:00+00:30").unwrap(),
+        Timestamp::parse("0001-01-01T00:29:00+00:59").unwrap()
+    );
+    assert_eq!(
+        Timestamp::parse("9999-12-31T23:30:00-01:00").unwrap(),
+        Timestamp::parse("9999-12-31T23:59:00-00:31").unwrap()
+    );
+    assert_ne!(
+        Timestamp::parse("0001-01-01T00:00:00+00:30").unwrap(),
+        Timestamp::parse("0001-01-01T00:00:00+00:31").unwrap()
+    );
+    assert_ne!(
+        Timestamp::parse("9999-12-31T23:59:59-00:01").unwrap(),
+        Timestamp::parse("9999-12-31T23:59:59-00:02").unwrap()
+    );
 }
 
 // oracle: contract policies/CONTRACT.wire.md §endpoints (`/v2/operations/{OperationId}` and its `/cancel`).

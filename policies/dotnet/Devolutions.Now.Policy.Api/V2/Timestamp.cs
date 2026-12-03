@@ -5,11 +5,9 @@ using System.Text.Json.Serialization;
 namespace Devolutions.Now.Policy.Api.V2;
 
 /// <summary>
-/// A timestamp of the wire contract: <c>YYYY-MM-DDTHH:MM:SS</c>, optionally followed by <c>.</c> and
-/// 1 to 9 digits, then <c>Z</c>, <c>+HH:MM</c> or <c>-HH:MM</c>. It holds the text it was read from,
-/// because <see cref="DateTimeOffset"/> holds 7 fractional digits and the wire holds 9.
-/// Equality and hashing compare instants at nanosecond precision, as the policy contract has timestamps compare,
-/// so two texts with different offsets or trailing zeros can be equal.
+/// A timestamp of the wire contract: <c>YYYY-MM-DDTHH:MM:SS</c>, optionally followed by <c>.</c> and 1 to 9 digits, then <c>Z</c>, <c>+HH:MM</c> or <c>-HH:MM</c>.
+/// It holds the text it was read from, because <see cref="DateTimeOffset"/> holds 7 fractional digits and the wire holds 9.
+/// Equality and hashing compare instants at nanosecond precision, as the policy contract has timestamps compare, so two texts with different offsets or trailing zeros can be equal.
 /// </summary>
 [JsonConverter(typeof(TimestampConverter))]
 public sealed class Timestamp : IEquatable<Timestamp>

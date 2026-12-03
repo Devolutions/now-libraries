@@ -7,7 +7,8 @@ namespace Devolutions.Now.Policy.Client.Tests;
 /// <summary>Behaviour of the 2.0 helpers that the conformance fixtures, which are messages, cannot reach.</summary>
 public class WireValueTests
 {
-    // oracle: contract policies/CONTRACT.policy.md §timestamps for the form; the wire contract writes every timestamp with the offset Z.
+    // oracle: contract policies/CONTRACT.policy.md §timestamps (the form)
+    // oracle: contract policies/CONTRACT.wire.md §values (the broker writes the offset Z)
     // oracle: mutant (a writer that pads the fraction to 7 digits, or keeps its trailing zeros, which the contract allows but FromDateTimeOffset's documentation excludes)
     [Theory]
     [InlineData("2026-03-09T10:20:30", 0, "2026-03-09T10:20:30Z")]
@@ -71,9 +72,12 @@ public class WireValueTests
     [InlineData("2026-01-02T05:04:05.5+02:00", "2026-01-02T03:04:05.5Z")]
     [InlineData("2026-01-01T23:34:05.5-03:30", "2026-01-02T03:04:05.5Z")]
     [InlineData("0001-01-01T00:30:00+00:30", "0001-01-01T00:00:00Z")]
-    public void Timestamps_compare_as_instants(string text, string sameInstantInUtc)
+    [InlineData("9999-12-31T00:00:00-23:59", "9999-12-31T23:59:00Z")]
+    [InlineData("0001-01-01T00:00:00+00:30", "0001-01-01T00:29:00+00:59")]
+    [InlineData("9999-12-31T23:30:00-01:00", "9999-12-31T23:59:00-00:31")]
+    public void Timestamps_compare_as_instants(string text, string sameInstant)
     {
-        V2.Timestamp reference = V2.Timestamp.Parse(sameInstantInUtc);
+        V2.Timestamp reference = V2.Timestamp.Parse(sameInstant);
         V2.Timestamp timestamp = V2.Timestamp.Parse(text);
 
         Assert.Equal(reference, timestamp);
@@ -86,6 +90,8 @@ public class WireValueTests
     public void Timestamps_a_nanosecond_apart_differ()
     {
         Assert.NotEqual(V2.Timestamp.Parse("2026-01-02T03:04:05.5Z"), V2.Timestamp.Parse("2026-01-02T03:04:05.500000001Z"));
+        Assert.NotEqual(V2.Timestamp.Parse("0001-01-01T00:00:00+00:30"), V2.Timestamp.Parse("0001-01-01T00:00:00+00:31"));
+        Assert.NotEqual(V2.Timestamp.Parse("9999-12-31T23:59:59-00:01"), V2.Timestamp.Parse("9999-12-31T23:59:59-00:02"));
     }
 
     // oracle: contract policies/CONTRACT.wire.md §endpoints
