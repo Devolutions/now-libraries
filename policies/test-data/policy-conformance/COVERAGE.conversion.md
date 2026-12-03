@@ -64,8 +64,8 @@ A case that refuses an input for one broken rule differs in that rule only from 
 - At least one key, unknown keys and types: `conv-match-empty`, `conv-match-unknown-key`, `conv-match-not-an-object`, `conv-match-boolean-criterion-*`, `conv-refuse-pre-release-wrong-type-invalid`.
 - `Operations`, `Scopes`, `Architectures`, `ExecutionElevation`: `conv-match-operations-*`, `conv-match-scopes-*`, `conv-match-architectures-*`, `conv-match-elevation-*`.
 - `Managers` and `SourceNames`: `conv-match-managers-*`, `conv-match-source-names-*`.
-- `PackageIdentifiers`: `conv-match-packages-*`.
-- `Version`, `Exact` and `Range`, with range bounds: `conv-match-version-*`.
+- `PackageIdentifiers`: `conv-match-packages-*`, with `conv-match-packages-patterns-1024-entries-converts` as the control of `conv-match-packages-patterns-1025-entries`.
+- `Version`, `Exact` and `Range`, with range bounds: `conv-match-version-*`, with `conv-match-version-exact-256-entries-converts` as the control of `conv-match-version-exact-257-entries`.
 
 ### §constraints
 
@@ -175,7 +175,7 @@ A case that refuses an input for one broken rule differs in that rule only from 
 - `UnsupportedFormatVersion` and its precedence over the rest of §input: `conv-version-*-unsupported`, `conv-version-unsupported-whatever-else`, `conv-refuse-unsupported-version-only-reason`.
 - `InvalidDocument` for an input over the size limit, malformed or repeating a key, whatever its format version: `conv-input-size-over-limit*`, `conv-input-*-malformed`, `conv-input-malformed-other-version`, `conv-input-nesting-*`, `conv-input-unpaired-surrogate-other-version`, `conv-input-surrogate-pair-other-version`, `conv-input-duplicate-*`.
 - `InvalidDocument` is the only reason, listed once: `conv-refuse-invalid-document-*`.
-- A refusal carries no difference: `conv-refuse-no-differences-with-refusal`.
+- A refusal carries no difference: `conv-refuse-no-differences-with-refusal`, with `conv-refuse-no-differences-with-refusal-control-converts` as its control, which lists the differences of the same rules.
 
 ## Readings these cases rely on
 
