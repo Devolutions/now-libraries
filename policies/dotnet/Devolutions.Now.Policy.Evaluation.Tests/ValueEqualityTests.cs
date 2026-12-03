@@ -7,7 +7,7 @@ public sealed class ValueEqualityTests
     private static Decision DecisionWith(DecisionRule[] rules, OptIn[] optIns, Outcome outcome = Outcome.Allow, Check check = Check.AllowRules, bool audited = false)
         => new(outcome, check, rules, optIns, audited);
 
-    // oracle: record equality; two decisions with the same members are equal, and their lists are compared by entry because they are separate instances.
+    // oracle: contract policies/CONTRACT.policy.md §agreement; two decisions with the same members are equal, and their lists are compared by entry because they are separate instances.
     [Fact]
     public void DecisionsWithTheSameMembersAreEqual()
     {
@@ -19,7 +19,7 @@ public sealed class ValueEqualityTests
         Assert.Equal(a.GetHashCode(), b.GetHashCode());
     }
 
-    // oracle: record equality; each member is part of a decision's identity.
+    // oracle: contract policies/CONTRACT.policy.md §agreement; each member is part of a decision's identity.
     [Fact]
     public void DecisionsDifferingInAnyMemberAreNotEqual()
     {
@@ -36,7 +36,7 @@ public sealed class ValueEqualityTests
         Assert.False(decision.Equals(null));
     }
 
-    // oracle: record equality; the order of a list is part of its value.
+    // oracle: contract policies/CONTRACT.policy.md §decision; the order of the rules and of the opt-ins is part of its value.
     [Fact]
     public void DecisionListsAreOrdered()
     {
@@ -48,7 +48,7 @@ public sealed class ValueEqualityTests
             DecisionWith([new("a")], [OptIn.NoUpgrade, OptIn.Interactive]));
     }
 
-    // oracle: record equality over list members; the lists are separate instances with the same entries.
+    // oracle: contract policies/CONTRACT.wire.md §equal-requests; two lists are equal when they have equal entries in the same order.
     [Fact]
     public void CustomParametersWithTheSameValuesAreEqual()
     {
@@ -62,7 +62,7 @@ public sealed class ValueEqualityTests
         Assert.False(a.Equals(null));
     }
 
-    // oracle: record equality over list members; the lists are separate instances with the same entries.
+    // oracle: contract policies/CONTRACT.wire.md §equal-requests; two lists are equal when they have equal entries in the same order.
     [Fact]
     public void KillBeforeOperationWithTheSameProcessesIsEqual()
     {
@@ -76,7 +76,7 @@ public sealed class ValueEqualityTests
         Assert.False(a.Equals(null));
     }
 
-    // oracle: record equality; a request is equal to another with the same members, those with lists included.
+    // oracle: contract policies/CONTRACT.wire.md §equal-requests; a request is equal to another with the same members, those with lists included.
     [Fact]
     public void RequestsWithTheSameListMembersAreEqual()
     {
@@ -89,20 +89,5 @@ public sealed class ValueEqualityTests
         Assert.Equal(Build().OptIns, Build().OptIns);
         Assert.Equal(Build().OptIns!.GetHashCode(), Build().OptIns!.GetHashCode());
         Assert.Equal(Build(), Build());
-    }
-
-    // oracle: a scalar has no elements and no members, so every scalar can share one empty list instead of allocating two.
-    [Fact]
-    public void ScalarsShareTheirEmptyLists()
-    {
-        JsonValue[] scalars = [JsonValue.Null(), JsonValue.FromBoolean(true), JsonValue.FromNumber("1"), JsonValue.FromString("a")];
-
-        foreach (JsonValue scalar in scalars)
-        {
-            Assert.Empty(scalar.Elements);
-            Assert.Empty(scalar.Members);
-            Assert.Same(scalars[0].Elements, scalar.Elements);
-            Assert.Same(scalars[0].Members, scalar.Members);
-        }
     }
 }

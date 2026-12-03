@@ -643,7 +643,7 @@ public static class PolicyReader
     private static int? ParseRevision(string spelling)
     {
         // The reader accepts no leading zero in the integer part of a number other than 0, so a longer spelling of digits is a larger number.
-        if (spelling.Length is 0 or > 10 || !spelling.All(static c => c is >= '0' and <= '9'))
+        if (spelling.Length is 0 or > 10 || !spelling.All(Ascii.IsDigit))
         {
             return null;
         }
@@ -660,14 +660,14 @@ public static class PolicyReader
     /// <summary>Returns whether <paramref name="id"/> is an ASCII letter or digit followed by ASCII letters, digits, <c>.</c>, <c>_</c>, <c>:</c> and <c>-</c>.</summary>
     private static bool IsRuleId(string id)
     {
-        if (id.Length == 0 || !IsAsciiLetterOrDigit(id[0]))
+        if (id.Length == 0 || !Ascii.IsLetterOrDigit(id[0]))
         {
             return false;
         }
 
         foreach (char c in id.AsSpan(1))
         {
-            if (!(IsAsciiLetterOrDigit(c) || c is '.' or '_' or ':' or '-'))
+            if (!(Ascii.IsLetterOrDigit(c) || c is '.' or '_' or ':' or '-'))
             {
                 return false;
             }
@@ -675,6 +675,4 @@ public static class PolicyReader
 
         return true;
     }
-
-    private static bool IsAsciiLetterOrDigit(char c) => c is >= '0' and <= '9' or >= 'a' and <= 'z' or >= 'A' and <= 'Z';
 }

@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Devolutions.Now.Policy.Evaluation;
@@ -73,7 +75,7 @@ internal static class Text
 
         for (int i = 0; i < a.Length; i++)
         {
-            if (AsciiUppercase(a[i]) != AsciiUppercase(b[i]))
+            if (Ascii.ToUpper(a[i]) != Ascii.ToUpper(b[i]))
             {
                 return false;
             }
@@ -81,8 +83,6 @@ internal static class Text
 
         return true;
     }
-
-    private static char AsciiUppercase(char c) => c is >= 'a' and <= 'z' ? (char)(c - ('a' - 'A')) : c;
 
     /// <summary>Returns whether <paramref name="codePoint"/> has the <c>White_Space</c> property in <c>PropList.txt</c> of Unicode 16.0.0.</summary>
     internal static bool IsWhiteSpace(int codePoint) => InRanges(UnicodeTables.WhiteSpace, codePoint);
@@ -115,12 +115,17 @@ internal static class Text
     }
 
     /// <summary>Returns whether <paramref name="pattern"/> matches the whole of <paramref name="value"/> when characters compare ignoring case.</summary>
-    internal static bool PatternMatchesIgnoreCase(string pattern, string value)
-        => WildcardMatches(ToCodePoints(pattern, uppercase: true), ToCodePoints(value, uppercase: true));
+    internal static bool PatternMatchesIgnoreCase(string pattern, string value) => PatternMatches(pattern, value, uppercase: true);
 
     /// <summary>Returns whether <paramref name="pattern"/> matches the whole of <paramref name="value"/> when characters compare exactly.</summary>
-    internal static bool PatternMatchesExact(string pattern, string value)
-        => WildcardMatches(ToCodePoints(pattern, uppercase: false), ToCodePoints(value, uppercase: false));
+    internal static bool PatternMatchesExact(string pattern, string value) => PatternMatches(pattern, value, uppercase: false);
+
+    private static bool PatternMatches(string pattern, string value, bool uppercase)
+    {
+        int[] valueCodePoints = ToCodePoints(value, uppercase);
+        return TryToPatternCodePoints(pattern, uppercase, valueCodePoints.Length, out List<int>? patternCodePoints)
+            && WildcardMatches(CollectionsMarshal.AsSpan(patternCodePoints), valueCodePoints);
+    }
 
     private static int[] ToCodePoints(string text, bool uppercase)
     {
@@ -131,6 +136,42 @@ internal static class Text
         }
 
         return [.. codePoints];
+    }
+
+    /// <summary>Converts <paramref name="pattern"/> with each run of <c>*</c> collapsed into one, which matches exactly what the run matches (§patterns).</summary>
+    /// <remarks>
+    /// Returns false as soon as the pattern has more characters other than <c>*</c> than the value has code points, because then nothing matches.
+    /// The memory held is therefore bounded by the length of the value, whatever the length of the pattern.
+    /// </remarks>
+    private static bool TryToPatternCodePoints(string pattern, bool uppercase, int valueLength, [NotNullWhen(true)] out List<int>? codePoints)
+    {
+        const int Star = '*';
+
+        List<int> converted = new(Math.Min(pattern.Length, (2 * valueLength) + 1));
+        int literals = 0;
+        foreach (Rune rune in pattern.EnumerateRunes())
+        {
+            if (rune.Value == Star)
+            {
+                if (converted.Count == 0 || converted[^1] != Star)
+                {
+                    converted.Add(Star);
+                }
+
+                continue;
+            }
+
+            if (++literals > valueLength)
+            {
+                codePoints = null;
+                return false;
+            }
+
+            converted.Add(uppercase ? SimpleUppercase(rune.Value) : rune.Value);
+        }
+
+        codePoints = converted;
+        return true;
     }
 
     /// <summary>Matches <paramref name="value"/> against <paramref name="pattern"/>, where <c>*</c> matches any sequence of zero or more characters.</summary>
@@ -200,6 +241,11 @@ internal static class Text
         if (needle.IsEmpty)
         {
             return 0;
+        }
+
+        if (needle.Length > haystack.Length)
+        {
+            return -1;
         }
 
         // border[i] is the length of the longest proper prefix of needle[..(i + 1)] that is also its suffix.

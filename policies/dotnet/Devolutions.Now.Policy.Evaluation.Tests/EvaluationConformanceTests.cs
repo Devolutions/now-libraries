@@ -200,8 +200,8 @@ public sealed class EvaluationConformanceTests(ITestOutputHelper output)
                 RequiredEnum<Elevation>(members["Elevation"], "Elevation"),
                 members.TryGetValue("OptIns", out JsonElement optIns) ? MapOptIns(optIns) : null);
 
-            // The library's own check decides the rest: lengths, character sets, list sizes and the contradiction of Scope and Elevation.
-            return PolicyEvaluator.IsWellFormed(mapped) ? mapped : throw new InvalidOperationException("the library finds a defect in it");
+            // The evaluator rejects the rest (lengths, character sets, list sizes, and Machine scope without elevation) when Run evaluates the request.
+            return mapped;
         }
 
         private static RequestOptIns MapOptIns(JsonElement optIns)

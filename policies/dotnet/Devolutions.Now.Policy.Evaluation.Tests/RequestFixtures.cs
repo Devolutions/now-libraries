@@ -11,6 +11,9 @@ internal static class RequestFixtures
 
     internal const string EvaluationTime = "2026-06-01T00:00:00Z";
 
+    /// <summary>The labels of cases a test looks up by label, because a row xUnit cannot serialize makes the whole theory one test case.</summary>
+    internal static TheoryData<string> Labels<T>(IReadOnlyDictionary<string, T> cases) => new(cases.Keys);
+
     /// <summary>Trusts every source of every manager the broker builds commands for.</summary>
     internal const string TrustAll = """
         [

@@ -15,7 +15,7 @@ public sealed class RequestValidationTests
     private const string LoneHighSurrogate = "a\uD800b";
     private const string LoneLowSurrogate = "a\uDC00b";
 
-    public static TheoryData<string, PackageRequest> NotWellFormed => new()
+    private static readonly Dictionary<string, PackageRequest> NotWellFormedRows = new()
     {
         { "Operation outside the enum", Valid() with { Operation = (Operation)99 } },
         { "Manager outside the enum", Valid() with { Manager = (Manager)99 } },
@@ -74,7 +74,9 @@ public sealed class RequestValidationTests
         { "Processes with `?`", WithOptIns(new RequestOptIns { KillBeforeOperation = new KillBeforeOperation(["a?.exe"]) }) },
     };
 
-    public static TheoryData<string, PackageRequest> WellFormed => new()
+    public static TheoryData<string> NotWellFormed => RequestFixtures.Labels(NotWellFormedRows);
+
+    private static readonly Dictionary<string, PackageRequest> WellFormedRows = new()
     {
         { "minimal", Valid() },
         { "Source.Name 128 bytes", Valid() with { Source = new RequestSource(new string('a', 128)) } },
@@ -94,12 +96,14 @@ public sealed class RequestValidationTests
         { "every opt-in", WithOptIns(new RequestOptIns { Interactive = true, SkipHashCheck = true, UninstallPrevious = true, NoUpgrade = true, InstallerArguments = new InstallerArguments("/quiet", InstallerArgumentsMode.Append) }) },
     };
 
+    public static TheoryData<string> WellFormed => RequestFixtures.Labels(WellFormedRows);
+
     // oracle: contract policies/CONTRACT.wire.md §package-request, §opt-ins and §values: lengths count UTF-8 bytes, and a value outside its domain is BadRequest; policies/CONTRACT.policy.md §request-input: such a request gets no decision.
     [Theory]
     [MemberData(nameof(NotWellFormed))]
-    public void RequestThatIsNotWellFormedGetsNoDecision(string label, PackageRequest request)
+    public void RequestThatIsNotWellFormedGetsNoDecision(string label)
     {
-        _ = label;
+        PackageRequest request = NotWellFormedRows[label];
 
         Policy policy = ReadPolicy();
         Assert.True(Timestamp.TryParse("2026-06-01T00:00:00Z", out Timestamp time));
@@ -111,9 +115,9 @@ public sealed class RequestValidationTests
     // oracle: contract policies/CONTRACT.wire.md §package-request and §opt-ins: the largest and smallest values of each member are well-formed, and a request that is well-formed gets a decision.
     [Theory]
     [MemberData(nameof(WellFormed))]
-    public void RequestThatIsWellFormedGetsADecision(string label, PackageRequest request)
+    public void RequestThatIsWellFormedGetsADecision(string label)
     {
-        _ = label;
+        PackageRequest request = WellFormedRows[label];
 
         Policy policy = ReadPolicy();
         Assert.True(Timestamp.TryParse("2026-06-01T00:00:00Z", out Timestamp time));
