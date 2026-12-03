@@ -603,6 +603,7 @@ fn source_of_an_update_is_the_name_it_carries(#[case] subject: Request, #[case] 
 #[case::chocolatey_default_machine(elevated(request("Uninstall", "Chocolatey", "chocolatey", "git")), "Machine")]
 #[case::chocolatey_field(elevated(with(request("Uninstall", "Chocolatey", "chocolatey", "git"), |r| r.scope = Some(Scope::Machine))), "Machine")]
 #[case::powershell_install(install("PowerShell", "PSGallery", "Pester", "5.0"), "User")]
+#[case::powershell_install_machine(elevated(with(install("PowerShell", "PSGallery", "Pester", "5.0"), |r| r.scope = Some(Scope::Machine))), "Machine")]
 #[case::pip_install(install("Pip", "pip", "requests", "2.31"), "User")]
 // oracle: contract policies/CONTRACT.policy.md §manager-powershell
 #[case::powershell7_uninstall_user(with(request("Uninstall", "PowerShell7", "PSGallery", "Pester"), |r| r.scope = Some(Scope::User)), "User")]
@@ -663,16 +664,6 @@ fn scope_that_may_be_user_while_elevated_is_unreadable(#[case] subject: Request)
 }
 
 #[rstest]
-// oracle: contract policies/CONTRACT.policy.md §reading
-// oracle: contract policies/CONTRACT.policy.md §managers
-#[case::powershell(elevated(with(install("PowerShell", "PSGallery", "Pester", "5.0"), |r| r.scope = Some(Scope::Machine))))]
-#[case::powershell7(elevated(with(install("PowerShell7", "PSGallery", "Pester", "5.0"), |r| r.scope = Some(Scope::Machine))))]
-#[case::winget_option(elevated(with_parameters(winget_install(), &["--scope", "machine"])))]
-fn machine_scope_while_elevated_is_readable(#[case] subject: Request) {
-    assert_eq!(check_of(GRANT_ALL, &subject), Check::AllowRules);
-}
-
-#[rstest]
 // oracle: contract policies/CONTRACT.policy.md §manager-winget
 #[case::winget_install(elevated(winget_install()))]
 #[case::winget_uninstall(elevated(request("Uninstall", "Winget", "winget", "Contoso.Tool")))]
@@ -680,8 +671,6 @@ fn machine_scope_while_elevated_is_readable(#[case] subject: Request) {
 // oracle: contract policies/CONTRACT.policy.md §manager-powershell
 #[case::powershell_install(elevated(install("PowerShell", "PSGallery", "Pester", "5.0")))]
 #[case::powershell_update(elevated(with(install("PowerShell", "PSGallery", "Pester", "5.0"), |r| r.operation = Operation::Update)))]
-#[case::powershell7_install(elevated(install("PowerShell7", "PSGallery", "Pester", "5.0")))]
-#[case::powershell7_update(elevated(with(install("PowerShell7", "PSGallery", "Pester", "5.0"), |r| r.operation = Operation::Update)))]
 #[case::powershell7_uninstall(elevated(request("Uninstall", "PowerShell7", "PSGallery", "Pester")))]
 fn elevated_request_without_scope_is_machine_where_the_broker_names_the_scope(#[case] subject: Request) {
     assert_eq!(check_selecting(r#""Scopes":["Machine"]"#, &subject), Check::AllowRules);

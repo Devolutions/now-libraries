@@ -39,12 +39,8 @@ const UNREADABLE: Result<BypassReading, BadRequest> = Ok(BypassReading::Unreadab
 #[case::winget_install(request("Install", "Winget", "winget", "Contoso.Tool"), "winget")]
 #[case::chocolatey_update_elevated(elevated(request("Update", "Chocolatey", "chocolatey", "git")), "chocolatey")]
 // oracle: contract policies/CONTRACT.wire.md §bypass-reading
-// oracle: contract policies/CONTRACT.policy.md §reading
-// oracle: contract policies/CONTRACT.policy.md §managers
-// The rule on elevated requests concerns only requests without `Source`.
-#[case::powershell7_install_elevated(elevated(with(request("Install", "PowerShell7", "PSGallery", "Pester"), |r| r.scope = Some(Scope::Machine))), "PSGallery")]
-// oracle: contract policies/CONTRACT.wire.md §bypass-reading
 // oracle: contract policies/CONTRACT.policy.md §manager-powershell
+// The rule on elevated requests concerns only requests without `Source`.
 #[case::powershell_install_elevated_without_scope(
     elevated(request("Install", "PowerShell", "PSGallery", "Pester")),
     "PSGallery"
