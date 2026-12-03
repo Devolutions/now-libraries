@@ -760,13 +760,6 @@ fn conversion_case_that_states_no_possible_result_is_reported(#[case] expect: &s
 #[case::conversion_with_differences(
     r#"{"converted": POLICY, "differences": [{"code": "GrantsOverlap", "pointer": "/Rules/0"}, {"code": "PriorityOrder", "pointer": "/Rules/0/Priority"}]}"#
 )]
-// oracle: spec RFC 6901 §3
-#[case::difference_pointer_with_both_escapes(
-    r#"{"converted": POLICY, "differences": [{"code": "RequiredOptIn", "pointer": "/Rules/0/Match/a~0b~1c"}]}"#
-)]
-#[case::difference_pointer_with_empty_tokens(
-    r#"{"converted": POLICY, "differences": [{"code": "RequiredOptIn", "pointer": "//"}]}"#
-)]
 // oracle: contract policies/CONTRACT.conversion.md §reasons
 #[case::invalid_document(r#"{"refused": [{"code": "InvalidDocument", "pointer": ""}]}"#)]
 #[case::unsupported_format_version(
@@ -776,6 +769,15 @@ fn conversion_case_that_states_a_possible_result_passes(#[case] expect: &str) {
     let case = conversion_case(expect);
 
     assert_eq!(run_conversion_case(&RawObject::new(), &case), Ok(()));
+}
+
+/// The syntax check accepts the escapes `~0` and `~1` and the empty tokens that RFC 6901 allows.
+#[rstest]
+// oracle: spec RFC 6901 §3
+#[case::both_escapes("/a~0b~1c")]
+#[case::empty_tokens("//")]
+fn json_pointer_with_escapes_or_empty_tokens_is_accepted(#[case] pointer: &str) {
+    assert!(is_json_pointer(pointer));
 }
 
 /// A conversion case has one input and an object as `expect`, so a fixture of another shape is reported instead of passing unchecked.
