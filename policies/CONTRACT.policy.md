@@ -497,7 +497,8 @@ An option that takes no value, because its element names other short options or 
 
 WinGet has options that take a value and that the table does not list, such as `--log`, and it gives such an option the next element as its value whatever that element is, so this reading cannot tell whether the element after an option that the table does not list is that option's value.
 A row whose effect names an operation lists its options for that operation only, and every other row lists them for every operation, so on an Install or an Uninstall the table does not list `--all`, `--recurse` and `-r`: `-r` is WinGet's `--rename` on an Install, which takes a value.
-An element is uncertain when the element before it names exactly one option, has no `=`, and either names an option that the table does not list for the request's operation or is itself uncertain.
+An element is uncertain when it is a custom parameter and the custom parameter before it names exactly one option, has no `=`, and either names an option that the table does not list for the request's operation or is itself uncertain.
+So the first custom parameter is never uncertain, whatever the broker passes before it: the broker passes the value of each of its own options that takes one.
 The element after an option that the table lists without a value for the request's operation is not uncertain for that reason: WinGet declares each such option as a flag on that operation when the operation accepts it, a flag never takes the next element, and WinGet runs nothing when the operation does not accept an option.
 An uncertain element is read both as a value and as an element of its own:
 
