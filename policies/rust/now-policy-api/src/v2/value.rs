@@ -1,6 +1,8 @@
 //! Validated scalar values of the wire contract.
 //!
-//! Lengths count bytes in UTF-8, as "Values" of the wire contract states.
+//! Lengths count bytes in UTF-8, as [§values] states.
+//!
+//! [§values]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#values
 
 use core::fmt;
 
@@ -161,90 +163,122 @@ macro_rules! string_type {
 }
 
 string_type!(
-    /// An identifier: an operation id or a request id ("Values" of the wire contract).
+    /// An identifier: an operation id or a request id ([§values]).
+    ///
+    /// [§values]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#values
     Identifier,
     check_identifier
 );
 string_type!(
-    /// A rule id ("Rules" of the policy contract).
+    /// A rule id ([§rules]).
+    ///
+    /// [§rules]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#rules
     RuleId,
     check_rule_id
 );
 string_type!(
-    /// A `Package.Id` ("Package request" of the wire contract).
+    /// A `Package.Id` ([§package-request]).
+    ///
+    /// [§package-request]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#package-request
     PackageId,
     check_package_id
 );
 string_type!(
-    /// An image name, which has no `*` or `?` ("Opt-ins" of the wire contract).
+    /// An image name, which has no `*` or `?` ([§opt-ins]).
+    ///
+    /// [§opt-ins]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#opt-ins
     ImageName,
     check_image_name
 );
 string_type!(
-    /// The name of an operation's event channel pipe ("Execute" of the wire contract).
+    /// The name of an operation's event channel pipe ([§execute]).
+    ///
+    /// [§execute]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#execute
     EventPipe,
     check_event_pipe
 );
 string_type!(
-    /// A bypass token, which travels in the [`BYPASS_TOKEN_HEADER`](crate::v2::BYPASS_TOKEN_HEADER) header and never in a body ("Bypass" of the wire contract).
+    /// A bypass token, which travels in the [`BYPASS_TOKEN_HEADER`](crate::v2::BYPASS_TOKEN_HEADER) header and never in a body ([§bypass]).
+    ///
+    /// [§bypass]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#bypass
     BypassToken,
     check_bypass_token
 );
 string_type!(
-    /// A store token, which a client only compares and sends back ("Policy management state" of the wire contract).
+    /// A store token, which a client only compares and sends back ([§management-state]).
+    ///
+    /// [§management-state]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#management-state
     StoreToken,
     check_store_token
 );
 string_type!(
-    /// The path of the policy file ("Policy management state" of the wire contract).
+    /// The path of the policy file ([§management-state]).
+    ///
+    /// [§management-state]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#management-state
     PolicyPath,
     check_policy_path
 );
 
 bounded_string!(
-    /// A `Source.Name` ("Package request" of the wire contract).
+    /// A `Source.Name` ([§package-request]).
+    ///
+    /// [§package-request]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#package-request
     SourceName,
     1,
     128
 );
 bounded_string!(
-    /// A `Package.Version` ("Package request" of the wire contract).
+    /// A `Package.Version` ([§package-request]).
+    ///
+    /// [§package-request]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#package-request
     PackageVersion,
     1,
     128
 );
 bounded_string!(
-    /// The broker's version ("Capabilities" of the wire contract).
+    /// The broker's version ([§capabilities]).
+    ///
+    /// [§capabilities]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#capabilities
     ServerVersion,
     1,
     128
 );
 bounded_string!(
-    /// A custom install location ("Opt-ins" of the wire contract).
+    /// A custom install location ([§opt-ins]).
+    ///
+    /// [§opt-ins]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#opt-ins
     InstallPath,
     1,
     2048
 );
 bounded_string!(
-    /// A custom parameter ("Opt-ins" of the wire contract).
+    /// A custom parameter ([§opt-ins]).
+    ///
+    /// [§opt-ins]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#opt-ins
     CustomParameter,
     1,
     512
 );
 bounded_string!(
-    /// Installer arguments ("Opt-ins" of the wire contract).
+    /// Installer arguments ([§opt-ins]).
+    ///
+    /// [§opt-ins]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#opt-ins
     InstallerArgumentsText,
     1,
     2048
 );
 bounded_string!(
-    /// A `Pre` or `Post` command ("Opt-ins" of the wire contract).
+    /// A `Pre` or `Post` command ([§opt-ins]).
+    ///
+    /// [§opt-ins]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#opt-ins
     CommandText,
     1,
     2048
 );
 bounded_string!(
-    /// A message, which carries no meaning a client may depend on ("Errors" of the wire contract).
+    /// A message, which carries no meaning a client may depend on ([§errors]).
+    ///
+    /// [§errors]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#errors
     Message,
     0,
     2048
@@ -292,20 +326,40 @@ macro_rules! bounded_int {
 }
 
 bounded_int!(
-    /// A policy revision ("Metadata" of the policy contract).
+    /// A policy revision ([§metadata]).
+    ///
+    /// [§metadata]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#metadata
     Revision
 );
 bounded_int!(
-    /// The time after which the broker stops a process of an operation ("Capabilities" of the wire contract).
+    /// The time after which the broker stops a process of an operation ([§capabilities]).
+    ///
+    /// [§capabilities]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#capabilities
     OperationTimeoutSeconds
 );
 
-/// A timestamp of "Timestamps" of the policy contract, which keeps the text it was read from.
+/// A timestamp of [§timestamps], which keeps the text it was read from.
 ///
-/// Equality compares the text, and [`Timestamp::to_datetime`] gives the instant.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
+/// Equality and hashing compare instants at nanosecond precision, as [§timestamps] has timestamps compare, while serializing writes the text.
+///
+/// [§timestamps]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#timestamps
+#[derive(Debug, Clone, Serialize)]
 #[serde(transparent)]
 pub struct Timestamp(String);
+
+impl PartialEq for Timestamp {
+    fn eq(&self, other: &Self) -> bool {
+        self.to_datetime() == other.to_datetime()
+    }
+}
+
+impl Eq for Timestamp {}
+
+impl core::hash::Hash for Timestamp {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.to_datetime().hash(state);
+    }
+}
 
 impl Timestamp {
     /// Validates `value` as `YYYY-MM-DDTHH:MM:SS`, an optional fraction of 1 to 9 digits, and `Z` or an offset.
@@ -332,10 +386,9 @@ impl Timestamp {
             });
         }
 
-        // chrono stores a leap second as nanoseconds of 1_000_000_000 or more and writes it with seconds 60,
-        // which a timestamp never has.
+        // chrono stores a leap second as nanoseconds of 1_000_000_000 or more and writes it with seconds 60, which a timestamp never has.
         let nanoseconds = instant.nanosecond();
-        if nanoseconds >= 1_000_000_000 {
+        if 1_000_000_000 <= nanoseconds {
             return Err(ValueError {
                 type_name: "Timestamp",
                 reason: "leap second",

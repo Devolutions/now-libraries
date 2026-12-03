@@ -1,10 +1,10 @@
 //! Response bodies of the wire contract.
 //!
-//! Deserializing ignores members the contract does not define and rejects a response the contract does not allow
-//! ("Errors" of `policies/CONTRACT.wire.md`): an absent always-present member, a value of the wrong type or outside its
-//! domain, and a violated presence condition.
+//! Deserializing ignores members the contract does not define and rejects a response the contract does not allow ([§errors]): an absent always-present member, a value of the wrong type or outside its domain, and a violated presence condition.
 //! Serializing validates nothing.
 //! The HTTP status of a response is the transport's to check, against [`ErrorCode::http_status`].
+//!
+//! [§errors]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#errors
 
 use std::collections::HashSet;
 
@@ -20,7 +20,9 @@ use super::value::{
 
 object! {
     response, no_check;
-    /// The response to a health request ("Health" of the wire contract).
+    /// The response to a health request ([§health]).
+    ///
+    /// [§health]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#health
     pub struct HealthResponse {
         pub status: HealthStatus,
     }
@@ -28,7 +30,9 @@ object! {
 
 object! {
     response, check_manager_capability;
-    /// What the broker offers for one manager ("Capabilities" of the wire contract).
+    /// What the broker offers for one manager ([§capabilities]).
+    ///
+    /// [§capabilities]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#capabilities
     pub struct ManagerCapability {
         pub manager: Manager,
         pub operations: Vec<Operation>,
@@ -40,7 +44,9 @@ object! {
 
 object! {
     response, check_capabilities;
-    /// The response to a capabilities request ("Capabilities" of the wire contract).
+    /// The response to a capabilities request ([§capabilities]).
+    ///
+    /// [§capabilities]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#capabilities
     pub struct CapabilitiesResponse {
         pub server_version: ServerVersion,
         pub operation_timeout_seconds: OperationTimeoutSeconds,
@@ -50,7 +56,9 @@ object! {
 
 object! {
     response, no_check;
-    /// A rule a decision names ("Decision" of the wire contract).
+    /// A rule a decision names ([§def-decision]).
+    ///
+    /// [§def-decision]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#def-decision
     pub struct Rule {
         pub id: RuleId,
         #[serde(default, with = "opt", skip_serializing_if = "Option::is_none")]
@@ -60,7 +68,9 @@ object! {
 
 object! {
     response, no_check;
-    /// A decision ("Decision" of the wire contract).
+    /// A decision ([§def-decision]).
+    ///
+    /// [§def-decision]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#def-decision
     pub struct Decision {
         pub outcome: Outcome,
         pub check: Check,
@@ -72,7 +82,9 @@ object! {
 
 object! {
     response, check_policy_identity;
-    /// The identity of the policy that decided ("Policy identity" of the wire contract).
+    /// The identity of the policy that decided ([§policy-identity]).
+    ///
+    /// [§policy-identity]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#policy-identity
     pub struct PolicyIdentity {
         pub id: String,
         pub revision: Revision,
@@ -81,7 +93,9 @@ object! {
 
 object! {
     response, no_check;
-    /// The response to an evaluation request ("Evaluate" of the wire contract).
+    /// The response to an evaluation request ([§evaluate]).
+    ///
+    /// [§evaluate]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#evaluate
     pub struct EvaluationResponse {
         pub decision: Decision,
         pub policy: PolicyIdentity,
@@ -91,9 +105,11 @@ object! {
 
 object! {
     response, check_execution_response;
-    /// The response to an execution request ("Execute" of the wire contract).
+    /// The response to an execution request ([§execute]).
     ///
     /// `operation_id` and `status` are present exactly when the decision's outcome is `Allow`.
+    ///
+    /// [§execute]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#execute
     pub struct ExecutionResponse {
         pub decision: Decision,
         pub policy: PolicyIdentity,
@@ -109,7 +125,9 @@ object! {
 
 object! {
     response, no_check;
-    /// The response to a bypass request ("Bypass" of the wire contract).
+    /// The response to a bypass request ([§bypass]).
+    ///
+    /// [§bypass]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#bypass
     pub struct BypassResponse {
         pub operation_id: Identifier,
         pub status: OperationStatus,
@@ -120,7 +138,9 @@ object! {
 
 object! {
     response, check_status_response;
-    /// The response to a status request ("Status" of the wire contract).
+    /// The response to a status request ([§status]).
+    ///
+    /// [§status]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#status
     pub struct StatusResponse {
         pub status: OperationStatus,
         #[serde(default, with = "opt", skip_serializing_if = "Option::is_none")]
@@ -136,7 +156,9 @@ object! {
 
 object! {
     response, check_cancel_response;
-    /// The response to a cancel request ("Cancel" of the wire contract).
+    /// The response to a cancel request ([§cancel]).
+    ///
+    /// [§cancel]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#cancel
     pub struct CancelResponse {
         pub status: OperationStatus,
     }
@@ -144,7 +166,9 @@ object! {
 
 object! {
     response, check_policy_error;
-    /// A policy error ("Policy errors" of the wire contract).
+    /// A policy error ([§policy-errors]).
+    ///
+    /// [§policy-errors]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#policy-errors
     pub struct PolicyError {
         pub code: PolicyErrorCode,
         /// A JSON Pointer, possibly empty.
@@ -154,7 +178,9 @@ object! {
 
 object! {
     response, check_policy_management;
-    /// The broker's policy management state ("Policy management state" of the wire contract).
+    /// The broker's policy management state ([§management-state]).
+    ///
+    /// [§management-state]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#management-state
     pub struct PolicyManagement {
         pub state: PolicyState,
         pub path: PolicyPath,
@@ -172,7 +198,9 @@ object! {
 
 object! {
     response, no_check;
-    /// The response to a policy management request ("Policy management" of the wire contract).
+    /// The response to a policy management request ([§management]).
+    ///
+    /// [§management]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#management
     pub struct ManagementResponse {
         pub management: PolicyManagement,
     }
@@ -180,9 +208,11 @@ object! {
 
 object! {
     response, no_check;
-    /// The response to a policy validation request ("Policy validation" of the wire contract).
+    /// The response to a policy validation request ([§validation]).
     ///
     /// `errors` is empty exactly when the document is valid.
+    ///
+    /// [§validation]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#validation
     pub struct ValidationResponse {
         pub errors: Vec<PolicyError>,
     }
@@ -190,7 +220,9 @@ object! {
 
 object! {
     response, check_replacement_response;
-    /// The response to a policy replacement request ("Policy replacement" of the wire contract).
+    /// The response to a policy replacement request ([§replacement]).
+    ///
+    /// [§replacement]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#replacement
     pub struct ReplacementResponse {
         pub management: PolicyManagement,
     }
@@ -198,7 +230,9 @@ object! {
 
 object! {
     response, check_error_response;
-    /// An error response ("Errors" of the wire contract).
+    /// An error response ([§errors]).
+    ///
+    /// [§errors]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#errors
     pub struct ErrorResponse {
         pub code: ErrorCode,
         pub message: Message,
@@ -254,8 +288,7 @@ fn check_status_response(value: &StatusResponse) -> Result<(), &'static str> {
         return Err("ExitCode is present only when the status is terminal");
     }
 
-    // `Starting` means the manager process was not launched yet, `Running` that it was,
-    // and an exit code that it exited on its own, so it was launched.
+    // `Starting` means the manager process was not launched yet, `Running` that it was, and an exit code that it exited on its own, so it was launched.
     if value.exit_code.is_some() && value.started_at.is_none() {
         return Err("ExitCode is present while StartedAt is absent");
     }
@@ -274,7 +307,9 @@ fn check_status_response(value: &StatusResponse) -> Result<(), &'static str> {
     }
 }
 
-/// A policy's `Id` is a non-empty string ("Metadata" of the policy contract).
+/// A policy's `Id` is a non-empty string ([§metadata]).
+///
+/// [§metadata]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#metadata
 fn check_policy_identity(value: &PolicyIdentity) -> Result<(), &'static str> {
     if value.id.is_empty() {
         return Err("policy Id is empty");

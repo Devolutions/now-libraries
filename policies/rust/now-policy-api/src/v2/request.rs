@@ -1,8 +1,9 @@
 //! Request bodies of the wire contract.
 //!
-//! Deserializing rejects every request the contract makes `BadRequest` ("JSON bodies" and the endpoint sections of
-//! `policies/CONTRACT.wire.md`), so a broker answers `BadRequest` from any error.
+//! Deserializing rejects every request the contract makes `BadRequest` ([§json] and the endpoint sections of the wire contract), so a broker answers `BadRequest` from any error.
 //! An optional member is absent and never `null`.
+//!
+//! [§json]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#json
 
 use super::enums::{Architecture, Elevation, InstallerArgumentsMode, Manager, Operation, Scope};
 use super::object::no_check;
@@ -19,7 +20,9 @@ object! {
 
 object! {
     request, no_check;
-    /// The source of a package request ("Package request" of the wire contract).
+    /// The source of a package request ([§package-request]).
+    ///
+    /// [§package-request]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#package-request
     pub struct Source {
         pub name: SourceName,
     }
@@ -27,7 +30,9 @@ object! {
 
 object! {
     request, no_check;
-    /// A package object ("Package request" of the wire contract).
+    /// A package object ([§package-request]).
+    ///
+    /// [§package-request]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#package-request
     pub struct Package {
         pub id: PackageId,
         #[serde(default, with = "super::object::opt", skip_serializing_if = "Option::is_none")]
@@ -39,7 +44,9 @@ object! {
 
 object! {
     request, no_check;
-    /// A package object of a bypass request, which has no architecture ("Bypass" of the wire contract).
+    /// A package object of a bypass request, which has no architecture ([§bypass]).
+    ///
+    /// [§bypass]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#bypass
     pub struct BypassPackage {
         pub id: PackageId,
         #[serde(default, with = "super::object::opt", skip_serializing_if = "Option::is_none")]
@@ -49,7 +56,9 @@ object! {
 
 object! {
     request, no_check;
-    /// The `CustomInstallLocation` opt-in ("Opt-ins" of the wire contract).
+    /// The `CustomInstallLocation` opt-in ([§opt-ins]).
+    ///
+    /// [§opt-ins]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#opt-ins
     pub struct CustomInstallLocation {
         pub path: InstallPath,
     }
@@ -57,7 +66,9 @@ object! {
 
 object! {
     request, check_custom_parameters;
-    /// The `CustomParameters` opt-in ("Opt-ins" of the wire contract).
+    /// The `CustomParameters` opt-in ([§opt-ins]).
+    ///
+    /// [§opt-ins]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#opt-ins
     pub struct CustomParameters {
         pub values: Vec<CustomParameter>,
     }
@@ -65,7 +76,9 @@ object! {
 
 object! {
     request, no_check;
-    /// The `InstallerArguments` opt-in ("Opt-ins" of the wire contract).
+    /// The `InstallerArguments` opt-in ([§opt-ins]).
+    ///
+    /// [§opt-ins]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#opt-ins
     pub struct InstallerArguments {
         pub arguments: InstallerArgumentsText,
         pub mode: InstallerArgumentsMode,
@@ -74,7 +87,9 @@ object! {
 
 object! {
     request, check_pre_post_commands;
-    /// The `PrePostCommands` opt-in, which has at least one command ("Opt-ins" of the wire contract).
+    /// The `PrePostCommands` opt-in, which has at least one command ([§opt-ins]).
+    ///
+    /// [§opt-ins]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#opt-ins
     pub struct PrePostCommands {
         #[serde(default, with = "super::object::opt", skip_serializing_if = "Option::is_none")]
         pub pre: Option<CommandText>,
@@ -85,7 +100,9 @@ object! {
 
 object! {
     request, check_kill_before_operation;
-    /// The `KillBeforeOperation` opt-in ("Opt-ins" of the wire contract).
+    /// The `KillBeforeOperation` opt-in ([§opt-ins]).
+    ///
+    /// [§opt-ins]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#opt-ins
     pub struct KillBeforeOperation {
         pub processes: Vec<ImageName>,
     }
@@ -93,9 +110,11 @@ object! {
 
 object! {
     request, no_check;
-    /// The opt-ins of a package request, keyed as a policy's `Grants` are ("Opt-ins" of the wire contract).
+    /// The opt-ins of a package request, keyed as a policy's `Grants` are ([§opt-ins]).
     ///
     /// A key present asks for its opt-in.
+    ///
+    /// [§opt-ins]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#opt-ins
     pub struct OptIns {
         #[serde(default, with = "super::object::opt", skip_serializing_if = "Option::is_none")]
         pub interactive: Option<Empty>,
@@ -120,7 +139,9 @@ object! {
 
 object! {
     request, no_check;
-    /// The only opt-ins a bypass request may have ("Bypass" of the wire contract).
+    /// The only opt-ins a bypass request may have ([§bypass]).
+    ///
+    /// [§bypass]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#bypass
     pub struct BypassOptIns {
         #[serde(default, with = "super::object::opt", skip_serializing_if = "Option::is_none")]
         pub no_upgrade: Option<Empty>,
@@ -129,9 +150,12 @@ object! {
 
 object! {
     request, check_package_request;
-    /// A package request ("Package request" of the wire contract).
+    /// A package request ([§package-request]).
     ///
-    /// Two package requests are equal under `==` exactly when "Equal package requests" says so.
+    /// Two package requests are equal under `==` exactly when [§equal-requests] says so.
+    ///
+    /// [§package-request]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#package-request
+    /// [§equal-requests]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#equal-requests
     pub struct PackageRequest {
         pub operation: Operation,
         pub manager: Manager,
@@ -145,12 +169,16 @@ object! {
     }
 }
 
-/// An evaluation request is a package request without a `RequestId` ("Evaluate" of the wire contract).
+/// An evaluation request is a package request without a `RequestId` ([§evaluate]).
+///
+/// [§evaluate]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#evaluate
 pub type EvaluationRequest = PackageRequest;
 
 object! {
     request, check_execution_request;
-    /// An execution request: a package request with the `RequestId` the owner chose ("Execute" of the wire contract).
+    /// An execution request: a package request with the `RequestId` the owner chose ([§execute]).
+    ///
+    /// [§execute]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#execute
     pub struct ExecutionRequest {
         pub request_id: Identifier,
         pub operation: Operation,
@@ -166,7 +194,9 @@ object! {
 }
 
 impl ExecutionRequest {
-    /// Returns the package request without its `RequestId`, which is what "Equal package requests" compares.
+    /// Returns the package request without its `RequestId`, which is what [§equal-requests] compares.
+    ///
+    /// [§equal-requests]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#equal-requests
     pub fn package_request(&self) -> PackageRequest {
         PackageRequest {
             operation: self.operation,
@@ -182,9 +212,11 @@ impl ExecutionRequest {
 
 object! {
     request, check_bypass_request;
-    /// The body of a bypass request ("Bypass" of the wire contract).
+    /// The body of a bypass request ([§bypass]).
     ///
     /// The bypass token travels in a header, not in the body.
+    ///
+    /// [§bypass]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#bypass
     pub struct BypassRequest {
         pub request_id: Identifier,
         pub operation: Operation,
@@ -202,7 +234,9 @@ object! {
 
 object! {
     request, no_check;
-    /// A policy validation request ("Policy validation" of the wire contract).
+    /// A policy validation request ([§validation]).
+    ///
+    /// [§validation]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#validation
     pub struct ValidationRequest {
         pub document: String,
     }
@@ -210,7 +244,9 @@ object! {
 
 object! {
     request, no_check;
-    /// A policy replacement request ("Policy replacement" of the wire contract).
+    /// A policy replacement request ([§replacement]).
+    ///
+    /// [§replacement]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#replacement
     pub struct ReplacementRequest {
         pub expected_store_token: StoreToken,
         pub document: String,

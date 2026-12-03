@@ -8,6 +8,8 @@ namespace Devolutions.Now.Policy.Api.V2;
 /// A timestamp of the wire contract: <c>YYYY-MM-DDTHH:MM:SS</c>, optionally followed by <c>.</c> and
 /// 1 to 9 digits, then <c>Z</c>, <c>+HH:MM</c> or <c>-HH:MM</c>. It holds the text it was read from,
 /// because <see cref="DateTimeOffset"/> holds 7 fractional digits and the wire holds 9.
+/// Equality and hashing compare instants at nanosecond precision, as the policy contract has timestamps compare,
+/// so two texts with different offsets or trailing zeros can be equal.
 /// </summary>
 [JsonConverter(typeof(TimestampConverter))]
 public sealed class Timestamp : IEquatable<Timestamp>
@@ -55,13 +57,39 @@ public sealed class Timestamp : IEquatable<Timestamp>
         return true;
     }
 
-    public bool Equals(Timestamp? other) => other is not null && string.Equals(Text, other.Text, StringComparison.Ordinal);
+    public bool Equals(Timestamp? other) => other is not null && Instant() == other.Instant();
 
     public override bool Equals(object? obj) => Equals(obj as Timestamp);
 
-    public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(Text);
+    public override int GetHashCode() => Instant().GetHashCode();
 
     public override string ToString() => Text;
+
+    /// <summary>The instant as whole seconds in UTC since 0001-01-01, which may be negative, and nanoseconds.</summary>
+    private (long Seconds, int Nanoseconds) Instant()
+    {
+        string s = Text;
+        var local = new DateTime(Number(s, 0, 4), Number(s, 5, 2), Number(s, 8, 2), Number(s, 11, 2), Number(s, 14, 2), Number(s, 17, 2), DateTimeKind.Unspecified);
+
+        int index = 19;
+        int nanoseconds = 0;
+        if (s[index] == '.')
+        {
+            int start = ++index;
+            while (s[index] is >= '0' and <= '9')
+            {
+                index++;
+            }
+
+            nanoseconds = Number(s.Substring(start, index - start).PadRight(9, '0'), 0, 9);
+        }
+
+        long offsetSeconds = s[index] == 'Z'
+            ? 0
+            : (s[index] == '-' ? -1 : 1) * ((Number(s, index + 1, 2) * 60L) + Number(s, index + 4, 2)) * 60;
+
+        return ((local.Ticks / TimeSpan.TicksPerSecond) - offsetSeconds, nanoseconds);
+    }
 
     private static bool IsValid(string s)
     {

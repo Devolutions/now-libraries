@@ -1,4 +1,6 @@
-//! The endpoint table of the wire contract ("Endpoints" of `policies/CONTRACT.wire.md`).
+//! The endpoint table of the wire contract ([§endpoints]).
+//!
+//! [§endpoints]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#endpoints
 
 use super::value::Identifier;
 
@@ -19,7 +21,9 @@ impl Method {
     }
 }
 
-/// Who the client must be for an endpoint ("Authentication" of the wire contract).
+/// Who the client must be for an endpoint ([§authentication]).
+///
+/// [§authentication]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#authentication
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ClientRequirement {
     /// Any client.

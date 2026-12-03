@@ -16,7 +16,7 @@ public class WireConformanceTests
 {
     private static readonly string s_root = ResolveRoot();
 
-    private static readonly Dictionary<string, Func<string, string>> s_roundTrips = new()
+    private static readonly Dictionary<string, Func<string, Func<string>>> s_roundTrips = new()
     {
         ["HealthResponse"] = RoundTrip<V2.HealthResponse>,
         ["CapabilitiesResponse"] = RoundTrip<V2.CapabilitiesResponse>,
@@ -77,22 +77,24 @@ public class WireConformanceTests
     {
         JsonObject testCase = s_cases.Value[name];
         string type = (string)testCase["type"]!;
-        Func<string, string> roundTrip = s_roundTrips.TryGetValue(type, out Func<string, string>? found)
+        Func<string, Func<string>> read = s_roundTrips.TryGetValue(type, out Func<string, Func<string>>? found)
             ? found
             : throw new InvalidOperationException($"Case '{name}' has the unknown type '{type}'.");
 
-        string body = testCase["input"] is JsonNode input ? input.ToJsonString() : (string)testCase["inputText"]!;
+        // JsonNode holds the JSON value null as a null reference, so presence decides which key the case uses.
+        string body = testCase.ContainsKey("input") ? ToJson(testCase["input"]) : (string)testCase["inputText"]!;
         JsonObject expect = testCase["expect"]!.AsObject();
 
         if (expect["rejected"] is not null)
         {
-            Assert.ThrowsAny<JsonException>(() => roundTrip(body));
+            // Only deserializing decides rejection: a case accepted by the reader fails even when writing it would throw.
+            Assert.ThrowsAny<JsonException>(() => read(body));
             return;
         }
 
         Assert.True((bool)expect["accepted"]!, $"Case '{name}' expects neither acceptance nor rejection.");
-        string written = roundTrip(body);
-        string expected = (expect["serializesAs"] ?? testCase["input"])?.ToJsonString() ?? body;
+        string written = read(body)();
+        string expected = expect.ContainsKey("serializesAs") ? ToJson(expect["serializesAs"]) : body;
         Assert.True(
             JsonEqual(JsonDocument.Parse(written).RootElement, JsonDocument.Parse(expected).RootElement),
             $"Case '{name}' serialized as {written}, expected {expected}.");
@@ -145,9 +147,15 @@ public class WireConformanceTests
         Assert.Equal(fixture, actual);
     }
 
-    private static string RoundTrip<T>(string body)
-        where T : notnull =>
-        V2.BrokerV2Serializer.Serialize(V2.BrokerV2Serializer.Deserialize<T>(body));
+    /// <summary>Deserializes <paramref name="body"/> and returns the call that serializes the result.</summary>
+    private static Func<string> RoundTrip<T>(string body)
+        where T : notnull
+    {
+        T value = V2.BrokerV2Serializer.Deserialize<T>(body);
+        return () => V2.BrokerV2Serializer.Serialize(value);
+    }
+
+    private static string ToJson(JsonNode? node) => node?.ToJsonString() ?? "null";
 
     private static string EndpointKey(JsonObject entry) => $"{(string)entry["method"]!} {(string)entry["path"]!}";
 

@@ -1,13 +1,19 @@
-//! Values the conformance fixtures cannot reach: the timestamp writer, path helpers and the bypass token grammar.
+//! Values the conformance fixtures cannot reach: the timestamp writer and comparison, path helpers, transport names and the bypass token grammar.
 //! Also an integer written `-0`, which the fixtures leave out because the contract does not decide it.
 
 #![allow(unused_crate_dependencies, clippy::unwrap_used)]
 
 use chrono::{TimeZone as _, Utc};
-use now_policy_api::v2::{BypassToken, Identifier, StatusResponse, Timestamp, operation_cancel_path, operation_path};
+use std::collections::HashSet;
+
+use now_policy_api::v2::{
+    BYPASS_TOKEN_HEADER, BypassToken, EVENT_PIPE_PREFIX, Identifier, PIPE_NAME, PIPE_PATH, StatusResponse, Timestamp,
+    operation_cancel_path, operation_path,
+};
 
 // oracle: contract policies/CONTRACT.wire.md §values (the broker writes the offset `Z`)
-// and policies/CONTRACT.policy.md §timestamps (1 to 9 fraction digits).
+// and policies/CONTRACT.policy.md §timestamps (no fraction, or 1 to 9 digits).
+// oracle: mutant (a writer that pads the fraction to 9 digits, or keeps its trailing zeros, which the contract allows but the writer's documentation excludes)
 #[test]
 fn timestamp_writer_trims_trailing_zeros_of_the_fraction() {
     let cases = [
@@ -67,6 +73,28 @@ fn timestamp_with_offset_converts_to_the_same_instant() {
     assert_eq!(timestamp.as_str(), "2026-01-02T03:04:05.5+02:00");
 }
 
+// oracle: contract policies/CONTRACT.policy.md §timestamps (timestamps compare as instants, at nanosecond precision).
+#[test]
+fn timestamps_compare_as_instants() {
+    let same = [
+        "2026-01-02T03:04:05.5Z",
+        "2026-01-02T03:04:05.500000000Z",
+        "2026-01-02T05:04:05.5+02:00",
+        "2026-01-01T23:34:05.5-03:30",
+    ]
+    .map(|text| Timestamp::parse(text).unwrap());
+
+    for timestamp in &same {
+        assert_eq!(timestamp, &same[0], "{}", timestamp.as_str());
+    }
+    assert_eq!(same.iter().collect::<HashSet<_>>().len(), 1);
+    // Serializing keeps the text that was read.
+    assert_eq!(same[2].as_str(), "2026-01-02T05:04:05.5+02:00");
+
+    let a_nanosecond_later = Timestamp::parse("2026-01-02T03:04:05.500000001Z").unwrap();
+    assert_ne!(a_nanosecond_later, same[0]);
+}
+
 // oracle: contract policies/CONTRACT.wire.md §endpoints (`/v2/operations/{OperationId}` and its `/cancel`).
 #[test]
 fn operation_paths_follow_the_endpoint_table() {
@@ -103,6 +131,15 @@ fn bypass_token_follows_the_grammar() {
     ] {
         assert!(BypassToken::parse(invalid).is_err(), "{invalid:?}");
     }
+}
+
+// oracle: contract policies/CONTRACT.wire.md §transport, §event-channel and §bypass.
+#[test]
+fn transport_names_follow_the_contract() {
+    assert_eq!(PIPE_NAME, "Devolutions.Now.PackageBroker.v1");
+    assert_eq!(PIPE_PATH, format!(r"\\.\pipe\{PIPE_NAME}"));
+    assert_eq!(EVENT_PIPE_PREFIX, r"\\.\pipe\");
+    assert_eq!(BYPASS_TOKEN_HEADER, "X-Devolutions-Bypass-Token");
 }
 
 // The contract says only "an integer", so whether -0 is one is open; the Rust and .NET readers both reject it.

@@ -8,6 +8,7 @@ namespace Devolutions.Now.Policy.Client.Tests;
 public class WireValueTests
 {
     // oracle: contract policies/CONTRACT.policy.md §timestamps for the form; the wire contract writes every timestamp with the offset Z.
+    // oracle: mutant (a writer that pads the fraction to 7 digits, or keeps its trailing zeros, which the contract allows but FromDateTimeOffset's documentation excludes)
     [Theory]
     [InlineData("2026-03-09T10:20:30", 0, "2026-03-09T10:20:30Z")]
     [InlineData("2026-03-09T10:20:30", 1, "2026-03-09T10:20:30.0000001Z")]
@@ -62,6 +63,29 @@ public class WireValueTests
     {
         Assert.False(V2.Timestamp.TryParse(text, out _));
         Assert.Throws<FormatException>(() => V2.Timestamp.Parse(text));
+    }
+
+    // oracle: contract policies/CONTRACT.policy.md §timestamps (timestamps compare as instants, at nanosecond precision)
+    [Theory]
+    [InlineData("2026-01-02T03:04:05.500000000Z", "2026-01-02T03:04:05.5Z")]
+    [InlineData("2026-01-02T05:04:05.5+02:00", "2026-01-02T03:04:05.5Z")]
+    [InlineData("2026-01-01T23:34:05.5-03:30", "2026-01-02T03:04:05.5Z")]
+    [InlineData("0001-01-01T00:30:00+00:30", "0001-01-01T00:00:00Z")]
+    public void Timestamps_compare_as_instants(string text, string sameInstantInUtc)
+    {
+        V2.Timestamp reference = V2.Timestamp.Parse(sameInstantInUtc);
+        V2.Timestamp timestamp = V2.Timestamp.Parse(text);
+
+        Assert.Equal(reference, timestamp);
+        Assert.Equal(reference.GetHashCode(), timestamp.GetHashCode());
+        Assert.Equal(text, timestamp.Text);
+    }
+
+    // oracle: contract policies/CONTRACT.policy.md §timestamps (nanosecond precision)
+    [Fact]
+    public void Timestamps_a_nanosecond_apart_differ()
+    {
+        Assert.NotEqual(V2.Timestamp.Parse("2026-01-02T03:04:05.5Z"), V2.Timestamp.Parse("2026-01-02T03:04:05.500000001Z"));
     }
 
     // oracle: contract policies/CONTRACT.wire.md §endpoints

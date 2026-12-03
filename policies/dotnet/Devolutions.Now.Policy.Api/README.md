@@ -58,7 +58,8 @@ It shares nothing with the 1.x types of this package or with `Devolutions.Now.Po
 - One class per message and nested object, and one enum per closed set, such as `Operation`, `Manager`, `OperationStatus` and `ErrorCode`.
 - `BrokerV2.Endpoints` is the endpoint table, `BrokerV2.HttpStatus` maps an `ErrorCode` to its HTTP status, and `BrokerV2.OperationPath` builds the path of an operation.
 - `BypassToken.IsValid` checks the domain of a bypass token, which travels in the `BrokerV2.BypassTokenHeader` header.
-- `Timestamp` holds a timestamp as the text it was read from, because `DateTimeOffset` cannot hold the 9 fractional digits the wire allows. `Timestamp.FromDateTimeOffset` writes an instant in UTC with the offset `Z`.
+- `Timestamp` holds a timestamp as the text it was read from, because `DateTimeOffset` cannot hold the 9 fractional digits the wire allows.
+  Equality compares instants, and `Timestamp.FromDateTimeOffset` writes an instant in UTC with the offset `Z`.
 - `BrokerV2Serializer.Serialize` and `Deserialize` use source-generated metadata only.
   `Deserialize` throws `JsonException` for whatever the contract rejects: members a request type does not define, repeated keys, `null`, enum text that does not match exactly, integers written with a fraction or exponent, strings and lists outside their limits, and a response member whose presence disagrees with the contract.
   A response type ignores members the contract does not define.
