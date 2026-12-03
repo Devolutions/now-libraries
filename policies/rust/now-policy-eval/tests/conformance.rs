@@ -355,6 +355,9 @@ fn read_request(value: &Value) -> Result<Request, String> {
     if scope == Some(Scope::Machine) && elevation == Elevation::NonElevated {
         return Err("`Scope` `Machine` contradicts `Elevation` `NonElevated`".to_owned());
     }
+    if scope == Some(Scope::User) && elevation == Elevation::Elevated {
+        return Err("`Scope` `User` contradicts `Elevation` `Elevated`".to_owned());
+    }
 
     Ok(Request {
         operation: enum_value(object, "Operation", Operation::from_name)?,
