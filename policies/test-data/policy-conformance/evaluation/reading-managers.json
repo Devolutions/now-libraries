@@ -15364,6 +15364,916 @@
       }
     },
     {
+      "name": "read-chocolatey-source-alternative-cygwin",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "An Install whose source name is `cygwin` is unreadable: Chocolatey runs the Cygwin setup for that name instead of a configured source, and the name is a plain source name, so only the alternative source rule makes it unreadable. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "cygwin"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-python",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "An Install whose source name is `python` is unreadable: Chocolatey runs pip for that name instead of a configured source, and the name is a plain source name, so only the alternative source rule makes it unreadable. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "python"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-ruby",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "An Install whose source name is `ruby` is unreadable: Chocolatey runs gem for that name instead of a configured source, and the name is a plain source name, so only the alternative source rule makes it unreadable. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "ruby"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-webpi",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "An Install whose source name is `webpi` is unreadable: Chocolatey runs the Web Platform Installer for that name instead of a configured source, and the name is a plain source name, so only the alternative source rule makes it unreadable. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "webpi"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-windowsfeature",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "An Install whose source name is `windowsfeature` is unreadable: Chocolatey runs DISM for that name instead of a configured source, and the name is a plain source name, so only the alternative source rule makes it unreadable. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "windowsfeature"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-windowsfeatures",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "An Install whose source name is `windowsfeatures` is unreadable: Chocolatey runs DISM for that name instead of a configured source, and the name is a plain source name, so only the alternative source rule makes it unreadable. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "windowsfeatures"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-case-windowsfeatures",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A listed name is matched ignoring ASCII case, so `WindowsFeatures` is unreadable on an Install. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "WindowsFeatures"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-case-python-upper",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A listed name is matched ignoring ASCII case, so `PYTHON` is unreadable on an Install. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "PYTHON"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-case-webpi-mixed",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A listed name is matched ignoring ASCII case, so `WebPI` is unreadable on an Install. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "WebPI"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-digit-zero",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A source name of ASCII digits and nothing else names an alternative source, so `0` is unreadable on an Install. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "0"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-digit-one",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A source name of ASCII digits and nothing else names an alternative source, so `1` is unreadable on an Install. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "1"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-digits-several",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A source name of ASCII digits and nothing else names an alternative source, so a name of several digits (`12345`) is unreadable on an Install. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "12345"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-digits-leading-zeros",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A source name of ASCII digits and nothing else names an alternative source, so a name of several digits that starts with zeros (`007`) is unreadable on an Install. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "007"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-update-python",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "An Update whose source name is a listed name is unreadable like an Install, because the rule names an Install or Update. Control: read-chocolatey-source-alternative-near-miss-update-pythons.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "python"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-update-digits",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "An Update whose source name is digits and nothing else is unreadable like an Install. Control: read-chocolatey-source-alternative-near-miss-update-pythons.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "42"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-pythons",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: `pythons` is not `python`, since the name is compared whole. Control for read-chocolatey-source-alternative-python.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "pythons"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-cygwin-mirror",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: `cygwin-mirror` only starts with a listed name. Control for read-chocolatey-source-alternative-cygwin.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "cygwin-mirror"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-prefix",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: `my-python` ends with a listed name but is not one. Control for read-chocolatey-source-alternative-python.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "my-python"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-inner-space",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: the name is compared whole, so `python 3`, a listed name, a space and a suffix, is neither a listed name nor digits and nothing else. Control for read-chocolatey-source-alternative-python.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "python 3"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-digit-letter",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: digits followed by a letter are not digits and nothing else. Control for read-chocolatey-source-alternative-digit-one.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "1a"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-digit-dot",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: a `.` is not an ASCII digit, so `1.0` is not digits and nothing else. Control for read-chocolatey-source-alternative-digit-one.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "1.0"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-digit-inner-space",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: `1 2` contains a space, so it is not digits and nothing else. Control for read-chocolatey-source-alternative-digits-several.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "1 2"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-letter-digit",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: a letter before a digit makes `v1` not digits and nothing else. Control for read-chocolatey-source-alternative-digit-one.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "v1"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-normal",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: `normal` is neither a listed name nor digits. It differs from read-chocolatey-plain in `Source.Name` only.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "normal"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-update-pythons",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: `pythons` on an Update. Control for read-chocolatey-source-alternative-update-python and read-chocolatey-source-alternative-update-digits.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "pythons"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-uninstall-python",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "The alternative source rule names an Install or Update, because the broker passes no source to Chocolatey on an Uninstall, so an Uninstall whose `Source.Name` is a listed name stays readable. Control: read-chocolatey-uninstall-plain.",
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "python"
+        },
+        "Package": {
+          "Id": "git"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-uninstall-digits",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "The alternative source rule names an Install or Update, so an Uninstall whose `Source.Name` is digits and nothing else stays readable. Control: read-chocolatey-uninstall-plain.",
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "7"
+        },
+        "Package": {
+          "Id": "git"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-digits-all-ten",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A source name made of all ten ASCII digits is one or more ASCII digits and nothing else, so it names an alternative source and is unreadable on an Install. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "0123456789"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-spelling-sign-plus-digit",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "`+3` is not a plain source name, since a plain source name starts with an ASCII letter or digit (§managers), so an Install is unreadable under the plain source name rule of §manager-chocolatey. It is not digits and nothing else, so the alternative source rule does not name it. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "+3"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-spelling-sign-minus-digit",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "`-3` is not a plain source name, since a plain source name starts with an ASCII letter or digit (§managers), so an Install is unreadable under the plain source name rule of §manager-chocolatey. It is not digits and nothing else, so the alternative source rule does not name it. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "-3"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-spelling-list-comma",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "`ruby,python` contains `,`, which a plain source name does not (§managers), so an Install is unreadable under the plain source name rule of §manager-chocolatey. It is not one listed name, so the alternative source rule does not name it. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "ruby,python"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-spelling-list-comma-space",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "`ruby, python` contains `,`, which a plain source name does not (§managers), so an Install is unreadable under the plain source name rule of §manager-chocolatey. It is not one listed name, so the alternative source rule does not name it. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "ruby, python"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-spelling-trailing-space-name",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "A source name that ends with U+0020, which has the `White_Space` property, is unreadable under every manager, so the Install is unreadable under §reading. `python ` is a plain source name and is not `python`, since the name is compared whole, so the alternative source rule does not name it and §reading is the only rule that applies. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "python "
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-spelling-trailing-space-digit",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "A source name that ends with U+0020, which has the `White_Space` property, is unreadable under every manager, so the Install is unreadable under §reading. `3 ` is a plain source name and is not digits and nothing else, so the alternative source rule does not name it and §reading is the only rule that applies. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "3 "
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-spelling-leading-space-name",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "A source name that starts with U+0020, which has the `White_Space` property, is unreadable under every manager, so the Install is unreadable under §reading. It is also not a plain source name, which starts with an ASCII letter or digit (§managers), so the plain source name rule of §manager-chocolatey applies too; two rules make it unreadable. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": " python"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-spelling-dotless-i",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "`cygwın` has U+0131 LATIN SMALL LETTER DOTLESS I in place of `i`, a character outside ASCII, which a plain source name does not contain (§managers), so an Install is unreadable under the plain source name rule of §manager-chocolatey. It is not `cygwin` ignoring ASCII case, so the alternative source rule does not name it. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "cygwın"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
       "name": "read-powershell-id-bracket",
       "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
       "note": "A PowerShell Package.Id containing '[' is unreadable. Control: read-powershell-plain.",
