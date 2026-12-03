@@ -41,7 +41,7 @@ internal sealed class PolicyVersion : IComparable<PolicyVersion>
             text = text[..plus];
         }
 
-        if (build is not null && !build.All(static c => IsAsciiLetterOrDigit(c) || c is '-' or '.'))
+        if (build is not null && !build.All(static c => Ascii.IsLetterOrDigit(c) || c is '-' or '.'))
         {
             return false;
         }
@@ -58,7 +58,7 @@ internal sealed class PolicyVersion : IComparable<PolicyVersion>
         List<string> release = [];
         foreach (string component in releaseText.Split('.'))
         {
-            if (component.Length == 0 || !component.All(IsAsciiDigit))
+            if (component.Length == 0 || !component.All(Ascii.IsDigit))
             {
                 return false;
             }
@@ -78,7 +78,7 @@ internal sealed class PolicyVersion : IComparable<PolicyVersion>
             foreach (string identifier in prereleaseText.Split('.'))
             {
                 bool valid = identifier.Length > 0
-                    && identifier.All(static c => IsAsciiLetterOrDigit(c) || c == '-')
+                    && identifier.All(static c => Ascii.IsLetterOrDigit(c) || c == '-')
                     && !(IsNumeric(identifier) && identifier.Length > 1 && identifier[0] == '0');
                 if (!valid)
                 {
@@ -149,7 +149,7 @@ internal sealed class PolicyVersion : IComparable<PolicyVersion>
             prerelease = text[(dash + 1)..];
         }
 
-        static bool IsIdentifier(string identifier) => identifier.Length > 0 && identifier.All(static c => IsAsciiLetterOrDigit(c) || c == '-');
+        static bool IsIdentifier(string identifier) => identifier.Length > 0 && identifier.All(static c => Ascii.IsLetterOrDigit(c) || c == '-');
         static bool HasLeadingZero(string identifier) => identifier.Length > 1 && identifier[0] == '0';
 
         string[] components = core.Split('.');
@@ -159,11 +159,7 @@ internal sealed class PolicyVersion : IComparable<PolicyVersion>
             && (build is null || build.Split('.').All(IsIdentifier));
     }
 
-    private static bool IsAsciiDigit(char c) => c is >= '0' and <= '9';
-
-    private static bool IsAsciiLetterOrDigit(char c) => IsAsciiDigit(c) || c is >= 'a' and <= 'z' || c is >= 'A' and <= 'Z';
-
-    private static bool IsNumeric(string identifier) => identifier.All(IsAsciiDigit);
+    private static bool IsNumeric(string identifier) => identifier.All(Ascii.IsDigit);
 
     /// <summary>Compares pre-releases by Semantic Versioning 2.0.0 precedence.</summary>
     private static int ComparePrerelease(string[] a, string[] b)

@@ -154,8 +154,6 @@ internal sealed class JsonReader
 
     private static ReadOnlySpan<byte> Utf8ByteOrderMark => [0xEF, 0xBB, 0xBF];
 
-    private static bool IsDigit(char c) => c is >= '0' and <= '9';
-
     private char? Peek() => _pos < _text.Length ? _text[_pos] : null;
 
     private void SkipWhitespace()
@@ -359,7 +357,7 @@ internal sealed class JsonReader
 
     private void SkipDigits()
     {
-        while (_pos < _text.Length && IsDigit(_text[_pos]))
+        while (_pos < _text.Length && Ascii.IsDigit(_text[_pos]))
         {
             _pos++;
         }

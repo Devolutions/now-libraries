@@ -65,7 +65,7 @@ public readonly struct Timestamp : IEquatable<Timestamp>, IComparable<Timestamp>
         {
             pos++;
             int count = 0;
-            while (pos < text.Length && IsDigit(text[pos]))
+            while (pos < text.Length && Ascii.IsDigit(text[pos]))
             {
                 if (count == 9)
                 {
@@ -165,8 +165,6 @@ public readonly struct Timestamp : IEquatable<Timestamp>, IComparable<Timestamp>
 
     public override int GetHashCode() => HashCode.Combine(_seconds, _nanoseconds);
 
-    private static bool IsDigit(char c) => c is >= '0' and <= '9';
-
     private static bool Expect(ReadOnlySpan<char> text, ref int pos, char expected)
     {
         if (pos < text.Length && text[pos] == expected)
@@ -190,7 +188,7 @@ public readonly struct Timestamp : IEquatable<Timestamp>, IComparable<Timestamp>
         for (int i = 0; i < count; i++)
         {
             char c = text[pos + i];
-            if (!IsDigit(c))
+            if (!Ascii.IsDigit(c))
             {
                 return false;
             }

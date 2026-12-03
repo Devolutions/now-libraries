@@ -75,7 +75,7 @@ internal static class Text
 
         for (int i = 0; i < a.Length; i++)
         {
-            if (AsciiUppercase(a[i]) != AsciiUppercase(b[i]))
+            if (Ascii.ToUpper(a[i]) != Ascii.ToUpper(b[i]))
             {
                 return false;
             }
@@ -83,8 +83,6 @@ internal static class Text
 
         return true;
     }
-
-    private static char AsciiUppercase(char c) => c is >= 'a' and <= 'z' ? (char)(c - ('a' - 'A')) : c;
 
     /// <summary>Returns whether <paramref name="codePoint"/> has the <c>White_Space</c> property in <c>PropList.txt</c> of Unicode 16.0.0.</summary>
     internal static bool IsWhiteSpace(int codePoint) => InRanges(UnicodeTables.WhiteSpace, codePoint);
