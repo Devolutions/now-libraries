@@ -407,7 +407,11 @@ fn command_is_built(request: &Request, source: Option<&str>, used: OptInSet, cus
                 && !lowercase_id.ends_with(".config")
                 && !lowercase_id.ends_with(".nupkg")
                 && lowercase_id != "all"
-                && (uninstall || source.is_none_or(is_plain_source_name))
+                // The broker passes no source on an Uninstall.
+                && (uninstall
+                    || source.is_none_or(|source| {
+                        is_plain_source_name(source) && !names_chocolatey_alternative_source(source)
+                    }))
         }
         Manager::Apt | Manager::Dnf | Manager::Flatpak | Manager::Homebrew | Manager::Pacman | Manager::Snap => false,
     }
@@ -474,6 +478,19 @@ fn version_is_readable(request: &Request) -> bool {
 /// [§managers]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#managers
 fn has_batch_character(text: &str) -> bool {
     text.contains(['"', '%', '!', '^', '&', '|', '<', '>'])
+}
+
+/// Returns whether `name` names a Chocolatey alternative source ([§manager-chocolatey]).
+///
+/// Chocolatey runs another installer for such a name in place of its configured sources, so no rule written for `Chocolatey` describes what runs.
+///
+/// [§manager-chocolatey]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#manager-chocolatey
+fn names_chocolatey_alternative_source(name: &str) -> bool {
+    let names_an_installer = ["cygwin", "python", "ruby", "webpi", "windowsfeature", "windowsfeatures"]
+        .iter()
+        .any(|alternative| name.eq_ignore_ascii_case(alternative));
+    let is_a_number = !name.is_empty() && name.bytes().all(|b| b.is_ascii_digit());
+    names_an_installer || is_a_number
 }
 
 /// Returns whether `name` is a plain source name ([§managers]).
