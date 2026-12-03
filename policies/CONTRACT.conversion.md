@@ -29,7 +29,7 @@ The converted document of a 1.x document is the 2.x policy document that [§conv
 ### Converted rule
 
 A converted rule is a rule of the converted document that stands for a 1.x rule.
-A 1.x rule has no converted rule when it is omitted ([§omitted-rules](#omitted-rules)), and otherwise the one or two converted rules that [§converted-operations](#converted-operations) gives it.
+A 1.x rule has no converted rule when it is omitted ([§omitted-rules](#omitted-rules)), and otherwise the converted rules that [§converted-operations](#converted-operations) and [§converted-version](#converted-version) give it.
 The default rule ([§converted-default](#converted-default)) is not a converted rule.
 
 <a id="def-difference"></a>
@@ -354,7 +354,7 @@ Where a 1.x construct has no exact 2.x form, this section gives the form that st
 
 `Metadata` has a copy of `Id`, `Publisher`, `Revision` and `PublishedAt`, and of each of `ValidFrom`, `ValidUntil`, `Description` and `SupportUrl` that is present, and no other key.
 The converted document keeps `Id` and `Revision` because it is the same policy in another format.
-So a broker whose accepted policy is that converted document answers `RevisionNotHigher` to a replacement by it, and accepts it once its `Revision` is higher ([CONTRACT.wire.md §replacement](CONTRACT.wire.md#replacement)).
+So, for a broker whose accepted policy is that converted document, the revision check of a replacement ([CONTRACT.wire.md §replacement](CONTRACT.wire.md#replacement)) gives `RevisionNotHigher` for a document with the same `Id` whose `Revision` is not higher, the converted document itself included, and passes a document with the same `Id` and a higher `Revision`; the other checks of a replacement apply as they do to any document.
 
 <a id="converted-trusted-sources"></a>
 ### Trusted sources
@@ -371,7 +371,7 @@ Enabling it in the saved document is an edit of a 2.x document, whose result thi
 
 | Key        | Present                                        | Value                                                    |
 | ---------- | ---------------------------------------------- | -------------------------------------------------------- |
-| `Id`       | always                                         | a copy of `Id`, or the uninstall rule's id ([§converted-operations](#converted-operations)) |
+| `Id`       | always                                         | a copy of `Id`, except where [§converted-operations](#converted-operations) or [§converted-version](#converted-version) gives the converted rule another id |
 | `Enabled`  | when `Enabled` is `false`                      | `false`                                                  |
 | `Decision` | always                                         | a copy of `Decision`                                     |
 | `Reason`   | when `Reason` is present                       | a copy of `Reason`                                       |
@@ -390,7 +390,7 @@ A 1.x rule is omitted, so it has no converted rule, when one of these holds:
 
 - it is an Allow rule and an opt-in setting of its `Match` is `true`, because whether a 2.x Allow rule is applicable never depends on the opt-ins a request uses, so a converted rule would allow requests without the opt-in;
 - it has no kept operation ([§converted-operations](#converted-operations)), because it matches no request;
-- it is an Allow rule and its `Version` has no 2.x form ([§converted-version](#converted-version)), because any version condition would let other versions through.
+- it is an Allow rule and its `Version` has no 2.x form ([§converted-version](#converted-version)), because no version condition selects only the requests that its `Version` matches, and a converted rule without one would let other versions through.
 
 <a id="converted-operations"></a>
 ### Operations and uninstalls
@@ -399,7 +399,7 @@ The kept operations of a 1.x rule are its effective operations, without `Uninsta
 
 A rule that is not omitted is split when its kept operations include `Uninstall`, and its `Match` has `SourceNames` or the rule excludes pre-releases ([§pre-release-settings](#pre-release-settings)).
 Such a rule tests a source name or a version on installs and updates and neither on uninstalls, while a 2.x selection that tests one of them has `Operations` without `Uninstall` ([CONTRACT.policy.md §selection](CONTRACT.policy.md#selection)).
-A rule that is not split has one converted rule, whose operations are the kept operations.
+A rule that is not split has one converted rule, or the converted rules that [§converted-version](#converted-version) gives it when it is split by version, and the operations of each are the kept operations.
 A split rule has a converted rule whose operations are the kept operations without `Uninstall`, unless no operation is left, followed by an uninstall rule, whose only operation is `Uninstall`.
 
 The uninstall rule has the `Enabled`, `Decision`, `Reason`, and `Grants` or `Forbids` that [§converted-rules](#converted-rules) gives the rule, and its `Select` tests neither a source name nor a version ([§converted-select](#converted-select)).
@@ -416,7 +416,7 @@ Otherwise it is the first of `<Id>.Uninstall`, `<Id>.Uninstall.2`, `<Id>.Uninsta
 | `Operations`    | `Match` has `Operations`, `Version`, `SourceNames` or `PreRelease`, or the rule excludes pre-releases ([§pre-release-settings](#pre-release-settings)) | the operations of the converted rule ([§converted-operations](#converted-operations)), in the order of the effective operations |
 | `Sources`       | `Match` has `Managers`                                  | below                                                         |
 | `Packages`      | `Match` has `PackageIdentifiers`                        | a copy of its `Exact` or `Patterns`                           |
-| `Version`       | the converted rule is not an uninstall rule, and `Match` has a `Version` that has a 2.x form or the rule excludes pre-releases | [§converted-version](#converted-version) |
+| `Version`       | the converted rule is not an uninstall rule, and either `Match` has a `Version` that has a 2.x form or the rule excludes pre-releases | [§converted-version](#converted-version) |
 | `Scopes`        | `Match` has `Scopes`                                    | a copy of it                                                  |
 | `Architectures` | `Match` has `Architectures`                             | a copy of it                                                  |
 | `Elevation`     | `Match` has `ExecutionElevation` with exactly one entry | `NonElevated` for `Standard`, `Elevated` for `Elevated`       |
@@ -432,14 +432,33 @@ Otherwise it is the first of `<Id>.Uninstall`, `<Id>.Uninstall.2`, `<Id>.Uninsta
 <a id="converted-version"></a>
 ### Version
 
-A `Version` has no 2.x form when `SeveralExactVersions`, `UnsupportedVersion` or `EmptyVersionRange` applies to it ([§differences](#differences)): a 2.x version condition is one non-empty range of versions, and a rule is not split into one rule for each of its versions.
+A 2.x version condition is one range of versions, and it is unknown for a request whose version is not a version ([CONTRACT.policy.md §version-condition](CONTRACT.policy.md#version-condition), [§version-scheme](CONTRACT.policy.md#version-scheme)).
+An `Exact` entry that is not a version matches by its text ([§version-meaning](#version-meaning)), which no version condition does.
+The `Version` of a rule has no 2.x form when one of these holds:
+
+- it has a `Range` to which `EmptyVersionRange` applies ([§differences](#differences));
+- it has an `Exact` and no entry of the `Exact` is a version;
+- it has an `Exact`, the rule is a Deny rule, and an entry of the `Exact` that is not a version contains a code point above U+007F.
+
 A Deny rule whose `Version` has no 2.x form gets no `Minimum` and no `Maximum` from it, so its converted rule is not limited to the versions that the `Version` names, and its operations still exclude `Uninstall` ([§converted-operations](#converted-operations)).
 An Allow rule whose `Version` has no 2.x form is omitted ([§omitted-rules](#omitted-rules)).
 
+A rule that is not omitted is split by version when its `Version` has a 2.x form and has an `Exact` with more than one entry, so that the converted document tests each entry of the `Exact` that is a version, where one version condition tests a single range.
+Such a rule has one converted rule for each entry of the `Exact` that is a version, in the order of the entries, also when two entries are equal as versions, and these converted rules differ only in their `Id` and in the `Minimum` and `Maximum` of their `Version` condition.
+An entry that is not a version has no converted rule.
+On an Allow rule, the converted document then allows no request through that entry, and `UnsupportedVersion` applies to it ([§differences](#differences)).
+On a Deny rule, the converted rules deny every request that such an entry matches, so it gives no difference: the entry has no code point above U+007F, and the version scheme accepts a string whatever the case of its ASCII letters, so a request version that equals the entry ignoring case is not a version; a request version that is unknown or is not a version makes the version condition of each converted rule unknown, which makes a Deny rule applicable ([CONTRACT.policy.md §applicability](CONTRACT.policy.md#applicability)).
+A rule that is split by version has no uninstall rule, because a rule with `Version` has no `Uninstall` among its kept operations, so it is not split ([§converted-operations](#converted-operations)).
+
+The `Id` of the converted rule of entry `k` of the `Exact` of a rule that is split by version is `<stem>.<k>`, where `k` is the entry's index, counted from 0 and written in ASCII decimal digits without a leading zero, `0` for the first entry.
+The stem is the first of `<Id>.Version`, `<Id>.Version.2`, `<Id>.Version.3` and so on, each next one with the next integer, such that no rule of the 1.x document has an `Id` that starts with the stem followed by `.`, where `<Id>` is the rule's `Id`.
+That `Id` equals no `Id` of a rule of the 1.x document, by the choice of the stem, and no id of an uninstall rule or of the default rule ([§converted-default](#converted-default)), each of which is an `Id` of a rule of the 1.x document or has `Uninstall` or `Allow` as the last of its elements between `.` that is not an integer, where that `Id` has `Version`.
+It equals no `Id` of a converted rule of another rule that is split by version, because two rules with different ids have different stems.
+
 The `Version` condition has these keys and no other:
 
-- for a `Range` that has a 2.x form, `Minimum` with a copy of `MinVersion` when it is present, and `Maximum` with a copy of `MaxVersion` when it is present;
-- for an `Exact` that has a 2.x form, `Minimum` and `Maximum`, each a copy of its single entry;
+- for a `Range` whose `Version` has a 2.x form, `Minimum` with a copy of `MinVersion` when it is present, and `Maximum` with a copy of `MaxVersion` when it is present;
+- for an `Exact` whose `Version` has a 2.x form, `Minimum` and `Maximum`, each a copy of the entry that the converted rule stands for, which is the only entry of an `Exact` with a single entry;
 - `Prerelease` with the value `Exclude`, when the rule excludes pre-releases ([§pre-release-settings](#pre-release-settings)), or is an Allow rule whose `Match` has a `Range` whose `IncludePrerelease` is not `true`.
 
 So the `Version` condition of a rule that excludes pre-releases, and whose `Match` has no `Version` or one with no 2.x form, is `{ "Prerelease": "Exclude" }`.
@@ -534,7 +553,7 @@ It reads `Select` alone, and of a `Version` only `Minimum` and `Maximum`, so nei
 In format 1.x an Allow rule with a lower `Priority` number decides a request that a Deny rule also matches, and in format 2.x the Deny rule decides it.
 The converted document keeps every Deny rule, so it denies such a request, and `PriorityOrder` names each Allow rule that can lose a request this way ([§differences](#differences)).
 `PriorityOrder` applies to an enabled Allow rule that is not omitted when an enabled Deny rule has a higher `Priority` number, is not disjoint from the Allow rule ([§rule-pairs](#rule-pairs)) and is not kept apart from it by opt-ins.
-Opt-ins keep the two apart when the Deny rule's converted rules have `Forbids`, which is the same in each of them ([§converted-operations](#converted-operations)), and no key of it is a key of the Allow rule's grants as [§converted-grants](#converted-grants) gives them.
+Opt-ins keep the two apart when the Deny rule's converted rules have `Forbids`, which is the same in each of them ([§converted-rules](#converted-rules)), and no key of it is a key of the Allow rule's grants as [§converted-grants](#converted-grants) gives them.
 A Deny rule whose `Priority` number is equal or lower decides such a request in both formats, so it gives no difference.
 
 <a id="grants-overlap"></a>
@@ -569,8 +588,7 @@ Every row except the last two applies to each rule that meets it, whatever its `
 | `AbsentOptIn`                  | an opt-in setting of the `Match` of a Deny rule is `false`                                     | `/Rules/i/Match/<key>`                           |
 | `OptInConjunction`             | two or more opt-in settings of the `Match` of a Deny rule are `true`                           | `/Rules/i/Match`                                 |
 | `VersionOnUninstall`           | a `Match` has `Version` and the rule's effective operations are only `Uninstall`               | `/Rules/i/Match/Version`                         |
-| `SeveralExactVersions`         | a `Version` has an `Exact` with more than one entry                                            | `/Rules/i/Match/Version/Exact`                   |
-| `UnsupportedVersion`           | a `Version` has an `Exact` whose only entry is not a version ([CONTRACT.policy.md §version-scheme](CONTRACT.policy.md#version-scheme)) | `/Rules/i/Match/Version/Exact/0` |
+| `UnsupportedVersion`           | entry `k` of the `Exact` of a `Version` is not a version ([CONTRACT.policy.md §version-scheme](CONTRACT.policy.md#version-scheme)), and the rule is an Allow rule or its `Version` has no 2.x form ([§converted-version](#converted-version)) | `/Rules/i/Match/Version/Exact/k` |
 | `EmptyVersionRange`            | a `Range` has a `MinVersion` higher than its `MaxVersion` ([CONTRACT.policy.md §version-scheme](CONTRACT.policy.md#version-scheme)) | `/Rules/i/Match/Version/Range` |
 | `SourceOnUninstall`            | a `Match` has `SourceNames` and the rule's kept operations include `Uninstall` ([§converted-operations](#converted-operations)) | `/Rules/i/Match/SourceNames` |
 | `PreReleaseSetting`            | a `Match` has `PreRelease`, whatever its value                                                 | `/Rules/i/Match/PreRelease`                      |
@@ -630,8 +648,10 @@ The check, the rules and the opt-ins that a decision names are those of format 2
 ### Validity
 
 Every converted document has none of the errors of [CONTRACT.policy.md §errors](CONTRACT.policy.md#errors), except `DocumentTooLarge`.
-A converted document can be larger than its input, so the converted document of an input near the size limit can exceed that limit however it is written.
-The limit binds a saved document, not the conversion: a broker holds such a converted document as its accepted policy, and a file an editor saves with it is refused as `DocumentTooLarge` by every reader.
+A converted document can be larger than its input, as when a rule is split by version ([§converted-version](#converted-version)), so a converted document can exceed that limit however it is written.
+The limit binds a saved document, not the conversion: a broker holds such a converted document as its accepted policy.
+An editor that saves a converted document writes nothing when the bytes it would write exceed the size limit of [CONTRACT.policy.md §json](CONTRACT.policy.md#json), and reports `DocumentTooLarge`, so that it never replaces a 1.x file that readers accept with a file that every reader refuses.
+This binds the editor's save, not the converter's result.
 
 <a id="agreement"></a>
 ### Agreement
