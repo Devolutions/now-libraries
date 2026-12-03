@@ -492,7 +492,7 @@ An element that is exactly `--` ends the options: no later element names an opti
 Before it, an element that starts with `--` names a long option by its text after `--` and before its first `=`, and a long option matches a name in the table ignoring ASCII case.
 Any other element that starts with `-` and has another character names one short option for each character after `-` and before its first `=`, and a short option matches a name in the table with its exact characters, so `-ei` names `-e` and `-i`, and a repeated character counts each time, so `-aa` names two options.
 An option the table lists with a value takes one only when it is a long option or the only short option its element names.
-It then takes the text after the element's first `=` when the element has one, and otherwise the next element, which is then only that value, even when it is `--` or starts with `-`, unless that element is uncertain, as stated below.
+It then takes the text after the element's first `=` when the element has one, and otherwise the next element, which is then only that value and names no option, even when it is `--` or starts with `-`, unless that element is uncertain, as stated below.
 An option that takes no value, because its element names other short options or no element follows, still has its effect: `--scope`, `--architecture` or `-a` makes its property unknown.
 
 WinGet has options that take a value and that the table does not list, such as `--log`, and it gives such an option the next element as its value whatever that element is, so this reading cannot tell whether the element after an option that the table does not list is that option's value.
