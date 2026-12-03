@@ -1,0 +1,46 @@
+{
+  "cases": [
+    {
+      "name": "conv-refuse-invalid-document-only-reason",
+      "oracle": "contract policies/CONTRACT.conversion.md §report",
+      "note": "An unknown top-level key breaks §document-keys.",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "d1", "Priority": 1, "Decision": "Deny", "Match": {"Operations": ["Install"]}}], "Extra": 1},
+      "expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}
+    },
+    {
+      "name": "conv-refuse-invalid-document-listed-once",
+      "oracle": "contract policies/CONTRACT.conversion.md §report",
+      "note": "Several broken rules of §input still give one InvalidDocument reason.",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 0, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "d1", "Priority": 1, "Decision": "Deny", "Match": {"Operations": ["Repair"]}}, {"Id": "d1", "Priority": 1, "Decision": "Deny", "Match": {}}], "Extra": 1},
+      "expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}
+    },
+    {
+      "name": "conv-refuse-no-differences-with-refusal",
+      "oracle": "contract policies/CONTRACT.conversion.md §report",
+      "note": "A refusal carries no difference, although RequiredOptIn and PreReleaseSetting would apply to the rules.",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "a1", "Priority": 1, "Decision": "Allow", "Match": {"Interactive": true}}, {"Id": "d1", "Priority": 2, "Decision": "Deny", "Match": {"PreRelease": true}}], "Extra": 1},
+      "expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}
+    },
+    {
+      "name": "conv-refuse-no-differences-with-refusal-control-converts",
+      "oracle": "contract policies/CONTRACT.conversion.md §report",
+      "note": "Control of conv-refuse-no-differences-with-refusal. The same rules without the unknown key convert, and RequiredOptIn and PreReleaseSetting apply to them.",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "a1", "Priority": 1, "Decision": "Allow", "Match": {"Interactive": true}}, {"Id": "d1", "Priority": 2, "Decision": "Deny", "Match": {"PreRelease": true}}]},
+      "expect": {"converted": {"PolicyFormatVersion": "2.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "TrustedSources": [{"Manager": "Winget", "AnySource": true}, {"Manager": "PowerShell", "AnySource": true}, {"Manager": "PowerShell7", "AnySource": true}, {"Manager": "Apt", "AnySource": true}, {"Manager": "Bun", "AnySource": true}, {"Manager": "Cargo", "AnySource": true}, {"Manager": "Chocolatey", "AnySource": true}, {"Manager": "Dnf", "AnySource": true}, {"Manager": "Dotnet", "AnySource": true}, {"Manager": "Flatpak", "AnySource": true}, {"Manager": "Homebrew", "AnySource": true}, {"Manager": "Npm", "AnySource": true}, {"Manager": "Pacman", "AnySource": true}, {"Manager": "Pip", "AnySource": true}, {"Manager": "Scoop", "AnySource": true}, {"Manager": "Snap", "AnySource": true}, {"Manager": "Vcpkg", "AnySource": true}], "Rules": [{"Id": "d1", "Decision": "Deny", "Select": {"Operations": ["Install", "Update"]}, "Except": [{"Operations": ["Install", "Update"], "Version": {"Prerelease": "Exclude"}}]}]}, "differences": [{"code": "RequiredOptIn", "pointer": "/Rules/0/Match/Interactive"}, {"code": "PreReleaseSetting", "pointer": "/Rules/1/Match/PreRelease"}]}
+    },
+    {
+      "name": "conv-refuse-unsupported-version-only-reason",
+      "oracle": "contract policies/CONTRACT.conversion.md §report",
+      "note": "InvalidDocument does not apply together with UnsupportedFormatVersion.",
+      "document": {"PolicyFormatVersion": "2.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "d1", "Priority": 1, "Decision": "Deny", "Match": {"Operations": ["Repair"]}}]},
+      "expect": {"refused": [{"code": "UnsupportedFormatVersion", "pointer": "/PolicyFormatVersion"}]}
+    },
+    {
+      "name": "conv-refuse-pre-release-wrong-type-invalid",
+      "oracle": "contract policies/CONTRACT.conversion.md §match",
+      "note": "A PreRelease that is not a boolean breaks §match, so the input is not a 1.x document.",
+      "document": {"PolicyFormatVersion": "1.0.0", "Metadata": {"Id": "p", "Publisher": "x", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"}, "Enforcement": {"DefaultDecision": "Deny"}, "Rules": [{"Id": "d1", "Priority": 1, "Decision": "Deny", "Match": {"PreRelease": "true"}}]},
+      "expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}
+    }
+  ]
+}

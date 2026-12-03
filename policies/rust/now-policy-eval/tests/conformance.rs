@@ -2,7 +2,10 @@
 //!
 //! The case format is defined by that directory's `README.md`.
 //! Every failing case is reported by its `name`.
-//! The test fails when `documents` or `evaluation` is missing, unreadable or has no case, and when a file or case carries a key the README does not define.
+//! A case whose expected pointer is not a JSON Pointer fails, in every directory.
+//! The test fails when `documents`, `evaluation` or `conversion` is missing, unreadable or has no case, and when a file or case carries a key the README does not define.
+//!
+//! This crate has no converter, so a conversion case is checked for what holds without one: its shape, the codes and pointers it names, and that its expected document is a valid 2.x policy document.
 
 use core::fmt::Write as _;
 use std::collections::{BTreeSet, HashMap};
@@ -13,9 +16,10 @@ use now_policy_eval::{
     InstallerArgumentsMode, KillBeforeOperation, Manager, Operation, OptIns, Package, Policy, PrePostCommands, Request,
     Scope, Source, Timestamp, evaluate, parse_policy,
 };
+use proptest as _;
+use rstest::rstest;
 use serde_json::Value;
 use serde_json::value::RawValue;
-use {proptest as _, rstest as _};
 
 type RawObject = HashMap<String, Box<RawValue>>;
 
@@ -31,7 +35,7 @@ struct Kind {
     run_case: fn(&RawObject, &RawObject) -> Result<(), String>,
 }
 
-const KINDS: [Kind; 2] = [
+const KINDS: [Kind; 3] = [
     Kind {
         dir: "documents",
         file_keys: &["cases"],
@@ -44,6 +48,38 @@ const KINDS: [Kind; 2] = [
         case_keys: &["policy", "time", "request", "expect"],
         run_case: run_evaluation_case,
     },
+    Kind {
+        dir: "conversion",
+        file_keys: &["cases"],
+        case_keys: &["document", "text", "base64", "padTo", "expect"],
+        run_case: run_conversion_case,
+    },
+];
+
+/// The difference codes of [§differences].
+///
+/// [§differences]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.conversion.md#differences
+const DIFFERENCE_CODES: [&str; 12] = [
+    "RequiredOptIn",
+    "AbsentOptIn",
+    "OptInConjunction",
+    "VersionOnUninstall",
+    "UnsupportedVersion",
+    "EmptyVersionRange",
+    "SourceOnUninstall",
+    "PreReleaseSetting",
+    "LiteralAsterisk",
+    "RestrictedInstallerArguments",
+    "PriorityOrder",
+    "GrantsOverlap",
+];
+
+/// The refusal reasons of [§reasons], each code with the pointer it always carries.
+///
+/// [§reasons]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.conversion.md#reasons
+const REASONS: [(&str, &str); 2] = [
+    ("UnsupportedFormatVersion", "/PolicyFormatVersion"),
+    ("InvalidDocument", ""),
 ];
 
 #[test]
@@ -169,25 +205,7 @@ fn check_common_fields(case: &RawObject, names: &mut BTreeSet<String>) -> Result
 }
 
 fn run_document_case(_file: &RawObject, case: &RawObject) -> Result<(), String> {
-    let inputs: Vec<&str> = ["document", "text", "base64"]
-        .into_iter()
-        .filter(|key| case.contains_key(*key))
-        .collect();
-
-    let mut bytes = match inputs.as_slice() {
-        ["document"] => case["document"].get().as_bytes().to_vec(),
-        ["text"] => string_field(case, "text")?.unwrap_or_default().into_bytes(),
-        ["base64"] => decode_base64(&string_field(case, "base64")?.unwrap_or_default())?,
-        _ => return Err("needs exactly one of `document`, `text` and `base64`".to_owned()),
-    };
-
-    if let Some(pad_to) = case.get("padTo") {
-        let pad_to: usize =
-            serde_json::from_str(pad_to.get()).map_err(|error| format!("`padTo` is not a byte count: {error}"))?;
-        if bytes.len() < pad_to {
-            bytes.resize(pad_to, b' ');
-        }
-    }
+    let bytes = case_input(case)?;
 
     let actual: BTreeSet<(String, String)> = match parse_policy(&bytes) {
         Ok(_) => BTreeSet::new(),
@@ -229,6 +247,32 @@ fn run_document_case(_file: &RawObject, case: &RawObject) -> Result<(), String> 
     Err("`expect` is not one of `valid`, `errors` and `someOf`".to_owned())
 }
 
+/// Returns the input bytes of a document case or a conversion case.
+fn case_input(case: &RawObject) -> Result<Vec<u8>, String> {
+    let inputs: Vec<&str> = ["document", "text", "base64"]
+        .into_iter()
+        .filter(|key| case.contains_key(*key))
+        .collect();
+
+    let mut bytes = match inputs.as_slice() {
+        ["document"] => case["document"].get().as_bytes().to_vec(),
+        ["text"] => string_field(case, "text")?.unwrap_or_default().into_bytes(),
+        ["base64"] => decode_base64(&string_field(case, "base64")?.unwrap_or_default())?,
+        _ => return Err("needs exactly one of `document`, `text` and `base64`".to_owned()),
+    };
+
+    if let Some(pad_to) = case.get("padTo") {
+        let pad_to: usize =
+            serde_json::from_str(pad_to.get()).map_err(|error| format!("`padTo` is not a byte count: {error}"))?;
+        if bytes.len() < pad_to {
+            bytes.resize(pad_to, b' ');
+        }
+    }
+
+    Ok(bytes)
+}
+
+/// Reads a list of pairs of a code and a JSON Pointer, and fails when an entry has another shape or its pointer is not one.
 fn parse_errors(errors: &Value) -> Result<BTreeSet<(String, String)>, String> {
     let errors = errors.as_array().ok_or("the expected errors are not a list")?;
     errors
@@ -237,11 +281,65 @@ fn parse_errors(errors: &Value) -> Result<BTreeSet<(String, String)>, String> {
             let code = error.get("code").and_then(Value::as_str);
             let pointer = error.get("pointer").and_then(Value::as_str);
             match (code, pointer, error.as_object().map(serde_json::Map::len)) {
-                (Some(code), Some(pointer), Some(2)) => Ok((code.to_owned(), pointer.to_owned())),
+                (Some(code), Some(pointer), Some(2)) if is_json_pointer(pointer) => {
+                    Ok((code.to_owned(), pointer.to_owned()))
+                }
                 _ => Err(format!("invalid expected error: {error}")),
             }
         })
         .collect()
+}
+
+/// Returns whether `pointer` has the syntax of a JSON Pointer ([RFC 6901 section 3]): empty, or tokens that each follow a `/` and in which every `~` is followed by `0` or `1`.
+///
+/// [RFC 6901 section 3]: https://www.rfc-editor.org/rfc/rfc6901#section-3
+fn is_json_pointer(pointer: &str) -> bool {
+    (pointer.is_empty() || pointer.starts_with('/'))
+        && pointer.split('~').skip(1).all(|rest| rest.starts_with(['0', '1']))
+}
+
+/// Checks what a conversion case states without converting its input.
+fn run_conversion_case(_file: &RawObject, case: &RawObject) -> Result<(), String> {
+    case_input(case)?;
+
+    let expect = case.get("expect").ok_or("no `expect`")?;
+    let expect: RawObject =
+        serde_json::from_str(expect.get()).map_err(|error| format!("`expect` is not an object: {error}"))?;
+    let mut keys: Vec<&str> = expect.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+
+    match keys.as_slice() {
+        ["converted", "differences"] => {
+            let differences = value_field(&expect, "differences")?.unwrap_or_default();
+            check_codes(&differences, &DIFFERENCE_CODES)?;
+            parse_policy(expect["converted"].get().as_bytes())
+                .map(|_| ())
+                .map_err(|errors| format!("the expected document is invalid: {errors:?}"))
+        }
+        ["refused"] => {
+            let reasons = value_field(&expect, "refused")?.unwrap_or_default();
+            let count = reasons.as_array().map_or(0, Vec::len);
+            let reasons = parse_errors(&reasons)?;
+            match (reasons.first(), count) {
+                (Some((code, pointer)), 1) if REASONS.contains(&(code.as_str(), pointer.as_str())) => Ok(()),
+                (Some((code, pointer)), 1) => Err(format!("`{code}` at `{pointer}` is not a refusal reason")),
+                _ => Err("a refusal has exactly one reason".to_owned()),
+            }
+        }
+        _ => Err("`expect` is not one of `converted` with `differences`, and `refused`".to_owned()),
+    }
+}
+
+/// Fails when a list of differences repeats one or has a code outside `known`.
+fn check_codes(list: &Value, known: &[&str]) -> Result<(), String> {
+    let pairs = parse_errors(list)?;
+    if pairs.len() != list.as_array().map_or(0, Vec::len) {
+        return Err("a pair of code and pointer is listed twice".to_owned());
+    }
+    match pairs.iter().find(|(code, _)| !known.contains(&code.as_str())) {
+        Some((code, _)) => Err(format!("unknown code `{code}`")),
+        None => Ok(()),
+    }
 }
 
 fn run_evaluation_case(file: &RawObject, case: &RawObject) -> Result<(), String> {
@@ -589,4 +687,137 @@ fn request_that_is_not_well_formed_is_reported_not_denied() {
         result.is_err_and(|error| error.contains("contradicts")),
         "the case must fail as a request that is not well-formed, not run as a decision"
     );
+}
+
+/// A conversion case is checked without a converter, so a fixture the checks let through fails only once an implementation runs it.
+#[rstest]
+// oracle: contract policies/CONTRACT.conversion.md §differences
+#[case::unknown_difference_code(
+    r#"{"converted": POLICY, "differences": [{"code": "NoSuchDifference", "pointer": "/Rules/0"}]}"#,
+    "unknown code"
+)]
+#[case::difference_listed_twice(
+    r#"{"converted": POLICY, "differences": [{"code": "GrantsOverlap", "pointer": "/Rules/0"}, {"code": "GrantsOverlap", "pointer": "/Rules/0"}]}"#,
+    "listed twice"
+)]
+// oracle: spec RFC 6901 §3
+#[case::difference_pointer_without_slash(
+    r#"{"converted": POLICY, "differences": [{"code": "GrantsOverlap", "pointer": "Rules/0"}]}"#,
+    "invalid expected error"
+)]
+#[case::difference_pointer_with_bad_escape(
+    r#"{"converted": POLICY, "differences": [{"code": "GrantsOverlap", "pointer": "/Rules/~2"}]}"#,
+    "invalid expected error"
+)]
+// oracle: contract policies/CONTRACT.conversion.md §validity
+#[case::converted_document_is_invalid(
+    r#"{"converted": {"PolicyFormatVersion": "2.0.0"}, "differences": []}"#,
+    "the expected document is invalid"
+)]
+// oracle: contract policies/CONTRACT.conversion.md §report
+#[case::refusal_without_reason(r#"{"refused": []}"#, "exactly one reason")]
+#[case::refusal_with_two_reasons(
+    r#"{"refused": [{"code": "InvalidDocument", "pointer": ""}, {"code": "UnsupportedFormatVersion", "pointer": "/PolicyFormatVersion"}]}"#,
+    "exactly one reason"
+)]
+#[case::refusal_with_one_reason_twice(
+    r#"{"refused": [{"code": "InvalidDocument", "pointer": ""}, {"code": "InvalidDocument", "pointer": ""}]}"#,
+    "exactly one reason"
+)]
+#[case::refusal_with_difference(
+    r#"{"refused": [{"code": "InvalidDocument", "pointer": ""}], "differences": []}"#,
+    "`expect` is not one of"
+)]
+// oracle: spec policies/test-data/policy-conformance/README.md §Conversion cases
+#[case::converted_without_differences(r#"{"converted": POLICY}"#, "`expect` is not one of")]
+// oracle: contract policies/CONTRACT.conversion.md §reasons
+#[case::unknown_reason_code(
+    r#"{"refused": [{"code": "PreReleaseSetting", "pointer": ""}]}"#,
+    "is not a refusal reason"
+)]
+#[case::invalid_document_at_a_rule(
+    r#"{"refused": [{"code": "InvalidDocument", "pointer": "/Rules/0"}]}"#,
+    "is not a refusal reason"
+)]
+#[case::unsupported_format_version_at_the_whole_input(
+    r#"{"refused": [{"code": "UnsupportedFormatVersion", "pointer": ""}]}"#,
+    "is not a refusal reason"
+)]
+fn conversion_case_that_states_no_possible_result_is_reported(#[case] expect: &str, #[case] reported: &str) {
+    let case = conversion_case(expect);
+
+    let result = run_conversion_case(&RawObject::new(), &case);
+
+    assert!(
+        result.as_ref().is_err_and(|error| error.contains(reported)),
+        "expected an error containing `{reported}`, got {result:?}"
+    );
+}
+
+/// Each kind of result a converter can return passes the checks, so they reject only results the contract rules out.
+#[rstest]
+// oracle: contract policies/CONTRACT.conversion.md §differences
+#[case::conversion_with_differences(
+    r#"{"converted": POLICY, "differences": [{"code": "GrantsOverlap", "pointer": "/Rules/0"}, {"code": "PriorityOrder", "pointer": "/Rules/0/Priority"}]}"#
+)]
+// oracle: contract policies/CONTRACT.conversion.md §reasons
+#[case::invalid_document(r#"{"refused": [{"code": "InvalidDocument", "pointer": ""}]}"#)]
+#[case::unsupported_format_version(
+    r#"{"refused": [{"code": "UnsupportedFormatVersion", "pointer": "/PolicyFormatVersion"}]}"#
+)]
+fn conversion_case_that_states_a_possible_result_passes(#[case] expect: &str) {
+    let case = conversion_case(expect);
+
+    assert_eq!(run_conversion_case(&RawObject::new(), &case), Ok(()));
+}
+
+/// The syntax check accepts the escapes `~0` and `~1` and the empty tokens that RFC 6901 allows.
+#[rstest]
+// oracle: spec RFC 6901 §3
+#[case::both_escapes("/a~0b~1c")]
+#[case::empty_tokens("//")]
+fn json_pointer_with_escapes_or_empty_tokens_is_accepted(#[case] pointer: &str) {
+    assert!(is_json_pointer(pointer));
+}
+
+/// A conversion case has one input and an object as `expect`, so a fixture of another shape is reported instead of passing unchecked.
+#[rstest]
+// oracle: spec policies/test-data/policy-conformance/README.md §Conversion cases
+#[case::no_input(
+    r#"{"expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}}"#,
+    "needs exactly one of"
+)]
+#[case::two_inputs(
+    r#"{"document": {}, "text": "{}", "expect": {"refused": [{"code": "InvalidDocument", "pointer": ""}]}}"#,
+    "needs exactly one of"
+)]
+#[case::no_expect(r#"{"document": {}}"#, "no `expect`")]
+#[case::expect_is_a_list(
+    r#"{"document": {}, "expect": [{"code": "InvalidDocument", "pointer": ""}]}"#,
+    "`expect` is not an object"
+)]
+fn conversion_case_of_another_shape_is_reported(#[case] case: &str, #[case] reported: &str) {
+    let case: RawObject = serde_json::from_str(case).expect("test case is JSON");
+
+    let result = run_conversion_case(&RawObject::new(), &case);
+
+    assert!(
+        result.as_ref().is_err_and(|error| error.contains(reported)),
+        "expected an error containing `{reported}`, got {result:?}"
+    );
+}
+
+/// Returns a conversion case with an empty input and `expect`, in which `POLICY` stands for a valid 2.x policy document.
+fn conversion_case(expect: &str) -> RawObject {
+    const POLICY: &str = r#"{
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {"Id": "t", "Publisher": "t", "Revision": 1, "PublishedAt": "2026-01-01T00:00:00Z"},
+        "TrustedSources": [],
+        "Rules": []
+    }"#;
+    let case = format!(
+        r#"{{"document": {{}}, "expect": {}}}"#,
+        expect.replace("POLICY", POLICY)
+    );
+    serde_json::from_str(&case).expect("test case is JSON")
 }
