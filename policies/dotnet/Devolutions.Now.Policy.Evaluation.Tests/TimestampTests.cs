@@ -70,7 +70,7 @@ public sealed class TimestampTests
         Assert.Equal(valid, Timestamp.TryParse(text, out _));
     }
 
-    // oracle: DateTimeOffset.UtcTicks counts 100 ns from 0001-01-01T00:00:00Z, so 2026-01-01T00:00:00.0000001Z is one tick after 2026-01-01T00:00:00Z.
+    // oracle: spec .NET API reference, DateTimeOffset.UtcTicks: it counts 100 ns from 0001-01-01T00:00:00Z, so 2026-01-01T00:00:00.0000001Z is one tick after 2026-01-01T00:00:00Z.
     [Fact]
     public void FromDateTimeOffsetKeepsTheInstant()
     {
@@ -80,7 +80,7 @@ public sealed class TimestampTests
         Assert.Equal(Parse("2026-01-01T00:00:00.0000001Z"), Timestamp.FromDateTimeOffset(local.AddTicks(1)));
     }
 
-    // oracle: DateTimeOffset has 100 ns ticks, so reading back drops what is below them; the instant is reported at offset zero.
+    // oracle: spec .NET API reference, DateTimeOffset: it has 100 ns ticks, so reading back drops what is below them; the instant is reported at offset zero.
     [Theory]
     [InlineData("2026-01-01T00:00:00Z", "2026-01-01T00:00:00.0000000+00:00")]
     [InlineData("2026-01-01T01:30:00+01:30", "2026-01-01T00:00:00.0000000+00:00")]
@@ -97,7 +97,7 @@ public sealed class TimestampTests
         Assert.Equal(TimeSpan.Zero, value.Offset);
     }
 
-    // oracle: a Timestamp read from a DateTimeOffset gives the same instant back.
+    // oracle: property round-trip; a Timestamp read from a DateTimeOffset gives the same instant back.
     [Fact]
     public void ToDateTimeOffsetUndoesFromDateTimeOffset()
     {
