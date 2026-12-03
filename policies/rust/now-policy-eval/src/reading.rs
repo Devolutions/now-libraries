@@ -279,6 +279,8 @@ fn command_is_built(request: &Request, source: Option<&str>, used: OptInSet, cus
                 && !custom_parameters.iter().any(|parameter| has_batch_character(parameter))
                 && !installer_arguments.is_some_and(has_batch_character)
                 && source.is_none_or(is_plain_source_name)
+                // WinGet drops every `-` at the start of a long option, so it reads `---dependency-source` as `--dependency-source`.
+                && !custom_parameters.iter().any(|parameter| parameter.starts_with("---"))
         }
         // Where a case joins a test of `Source.Name` and a test of `Package.Id` with "or", the test of `Package.Id` applies without a source name too.
         Manager::PowerShell | Manager::PowerShell7 => {
@@ -587,43 +589,36 @@ impl WingetOption {
 /// [§manager-winget]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#manager-winget
 fn read_winget_parameters(operation: Operation, parameters: &[String]) -> Result<ParameterEffects, Unreadable> {
     let mut effects = ParameterEffects::default();
-    let mut idx = 0;
+    let mut elements = parameters.iter().map(String::as_str);
+    // Whether the current element is uncertain: it may be the value of the option before it or an element of its own.
+    let mut uncertain = false;
+    // Whether an uncertain `--` came before, which ends the options if it is an element of its own, so that no later option sets a property.
+    let mut after_uncertain_end = false;
 
-    while idx < parameters.len() {
-        let element = parameters[idx].as_str();
-        idx += 1;
-
+    while let Some(element) = elements.next() {
         if element == "--" {
-            break;
+            if !uncertain {
+                break;
+            }
+            after_uncertain_end = true;
+            uncertain = false;
+            continue;
         }
 
-        let names = element.split('=').next().unwrap_or_default();
-        let (named_options, takes_value): (Vec<WingetOption>, bool) = if let Some(long) = names.strip_prefix("--") {
-            (WingetOption::from_long(long).into_iter().collect(), true)
-        } else if let Some(shorts) = names.strip_prefix('-').filter(|_| 1 < element.len()) {
-            (
-                shorts.chars().filter_map(WingetOption::from_short).collect(),
-                shorts.chars().count() == 1,
-            )
-        } else {
-            continue;
-        };
+        let named = winget_named_options(element);
+        // An uncertain element takes no value: each option it names that would take one sets its property to unknown, makes the version unknown or makes the request unreadable, whatever the value.
+        let takes_value = named.len() == 1 && !uncertain;
 
-        for option in named_options {
+        for option in named.iter().copied().flatten() {
             let value = if option.takes_value() && takes_value {
                 match element.split_once('=') {
-                    Some((_, value)) => Some(value.to_owned()),
-                    None => {
-                        let next = parameters.get(idx).cloned();
-                        if next.is_some() {
-                            idx += 1;
-                        }
-                        next
-                    }
+                    Some((_, value)) => Some(value),
+                    None => elements.next(),
                 }
             } else {
                 None
-            };
+            }
+            .filter(|_| !after_uncertain_end);
 
             match option {
                 WingetOption::Location
@@ -639,20 +634,48 @@ fn read_winget_parameters(operation: Operation, parameters: &[String]) -> Result
                     Scope::ALL
                         .iter()
                         .copied()
-                        .find(|scope| scope.as_str().eq_ignore_ascii_case(&value))
+                        .find(|scope| scope.as_str().eq_ignore_ascii_case(value))
                 })),
                 WingetOption::Architecture => effects.architectures.push(value.and_then(|value| {
                     Architecture::ALL
                         .iter()
                         .copied()
-                        .find(|architecture| architecture.as_str().eq_ignore_ascii_case(&value))
+                        .find(|architecture| architecture.as_str().eq_ignore_ascii_case(value))
                 })),
                 WingetOption::Version => effects.selects_version = true,
             }
         }
+
+        uncertain = makes_next_element_uncertain(element, &named, uncertain);
     }
 
     Ok(effects)
+}
+
+/// Returns the options that a WinGet custom parameter names before the options end, `None` for each that the table does not list ([§manager-winget]).
+///
+/// [§manager-winget]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#manager-winget
+fn winget_named_options(element: &str) -> Vec<Option<WingetOption>> {
+    let names = element.split('=').next().unwrap_or_default();
+    if let Some(long) = names.strip_prefix("--") {
+        vec![WingetOption::from_long(long)]
+    } else if let Some(shorts) = names.strip_prefix('-').filter(|_| 1 < element.len()) {
+        shorts.chars().map(WingetOption::from_short).collect()
+    } else {
+        Vec::new()
+    }
+}
+
+/// Returns whether the WinGet custom parameter after `element`, which names `named` and is `uncertain` or not, is uncertain ([§manager-winget]).
+///
+/// WinGet gives an option that takes a value, but that the table does not list with one, the next element whatever that element is, so that element may be a value or an element of its own.
+///
+/// [§manager-winget]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#manager-winget
+fn makes_next_element_uncertain(element: &str, named: &[Option<WingetOption>], uncertain: bool) -> bool {
+    match named {
+        [option] => !element.contains('=') && (uncertain || option.is_none_or(|option| !option.takes_value())),
+        _ => false,
+    }
 }
 
 /// Returns whether a Scoop custom parameter makes the request unreadable ([§manager-scoop]).
