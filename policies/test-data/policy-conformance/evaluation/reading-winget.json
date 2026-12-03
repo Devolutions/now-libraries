@@ -13242,7 +13242,7 @@
     },
     {
       "name": "read-winget-scope-field-machine-elevated-terminator-as-value",
-      "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
       "note": "'--architecture' takes the next element as its value, which is then only that value even when it is '--', so that '--' does not end the options and the '--scope' after it names the option (§manager-winget). The scope is then set by the Scope member and by a custom parameter, so it is unknown and the request is unreadable (§reading). Control: read-winget-scope-field-machine-elevated-after-terminator, which has the same parameters without '--architecture', so that its '--' ends the options.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
