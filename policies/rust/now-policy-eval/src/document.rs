@@ -838,7 +838,7 @@ struct Metadata {
 
 /// Returns the revision a number spelled `spelling` gives, or `None` when it is not an integer from 1 to 2147483647 without a fraction or an exponent.
 fn parse_revision(spelling: &str) -> Option<u32> {
-    if spelling.starts_with('-') || !spelling.bytes().all(|b| b.is_ascii_digit()) {
+    if !spelling.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
     spelling
