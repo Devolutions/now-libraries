@@ -126,6 +126,15 @@ public sealed class RiskGuidanceTests
         Assert.Equal(expected, Warnings(Document(AllowRule(Reviewed, "\"CustomParameters\": { " + grant + " }"))));
     }
 
+    // oracle: mutant the reading RiskGuidance.Readings.LowersRuleRows, under which only Select lowers a level; the contract lowers it "when its Select has Elevation: NonElevated" and does not say what an Except on Elevation does.
+    [Fact]
+    public void ExceptOnElevationDoesNotLowerTheLevel()
+    {
+        string rule = AllowRule(Reviewed, """ "PrePostCommands": {} """, extra: """ "Except": [{"Elevation": "Elevated"}], """);
+
+        Assert.Equal([new RiskWarning(RiskLevel.High, RiskKind.GrantPrePostCommands, "/Rules/0/Grants/PrePostCommands")], Warnings(Document(rule)));
+    }
+
     // oracle: mutant the reading RiskGuidance.Readings.RuleWarns, under which a disabled rule matches the same rows at the same level; the contract does not say whether a disabled rule warns.
     // oracle: mutant the order and the pointer of the warnings, as RiskGuidance.Evaluate and RiskWarning.Pointer document them.
     [Theory]
@@ -210,7 +219,7 @@ public sealed class RiskGuidanceTests
 
     // oracle: mutant the order Metadata, Enforcement, TrustedSources, then each rule with its own rows before its grants, as the RiskGuidance.Evaluate documentation states it; the contract specifies no order.
     [Fact]
-    public void WarningsComeInDocumentOrder()
+    public void WarningsComeByTopLevelKeyThenRuleThenOptInTable()
     {
         string rules = AllowRule(Reviewed, """ "NoUpgrade": {}, "SkipHashCheck": {} """) + ", " + AllowRule(string.Empty, id: "s");
 

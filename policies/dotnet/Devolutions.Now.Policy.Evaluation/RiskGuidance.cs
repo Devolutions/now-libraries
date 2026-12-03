@@ -114,7 +114,7 @@ public static class RiskGuidance
 
     private static void AddAllowRuleWarnings(List<RiskWarning> warnings, Rule rule, string rulePointer)
     {
-        bool nonElevated = rule.Select.Elevation == Elevation.NonElevated;
+        bool nonElevated = Readings.LowersRuleRows(rule);
 
         foreach ((RiskLevel level, RiskKind kind) in Readings.RuleRows(rule.Select))
         {
@@ -165,6 +165,13 @@ public static class RiskGuidance
         /// Reading: "A rule whose `Enabled` is `false` is never applicable." (§rules) says what a disabled rule does to a request, while "Each row that a construct matches gives one warning at the row's level." speaks of constructs, and no row excludes a disabled rule, so a disabled rule warns like an enabled one.
         /// </summary>
         internal static bool RuleWarns(Rule rule) => true;
+
+        /// <summary>
+        /// Whether the rows of an Allow rule and its grants are one level lower.
+        /// Reading: "the level applies when the rule can select `Elevated` requests, and is one level lower, never below Low, when its `Select` has `Elevation: NonElevated`."
+        /// Only <c>Select</c> lowers the level: a rule that leaves out elevated requests through <c>Except</c> alone keeps the full level, the more cautious answer.
+        /// </summary>
+        internal static bool LowersRuleRows(Rule rule) => rule.Select.Elevation == Elevation.NonElevated;
 
         /// <summary>
         /// The rows an Allow rule's <c>Select</c> matches.
