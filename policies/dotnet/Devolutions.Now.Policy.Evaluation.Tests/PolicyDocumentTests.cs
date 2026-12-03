@@ -206,7 +206,7 @@ public sealed class PolicyDocumentTests
         Assert.Equal(["MalformedDocument "], ErrorsOf("""{"a":1,"a":2,}"""));
 
     // oracle: contract policies/CONTRACT.policy.md §json
-    // Only DuplicateKey errors are reported, even though the format version is missing.
+    // The second key is spelled with an escape, and only a DuplicateKey error is reported, even though the format version is missing.
     [Fact]
     public void KeysRepeatedAfterUnescapingAreDuplicates() =>
         Assert.Equal(["DuplicateKey /Rules"], ErrorsOf("""{"Rules":[],"R\u0075les":[]}"""));
