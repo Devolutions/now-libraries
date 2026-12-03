@@ -279,7 +279,7 @@ On an Uninstall, `SourceNames` places no constraint, because no command the brok
 <a id="version-meaning"></a>
 ### Version criterion
 
-No `Version` criterion matches an Uninstall, whatever the rule's `Decision`.
+A `Version` criterion does not match an Uninstall and is never unknown for one, whatever the rule's `Decision`.
 For an Install or Update:
 
 - `Range` matches as a version condition ([CONTRACT.policy.md §version-condition](CONTRACT.policy.md#version-condition)) whose `Minimum` is `MinVersion` and whose `Maximum` is `MaxVersion`;
@@ -328,7 +328,7 @@ An entry of `AllowedCustomParameters` is not a pattern, so a `*` in it stands on
 `PreRelease` and `AllowPreRelease` test the version that an Install or Update installs.
 The pre-release exclusion is the version condition `{ "Prerelease": "Exclude" }`, which matches an Install or Update, does not match it or is unknown as [CONTRACT.policy.md §version-condition](CONTRACT.policy.md#version-condition) states.
 `PreRelease` with the value `false` matches every Uninstall, because an Uninstall installs no version, and matches an Install or Update as the pre-release exclusion does.
-`PreRelease` with the value `true` matches no Uninstall; it matches an Install or Update that the pre-release exclusion does not match, does not match one that the exclusion matches, and is unknown when the exclusion is.
+`PreRelease` with the value `true` does not match an Uninstall and is never unknown for one; it matches an Install or Update that the pre-release exclusion does not match, does not match one that the exclusion matches, and is unknown when the exclusion is.
 A 1.x rule excludes pre-releases when its `Match` has `PreRelease` with the value `false` or its `Constraints` has `AllowPreRelease` with the value `false`.
 `AllowPreRelease` with the value `true` places no constraint.
 A package request has no member by which the client says that it accepts pre-release versions ([INTENT.wire.md §fields](INTENT.wire.md#fields)), so the version that the command installs is all that these settings can test.
@@ -523,7 +523,7 @@ Two patterns can share a name unless one of these holds:
 - the folded form of neither head starts with the folded form of the other head.
 
 Two package names that some manager's canonical form makes equal, or equal ignoring case, have the same folded form, and the folded form of a name starts with the folded form of the head of every pattern that matches it, so two patterns that cannot share a name never match the same package name ([CONTRACT.policy.md §package-identity](CONTRACT.policy.md#package-identity)).
-This holds because every canonical form of that contract changes a name only in the case of its letters and in its runs of `-`, `_` and `.`; a canonical form that changes a name in another way changes this test with it.
+This holds because every canonical form of that contract changes a name only in the case of its letters and by replacing a run of `-`, `_` and `.` with a non-empty run of those characters; a canonical form that changes a name in another way changes this test with it.
 No request makes an Allow rule applicable together with a rule that is disjoint from it.
 This test is the whole analysis: a converter performs no other, so two rules that no request makes both applicable, yet that the test does not find disjoint, count as not disjoint.
 It reads `Select` alone, and of a `Version` only `Minimum` and `Maximum`, so neither `Except` nor `Prerelease` makes two rules disjoint.
