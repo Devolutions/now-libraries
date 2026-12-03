@@ -280,6 +280,7 @@ public sealed class PolicyEvaluationTests
         { "Npm alias partly covered", (Req("Install", "Npm", "npm", "my-react:react", "18.2.0"), "react", Check.DefaultDeny, Check.DenyRule) },
         { "Npm alias not covered", (Req("Install", "Npm", "npm", "my-react:react", "18.2.0"), "vue", Check.DefaultDeny, Check.AllowRules) },
         { "Npm scoped alias target", (Req("Install", "Npm", "npm", "ui:@contoso/ui", "1.0.0"), "*ui", Check.AllowRules, Check.DenyRule) },
+        // oracle: contract policies/CONTRACT.policy.md §manager-pip and §package-identity
         { "Pip runs of separators", (Req("Install", "Pip", "pip", "Foo__Bar.baz", "1.0"), "foo-bar_BAZ", Check.AllowRules, Check.DenyRule) },
         { "Pip pattern segments are canonical", (Req("Install", "Pip", "pip", "zope.interface", "1.0"), "Zope_*", Check.AllowRules, Check.DenyRule) },
         { "Pip separators next to a star", (Req("Install", "Pip", "pip", "zope.interface.common", "1.0"), "Zope_*.COMMON", Check.AllowRules, Check.DenyRule) },
@@ -308,7 +309,7 @@ public sealed class PolicyEvaluationTests
         Assert.Equal((allowCheck, denyCheck), (CheckOf(allow, request), CheckOf(deny, request)));
     }
 
-    // oracle: mutant; evaluation that splits a pattern at each star and canonicalizes the segments allocates a string per star, so a pattern within the document size limit costs tens of megabytes per request.
+    // oracle: mutant; evaluation that splits a pattern at each star, or canonicalizes it without first collapsing runs of stars, allocates in proportion to the pattern, so a pattern within the document size limit costs megabytes per request.
     [Fact]
     public void PatternOfManyStarsAllocatesLittle()
     {

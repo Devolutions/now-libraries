@@ -179,7 +179,7 @@ public sealed class PolicyDocumentTests
         string[] errors = [.. PolicyReader.Read(bytes).Errors.Select(error => $"{error.Code} {error.Pointer}")];
 
         Assert.InRange(errors.Length, 1, 999);
-        Assert.All(errors, error => Assert.Matches(@"^WrongType /Rules/[0-9]{1,3}$", error));
+        Assert.All(errors, error => Assert.Matches(@"^WrongType /Rules/(0|[1-9][0-9]{0,2})$", error));
         Assert.Equal(errors.Length, errors.Distinct().Count());
     }
 
