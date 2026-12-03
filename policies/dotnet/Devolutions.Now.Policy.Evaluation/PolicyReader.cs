@@ -226,7 +226,9 @@ public static class PolicyReader
                 return [];
             }
 
-            // The list's own errors are reported above whether or not a caller enumerates the elements.
+            // UNTESTED: the list's own errors are reported above whether or not a caller enumerates the elements.
+            // Every caller enumerates at once, so no test sees the difference, but a caller that checked something first or never enumerated would otherwise lose a WrongType or InvalidValue and accept an invalid document.
+            // Keep these checks outside the iterator when changing this method.
             return Elements(node);
 
             static IEnumerable<Node> Elements(Node node)
