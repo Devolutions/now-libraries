@@ -57,6 +57,14 @@ The accepted policy is the one policy the broker holds and evaluates package req
 
 An operation is one run of a package request that the broker started for an execution request or a bypass request, identified by its `OperationId` ([§operations](#operations)).
 
+<a id="def-manager-process"></a>
+### Manager process
+
+The manager process of an operation is the process the broker launches to run the manager's command for the operation's package request, which may be a command interpreter that runs the manager.
+Where it is a command interpreter, its exit code is the interpreter's, which may differ from the code the manager exited with, and a manager that the interpreter cannot start is not a manager process that cannot be launched ([§operations](#operations)).
+A client therefore cannot tell from `ExitCode` alone which code the manager exited with ([§status](#status)).
+The output of the manager process is what it and the processes it starts write to the standard output and standard error that the broker gives it ([§frame-order](#frame-order)).
+
 <a id="def-bypass-token"></a>
 ### Bypass token
 
@@ -281,8 +289,11 @@ This table gives the value of each key.
 | `UninstallPrevious`     | `{}`                                                                                    |
 | `NoUpgrade`             | `{}`                                                                                    |
 
-An image name, such as `notepad.exe`, is the file name of a process's executable, and the operation stops the processes with that image name as [`taskkill /F /IM`][taskkill] does.
+An image name, such as `notepad.exe`, is the file name of a process's executable, and the operation stops the processes with that image name as [`taskkill /F /IM`][taskkill] does, among the processes in the Windows session that its request's owner ([§def-owner](#def-owner)) ran in when it sent the request only.
+The broker runs that `taskkill` as it runs the operation's other processes, so a request whose `Elevation` is `NonElevated` stops only processes that its user can stop without administrator rights.
+When the request's `Elevation` is `Elevated`, the operation stops only those of them that run as the owner's Windows user, so that a run as administrator stops no other user's process.
 `*` is excluded because `taskkill` reads it as a wildcard, and `?` because no Windows file name contains it.
+The broker stops no process for an image name that contains `\`, `/`, `:`, `"`, `'` or a control character (Unicode general category Cc), because it passes each name to `taskkill` on a command line, and it stops the processes of every other image name, whatever the name's extension; a name it stops no process for is still well-formed.
 
 Every key is well-formed with every manager; which managers accept a key is defined by [CONTRACT.policy.md §reading](CONTRACT.policy.md#reading), and what a value does by that contract's [§reading](CONTRACT.policy.md#reading), [§opt-ins](CONTRACT.policy.md#opt-ins), [§install-location](CONTRACT.policy.md#install-location) and [§managers](CONTRACT.policy.md#managers), and by [§operations](#operations) here.
 
@@ -455,7 +466,7 @@ It is read in the same way, with the `Source.Name` this list gives it, or with n
 - under `Vcpkg`, the request has no `Source.Name`, the broker passes `Package.Id` as it is, so the command uses its triplet, or Vcpkg's default triplet when it has none, and the architecture is unknown;
 - in every other case, the request has no `Source.Name`, and the broker passes no source to the manager, which uses the sources configured for it.
 
-An Install or Update without `Source` whose `Elevation` is `Elevated` is unreadable unless its manager is `Winget` or `Chocolatey`, because a run as administrator uses only sources from machine-wide configuration, and only an administrator can change the sources those two managers are configured with.
+An Install or Update without `Source` whose `Elevation` is `Elevated` is unreadable unless its manager is `Winget` or `Chocolatey`, because a run as administrator uses only sources from machine-wide configuration that only an administrator can change, as the sources that those two managers are configured with are; under `PowerShell` such a run is readable only when its request names `PSGallery` ([CONTRACT.policy.md §manager-powershell](CONTRACT.policy.md#manager-powershell)), which a request without `Source` does not.
 
 <a id="operations"></a>
 ## Operations
@@ -464,7 +475,7 @@ An operation runs these steps in order, skipping a step whose `OptIns` member it
 
 1. it stops the processes of `KillBeforeOperation`;
 2. it runs the `Pre` command of `PrePostCommands`;
-3. it runs the manager process, which carries out the package request;
+3. it runs the manager process ([§def-manager-process](#def-manager-process)), which carries out the package request;
 4. it runs the `Post` command of `PrePostCommands`.
 
 This table is the closed set of operation statuses.
@@ -536,7 +547,7 @@ The broker closes the channel only:
 
 - after sending `FINISH`;
 - when no connection it serves has opened 60 seconds after the operation's status became terminal;
-- when writing a frame has made no progress for 30 seconds;
+- when a frame is not fully written 30 seconds after the broker began writing it;
 - when the client closes its end;
 - when a failure of the broker leaves it unable to tell which process is connected to the pipe: listening on the pipe fails, the identification of a connected process does not complete, or closing a connection it does not serve fails or does not complete;
 - when the broker stops.

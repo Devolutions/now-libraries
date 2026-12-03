@@ -386,6 +386,7 @@ An evaluator given one reports that its input is not well-formed and returns no 
 Each property is the value that the manager's reading ([§managers](#managers)) assigns to the request, which is the value the manager acts on when the broker runs the command, so a change to how the broker builds commands is a change to this contract.
 A manager's reading may leave unknown a property the command fixes, except a scope that the command fixes without a custom parameter, and doing so only resolves that property toward denial ([§applicability](#applicability)).
 That exception holds because such an unknown scope keeps a `NonElevated` request readable when the command acts machine-wide, and makes an `Elevated` request unreadable when the command says that it acts machine-wide.
+It covers a `User` scope as well, so that an Allow rule that selects the `User` scope applies to a `NonElevated` request whose command acts for the user alone.
 A manager's reading may state that the broker makes the command of an `Elevated` request without a `Scope` member machine-wide, as [§manager-winget](#manager-winget) and [§manager-powershell](#manager-powershell) do, so that leaving `Scope` out does not make a run as administrator work for the user alone.
 A value the client sends that the command does not carry has no effect on any property.
 An `OptIns` key makes the request use its opt-in even when the command does not carry what the key asks for, so a decision depends only on the policy and the request, never on what a broker version does with the key.
@@ -511,6 +512,8 @@ An option that takes no value, because its element names other short options or 
 When `Scope` is present, the broker passes `--scope` and `user` for `User` or `machine` for `Machine` as two elements.
 When `Scope` is absent, no custom parameter names the long option `--scope` and `Elevation` is `Elevated`, the broker passes `--scope` and `machine` as two elements; the scope is then `Machine`, and WinGet runs no installer that the package's manifest declares for the user alone.
 When `Scope` is absent, no custom parameter names the long option `--scope` and `Elevation` is `NonElevated`, the broker passes no `--scope` and the scope is unknown.
+When `Scope` is absent and a custom parameter names the long option `--scope`, the broker passes no `--scope` of its own, whatever `Elevation` is, so the scope is read from the custom parameters alone.
+A scope of `User` or `Machine` is the one the command asks WinGet for, not the one an installer acts in: WinGet chooses among a package's installers by the scope that the manifest declares for each, and nothing detects an installer that does not act in the scope its manifest declares.
 
 <a id="manager-scoop"></a>
 #### Scoop
@@ -661,7 +664,17 @@ The broker builds no Chocolatey command, so a request is unreadable, when:
 - it has `OptIns.CustomInstallLocation`, `OptIns.NoUpgrade` or `OptIns.UninstallPrevious`;
 - it is an Uninstall with `OptIns.SkipHashCheck`;
 - its `Package.Id` is longer than 100 bytes, starts with `-` or `.`, contains a character other than ASCII letters, digits, `.`, `-` and `_`, ends with `.config` or `.nupkg` ignoring ASCII case, or is `all` ignoring ASCII case;
-- it is an Install or Update whose `Source.Name` is not a plain source name.
+- it is an Install or Update whose `Source.Name` is not a plain source name or names an alternative source.
+
+A `Source.Name` names an alternative source when it is one of:
+
+- `cygwin`, `python`, `ruby`, `webpi`, `windowsfeature` or `windowsfeatures`, ignoring ASCII case;
+- one or more ASCII digits and nothing else.
+
+Alternative sources are Chocolatey's own term: it takes such a name not as one of its configured sources but as another installer to run in its place, such as pip, gem, the Cygwin setup or DISM, and some Chocolatey versions read a number as one of these names.
+The request's `Manager` does not name that installer, so no rule written for `Chocolatey` describes what runs.
+The rule leaves out an Uninstall, because the broker passes no source to Chocolatey on an Uninstall.
+Some Chocolatey versions also read such a name with spaces around it, a number with a sign before it and several names between commas, and can match letters by more than ASCII case: a `Source.Name` with a space at either end is unreadable under every manager ([§reading](#reading)), and one with a sign, a comma or a character outside ASCII is not a plain source name.
 
 The scope is `Machine` when `Scope` is absent, and a requested architecture of `X64` makes the architecture unknown.
 
@@ -831,7 +844,7 @@ A pattern `*` means a pattern made only of `*` characters.
 | a `CustomParameters` grant with the pattern `*`             | High   | every custom parameter passes                                                                         |
 | a `CustomParameters` grant with other patterns              | Medium | a pattern can match more arguments than its author meant                                              |
 | a grant of `CustomInstallLocation`                          | Medium | an elevated install can place files where other programs load code from                              |
-| a grant of `KillBeforeOperation`                            | Medium | the user can stop any process, including security software                                            |
+| a grant of `KillBeforeOperation`                            | Medium | the user can stop processes in their Windows session, including security software that runs there     |
 | a grant of `UninstallPrevious` or `NoUpgrade`               | Low    | the effect is limited to the package the request names                                                |
 | an `AnySource` trusted source for `Scoop`                   | High   | a manifest URL lets a user install from any address                                                   |
 | an `AnySource` trusted source for another manager           | Medium | every source configured on the machine is trusted, including ones added later                         |
