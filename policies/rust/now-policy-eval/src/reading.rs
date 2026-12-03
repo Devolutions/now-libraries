@@ -282,7 +282,7 @@ fn command_is_built(request: &Request, source: Option<&str>, used: OptInSet, cus
         }
         // Where a case joins a test of `Source.Name` and a test of `Package.Id` with "or", the test of `Package.Id` applies without a source name too.
         Manager::PowerShell | Manager::PowerShell7 => {
-            let elevated_install_or_update = elevated && request.operation != Operation::Uninstall;
+            let elevated_install_or_update = elevated && !uninstall;
             source.is_none_or(is_plain_source_name)
                 && !id.contains(['[', ']'])
                 // PSResourceGet resolves a repository name only through the registrations in the user's profile, which the user's non-elevated processes can change.
@@ -290,7 +290,7 @@ fn command_is_built(request: &Request, source: Option<&str>, used: OptInSet, cus
                 // An elevated PowerShellGet run uses a repository store that only administrators can change and whose only registration is `PSGallery`.
                 && !(manager == Manager::PowerShell
                     && elevated_install_or_update
-                    && !source.is_none_or(|source| source.eq_ignore_ascii_case("PSGallery")))
+                    && source.is_some_and(|source| !source.eq_ignore_ascii_case("PSGallery")))
         }
         Manager::Scoop => {
             !elevated
@@ -982,6 +982,9 @@ fn read_scope(
         }
         // The broker passes `-Scope AllUsers`, which `Uninstall-Module` does not take, and an elevated PowerShell7 Install or Update is unreadable.
         Manager::PowerShell if elevated_without_member && operation != Operation::Uninstall => Some(Scope::Machine),
+        // UNTESTED: an elevated PowerShell7 Install or Update without `Scope` reads as `User`, because the broker passes no `-Scope` to it.
+        // `command_is_built` refuses every such request, so no evaluation shows this scope.
+        // Recheck it if that refusal is ever lifted, because such a run as administrator would then work for the user alone.
         Manager::PowerShell7 if elevated_without_member && operation == Operation::Uninstall => Some(Scope::Machine),
         // The broker passes the scope of `Scope` to `Uninstall-PSResource`, and no scope when `Scope` is absent and the request is not elevated.
         Manager::PowerShell7 if operation == Operation::Uninstall => requested,
