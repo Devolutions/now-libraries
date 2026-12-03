@@ -60,7 +60,7 @@ public enum RiskKind
 }
 
 /// <summary>A risk warning about a valid policy (§risk-guidance).</summary>
-/// <param name="Level">The level of the row, one lower, never below Low, for a grant or an Allow rule whose <c>Select</c> has <c>Elevation: NonElevated</c>.</param>
+/// <param name="Level">The level of the row, one lower, never below Low, for a grant or an Allow rule that cannot select an <c>Elevated</c> request: its <c>Select</c> has <c>Elevation: NonElevated</c> or only <c>User</c> in <c>Scopes</c>, or an <c>Except</c> entry is exactly <c>{"Elevation": "Elevated"}</c>.</param>
 /// <param name="Kind">The row.</param>
 /// <param name="Pointer">The RFC 6901 JSON Pointer to the construct: a grant key, a trusted-source entry, a rule, <c>/Enforcement/AuditMode</c>, or <c>/Metadata/ValidUntil</c> for a missing <c>ValidUntil</c>.</param>
 public readonly record struct RiskWarning(RiskLevel Level, RiskKind Kind, string Pointer);
@@ -168,10 +168,15 @@ public static class RiskGuidance
 
         /// <summary>
         /// Whether the rows of an Allow rule and its grants are one level lower.
-        /// Reading: "the level applies when the rule can select `Elevated` requests, and is one level lower, never below Low, when its `Select` has `Elevation: NonElevated`."
-        /// Only <c>Select</c> lowers the level: a rule that leaves out elevated requests through <c>Except</c> alone keeps the full level, the more cautious answer.
+        /// Reading: "the level applies when the rule can select `Elevated` requests, and is one level lower, never below Low, when its `Select` has `Elevation: NonElevated`, its `Select` has `Scopes` whose every entry is `User`, or one of its `Except` entries has `Elevation: Elevated` and no other key."
         /// </summary>
-        internal static bool LowersRuleRows(Rule rule) => rule.Select.Elevation == Elevation.NonElevated;
+        internal static bool LowersRuleRows(Rule rule)
+            => rule.Select.Elevation == Elevation.NonElevated
+                || (rule.Select.Scopes is { } scopes && scopes.All(static scope => scope == Scope.User))
+                || rule.Except.Contains(ExcludesElevated);
+
+        /// <summary>The <c>Except</c> entry <c>{"Elevation": "Elevated"}</c>, which has no other key.</summary>
+        private static readonly Selection ExcludesElevated = Selection.Empty with { Elevation = Elevation.Elevated };
 
         /// <summary>
         /// The rows an Allow rule's <c>Select</c> matches.

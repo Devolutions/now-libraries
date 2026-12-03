@@ -94,6 +94,8 @@ public sealed class RiskGuidanceTests
         { string.Empty, [new(RiskLevel.High, RiskKind.AllowRuleSelectsEverything, "/Rules/0"), new(RiskLevel.Medium, RiskKind.AllowRuleWithoutPackages, "/Rules/0")] },
         // oracle: contract policies/CONTRACT.policy.md §risk-guidance, row "without Packages" (Medium) lowered by Elevation: NonElevated to Low.
         { """ "Elevation": "NonElevated" """, [new(RiskLevel.Low, RiskKind.AllowRuleWithoutPackages, "/Rules/0")] },
+        // oracle: contract policies/CONTRACT.policy.md §risk-guidance, row "without Packages" (Medium) lowered by Scopes whose every entry is User to Low.
+        { """ "Scopes": ["User"] """, [new(RiskLevel.Low, RiskKind.AllowRuleWithoutPackages, "/Rules/0")] },
         // oracle: contract policies/CONTRACT.policy.md §risk-guidance, row "without Packages" (Medium) is not met by a rule with Packages.
         { """ "Packages": ["a"] """, [] },
     };
@@ -126,13 +128,33 @@ public sealed class RiskGuidanceTests
         Assert.Equal(expected, Warnings(Document(AllowRule(Reviewed, "\"CustomParameters\": { " + grant + " }"))));
     }
 
-    // oracle: mutant the reading RiskGuidance.Readings.LowersRuleRows, under which only Select lowers a level; the contract lowers it "when its Select has Elevation: NonElevated" and does not say what an Except on Elevation does.
-    [Fact]
-    public void ExceptOnElevationDoesNotLowerTheLevel()
+    public static TheoryData<string, string, string, RiskLevel> ElevationNarrowings => new()
     {
-        string rule = AllowRule(Reviewed, """ "PrePostCommands": {} """, extra: """ "Except": [{"Elevation": "Elevated"}], """);
+        // oracle: contract policies/CONTRACT.policy.md §risk-guidance, "one level lower ... when ... its Select has Scopes whose every entry is User"; a High grant row becomes Medium.
+        { "Select Scopes User lowers", """ "Packages": ["a"], "Scopes": ["User"] """, string.Empty, RiskLevel.Medium },
+        // oracle: contract policies/CONTRACT.policy.md §risk-guidance, same sentence, "every entry"; Machine among the scopes keeps the level.
+        { "Select Scopes User and Machine keeps the level", """ "Packages": ["a"], "Scopes": ["User", "Machine"] """, string.Empty, RiskLevel.High },
+        // oracle: contract policies/CONTRACT.policy.md §risk-guidance, same sentence; Scopes Machine keeps the level.
+        { "Select Scopes Machine keeps the level", """ "Packages": ["a"], "Scopes": ["Machine"] """, string.Empty, RiskLevel.High },
+        // oracle: contract policies/CONTRACT.policy.md §risk-guidance, "one of its Except entries has Elevation: Elevated and no other key"; a High grant row becomes Medium.
+        { "Except Elevated alone lowers", Reviewed, """ "Except": [{"Elevation": "Elevated"}], """, RiskLevel.Medium },
+        // oracle: contract policies/CONTRACT.policy.md §risk-guidance, same sentence, "one of its Except entries"; another entry beside it does not matter.
+        { "Except Elevated beside another entry lowers", Reviewed, """ "Except": [{"Packages": ["b"]}, {"Elevation": "Elevated"}], """, RiskLevel.Medium },
+        // oracle: contract policies/CONTRACT.policy.md §risk-guidance, same sentence, "and no other key"; an entry with another key keeps the level.
+        { "Except Elevated with another key keeps the level", Reviewed, """ "Except": [{"Elevation": "Elevated", "Packages": ["b"]}], """, RiskLevel.High },
+        // oracle: contract policies/CONTRACT.policy.md §risk-guidance, same sentence; an entry excluding NonElevated keeps the level.
+        { "Except NonElevated keeps the level", Reviewed, """ "Except": [{"Elevation": "NonElevated"}], """, RiskLevel.High },
+    };
 
-        Assert.Equal([new RiskWarning(RiskLevel.High, RiskKind.GrantPrePostCommands, "/Rules/0/Grants/PrePostCommands")], Warnings(Document(rule)));
+    // oracle: mutant a wrong RiskKind or pointer in a warning; the contract states the level of each row, and the kind and pointer are the RiskKind and RiskWarning.Pointer documentation's.
+    [Theory]
+    [MemberData(nameof(ElevationNarrowings))]
+    public void RuleThatCannotSelectElevatedRequestsLowersItsRows(string label, string select, string except, RiskLevel expected)
+    {
+        _ = label;
+        string rule = AllowRule(select, """ "PrePostCommands": {} """, extra: except);
+
+        Assert.Equal([new RiskWarning(expected, RiskKind.GrantPrePostCommands, "/Rules/0/Grants/PrePostCommands")], Warnings(Document(rule)));
     }
 
     // oracle: mutant the reading RiskGuidance.Readings.RuleWarns, under which a disabled rule matches the same rows at the same level; the contract does not say whether a disabled rule warns.
