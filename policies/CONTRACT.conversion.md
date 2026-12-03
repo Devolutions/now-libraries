@@ -443,7 +443,7 @@ The `Version` of a rule has no 2.x form when one of these holds:
 - it has an `Exact` and no entry of the `Exact` is kept.
 
 An Allow rule whose `Version` has no 2.x form is omitted ([§omitted-rules](#omitted-rules)).
-A Deny rule whose `Version` has no 2.x form is not omitted, and its operations still exclude `Uninstall` ([§converted-operations](#converted-operations)).
+A Deny rule whose `Version` has no 2.x form is not omitted for that reason, and its operations still exclude `Uninstall` ([§converted-operations](#converted-operations)), so it is omitted when no operation is left ([§omitted-rules](#omitted-rules)).
 
 The `Version` of a Deny rule names no version when it has no 2.x form.
 Such a `Version` matches no request whose version is a version, so the rule can match only a request whose version is unknown or is not a version ([§version-meaning](#version-meaning)): a `Range` of this kind matches no version, and a request version that equals an `Exact` entry of this kind ignoring case is not a version.
@@ -661,6 +661,7 @@ When the result is a refusal, the broker holds no accepted policy, and its polic
 ## Properties
 
 These properties follow from the rules above, so an implementation that breaks one breaks a rule.
+[§validity](#validity) also states what an editor does when it saves a converted document, which no rule above states.
 
 <a id="faithfulness"></a>
 ### Faithfulness
