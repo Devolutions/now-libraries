@@ -11,7 +11,8 @@ It also reads bypass requests, as `policies/CONTRACT.wire.md` specifies.
   `Request::is_well_formed` and `Request::is_well_formed_bypass` tell whether it is a well-formed package or bypass request.
 - `evaluate` decides one request against a policy at an evaluation time, a `Timestamp`, and returns the `Decision` with its outcome, check, rules, opt-ins and audit flag.
   It returns `BadRequest`, an error with no decision, for a request that is not well-formed.
-- `read_bypass` reads a bypass request, with or without a source, and returns whether the broker can run it and with which source.
+- `read_bypass` reads a bypass request, with or without a source, and returns whether it is readable and which source its command uses.
+  The caller decides `BypassTokenRejected` and `ProtectedPackage`, which take precedence over the reading.
 - `eq_ignore_case` compares text ignoring case as the contract does, and `Version` reads a version and tells whether it is a pre-release under a manager.
 
 The crate has no dependency on the format 1.x crates, so removing format 1.x support leaves it untouched.

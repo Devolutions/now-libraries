@@ -1,8 +1,9 @@
 //! Reading bypass requests, which may leave the choice of source to the manager.
 
 use now_policy_eval::{
-    Architecture, BadRequest, BypassReading, Elevation, KillBeforeOperation, Manager, Operation, Request, Scope,
-    Source, read_bypass,
+    Architecture, BadRequest, BypassReading, CustomInstallLocation, CustomParameters, Elevation, InstallerArguments,
+    InstallerArgumentsMode, KillBeforeOperation, Manager, Operation, PrePostCommands, Request, Scope, Source,
+    read_bypass,
 };
 use rstest::rstest;
 
@@ -229,6 +230,12 @@ fn bypass_request_may_ask_for_no_upgrade() {
 // oracle: contract policies/CONTRACT.wire.md §bypass
 #[case::uninstall_with_source(request("Uninstall", "Winget", "winget", "Contoso.Tool"))]
 #[case::interactive(with(without_source("Install", "Winget", "Contoso.Tool"), |r| r.opt_ins.interactive = true))]
+#[case::skip_hash_check(with(without_source("Install", "Winget", "Contoso.Tool"), |r| r.opt_ins.skip_hash_check = true))]
+#[case::custom_install_location(with(without_source("Install", "Winget", "Contoso.Tool"), |r| r.opt_ins.custom_install_location = Some(CustomInstallLocation { path: r"C:\Tools".to_owned() })))]
+#[case::custom_parameters(with(without_source("Install", "Winget", "Contoso.Tool"), |r| r.opt_ins.custom_parameters = Some(CustomParameters { values: vec!["--silent".to_owned()] })))]
+#[case::installer_arguments(with(without_source("Install", "Winget", "Contoso.Tool"), |r| r.opt_ins.installer_arguments = Some(InstallerArguments { arguments: "/quiet".to_owned(), mode: InstallerArgumentsMode::Append })))]
+#[case::pre_post_commands(with(without_source("Install", "Winget", "Contoso.Tool"), |r| r.opt_ins.pre_post_commands = Some(PrePostCommands { pre: Some("echo".to_owned()), post: None })))]
+#[case::uninstall_previous(with(without_source("Install", "Winget", "Contoso.Tool"), |r| r.opt_ins.uninstall_previous = true))]
 #[case::kill_before_operation(with(without_source("Install", "Winget", "Contoso.Tool"), |r| r.opt_ins.kill_before_operation = Some(KillBeforeOperation { processes: vec!["tool.exe".to_owned()] })))]
 #[case::architecture(with(without_source("Install", "Winget", "Contoso.Tool"), |r| r.package.architecture = Some(Architecture::X64)))]
 // oracle: contract policies/CONTRACT.wire.md §bypass
