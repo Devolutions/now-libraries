@@ -120,3 +120,4 @@ A `<difference>` or a `<reason>` is `{ "code": "<code>", "pointer": "<JSON Point
 
 A runner compares a converted document with the expected one as JSON values, as the conversion contract's §result defines: object keys in any order, list entries in the same order, strings by code point and numbers by value.
 A runner first checks that the expected document is a valid 2.x policy document and fails the case otherwise; no case has a converted document larger than the size limit.
+A runner that runs a converter also has the implementation write its converted document as it writes a policy file, reads that text as a 2.x policy document, and fails the case when that text has an error (the conversion contract's §validity), because a text can equal the expected document as a JSON value and still be invalid, as one whose `Revision` is written `1.0` is.

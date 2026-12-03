@@ -59,12 +59,11 @@ const KINDS: [Kind; 3] = [
 /// The difference codes of [§differences].
 ///
 /// [§differences]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.conversion.md#differences
-const DIFFERENCE_CODES: [&str; 13] = [
+const DIFFERENCE_CODES: [&str; 12] = [
     "RequiredOptIn",
     "AbsentOptIn",
     "OptInConjunction",
     "VersionOnUninstall",
-    "SeveralExactVersions",
     "UnsupportedVersion",
     "EmptyVersionRange",
     "SourceOnUninstall",
@@ -331,15 +330,15 @@ fn run_conversion_case(_file: &RawObject, case: &RawObject) -> Result<(), String
     }
 }
 
-/// Reads a list of differences, and fails when one repeats or has a code outside `known`.
-fn check_codes(list: &Value, known: &[&str]) -> Result<BTreeSet<(String, String)>, String> {
+/// Fails when a list of differences repeats one or has a code outside `known`.
+fn check_codes(list: &Value, known: &[&str]) -> Result<(), String> {
     let pairs = parse_errors(list)?;
     if pairs.len() != list.as_array().map_or(0, Vec::len) {
         return Err("a pair of code and pointer is listed twice".to_owned());
     }
     match pairs.iter().find(|(code, _)| !known.contains(&code.as_str())) {
         Some((code, _)) => Err(format!("unknown code `{code}`")),
-        None => Ok(pairs),
+        None => Ok(()),
     }
 }
 
@@ -729,6 +728,8 @@ fn request_that_is_not_well_formed_is_reported_not_denied() {
     r#"{"refused": [{"code": "InvalidDocument", "pointer": ""}], "differences": []}"#,
     "`expect` is not one of"
 )]
+// oracle: suite policies/test-data/policy-conformance/README.md "Conversion cases"
+#[case::converted_without_differences(r#"{"converted": POLICY}"#, "`expect` is not one of")]
 // oracle: contract policies/CONTRACT.conversion.md §reasons
 #[case::unknown_reason_code(
     r#"{"refused": [{"code": "PreReleaseSetting", "pointer": ""}]}"#,
