@@ -667,12 +667,13 @@ fn read_winget_parameters(operation: Operation, parameters: &[String]) -> Result
 
 /// Returns whether the WinGet custom parameter after `element` is uncertain, given the options `element` names, `None` for each that the table does not list for the request's operation, and whether `element` is uncertain itself ([§manager-winget]).
 ///
-/// WinGet gives an option that takes a value, but that the table does not list with one, the next element whatever that element is, so that element may be a value or an element of its own.
+/// WinGet gives an option that the table does not list, and that takes a value, the next element whatever that element is, so that element may be a value or an element of its own.
+/// An option the table lists without a value is a flag on that operation, which never takes the next element.
 ///
 /// [§manager-winget]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#manager-winget
 fn makes_next_element_uncertain(element: &str, named: &[Option<WingetOption>], uncertain: bool) -> bool {
     match named {
-        [option] => !element.contains('=') && (uncertain || option.is_none_or(|option| !option.takes_value())),
+        [option] => !element.contains('=') && (uncertain || option.is_none()),
         _ => false,
     }
 }
