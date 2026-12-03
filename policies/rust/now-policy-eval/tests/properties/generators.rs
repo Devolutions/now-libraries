@@ -356,7 +356,7 @@ pub(crate) fn request() -> impl Strategy<Value = Request> {
         )
 }
 
-/// Elevated requests through every manager, with the source names that their readings name and custom parameters that set a scope, so that many are readable and their scopes vary.
+/// Elevated requests through every manager, with the source names that their readings name and custom parameters that set a scope, so that many are readable and their scope comes from `Scope`, the manager's default or a custom parameter.
 pub(crate) fn elevated_request() -> impl Strategy<Value = Request> {
     (
         select(Manager::ALL),
@@ -371,7 +371,7 @@ pub(crate) fn elevated_request() -> impl Strategy<Value = Request> {
                 name: source.to_owned(),
             });
             request.package.id = "git".to_owned();
-            // An Install or Update without a version is unreadable, and so is an Uninstall with one under some managers.
+            // An Install or Update without a concrete version is denied as missing its version, and an Uninstall with one is unreadable under some managers.
             if operation != Operation::Uninstall {
                 request.package.version = Some("1.0.0".to_owned());
             }

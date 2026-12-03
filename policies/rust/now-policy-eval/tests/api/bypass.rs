@@ -2,7 +2,7 @@
 
 use now_policy_eval::{
     Architecture, BadRequest, BypassReading, CustomInstallLocation, CustomParameters, InstallerArguments,
-    InstallerArgumentsMode, KillBeforeOperation, Manager, Operation, PrePostCommands, Request, Scope, read_bypass,
+    InstallerArgumentsMode, KillBeforeOperation, Operation, PrePostCommands, Request, Scope, read_bypass,
 };
 use rstest::rstest;
 
@@ -119,12 +119,11 @@ fn bypass_request_without_source_leaves_the_source_to_the_manager(#[case] subjec
 
 #[rstest]
 // oracle: contract policies/CONTRACT.wire.md §bypass-reading
-// These managers read an elevated request with `Source` and `Scope` `Machine`, so the rule on elevated requests without `Source` alone decides.
-fn bypass_install_or_update_without_source_that_runs_elevated_is_unreadable(
+// PowerShell reads an elevated request with `Source` `PSGallery` and `Scope` `Machine`, and its test of `Source.Name` does not apply without one, so the rule on elevated requests without `Source` alone decides.
+fn bypass_powershell_install_or_update_without_source_that_runs_elevated_is_unreadable(
     #[values(Operation::Install, Operation::Update)] operation: Operation,
-    #[values(Manager::PowerShell, Manager::PowerShell7)] manager: Manager,
 ) {
-    let mut subject = elevated(without_source(operation.as_str(), manager.as_str(), "Contoso.Tool"));
+    let mut subject = elevated(without_source(operation.as_str(), "PowerShell", "Contoso.Tool"));
     subject.scope = Some(Scope::Machine);
     assert_eq!(read_bypass(&subject), UNREADABLE);
 }

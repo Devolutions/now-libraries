@@ -317,7 +317,7 @@ type JsonObject = serde_json::Map<String, Value>;
 
 /// Reads the suite's request object into a [`Request`] as the README defines it.
 ///
-/// A request that is not well-formed fails the case: an unknown or missing member, a value outside its domain, or `Scope` `Machine` with `Elevation` `NonElevated`.
+/// A request that is not well-formed fails the case: an unknown or missing member, a value outside its domain, `Scope` `Machine` with `Elevation` `NonElevated`, or `Scope` `User` with `Elevation` `Elevated`.
 fn read_request(value: &Value) -> Result<Request, String> {
     let object = fields(
         value,

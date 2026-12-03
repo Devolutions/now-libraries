@@ -151,6 +151,7 @@ proptest! {
         time in generators::time(),
     ) {
         // oracle: intent policies/INTENT.wire.md §targeting
+        // oracle: contract policies/CONTRACT.policy.md §reading
         // A run as administrator never works for the user alone, so an Allow rule that selects only the scope `Machine` applies to every elevated request that a catch-all Allow rule allows.
         if decide(&allow_all_selecting(""), &request, time).check == Check::AllowRules {
             let machine_only = decide(&allow_all_selecting(r#""Scopes":["Machine"]"#), &request, time);
