@@ -5557,7 +5557,7 @@
     {
       "name": "read-scoop-manifest-port-at-end",
       "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
-      "note": "With no '/' after '://', the host part runs to the end of the text, 'example.test:443', which contains ':'. Control: read-scoop-manifest-no-path.",
+      "note": "With no '/' after '://', the host part runs to the end of the text, 'example.test:443', which contains ':', and no '/' follows the host part either, so two rules each make it unreadable (§manager-scoop). It has the same decision as read-scoop-manifest-port, whose path follows the port, so it cannot show the host part running to the end of the text: the rule on an absent path makes every such request unreadable.",
       "request": {
         "Operation": "Install",
         "Manager": "Scoop",
@@ -5580,7 +5580,7 @@
     {
       "name": "read-scoop-manifest-no-path",
       "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
-      "note": "An https:// manifest URL without a path, equal to Package.Id, whose host part is not empty and has no ':' or trailing '.', is readable. Control of read-scoop-manifest-port-at-end.",
+      "note": "No '/' follows the host part 'example.test', which is not empty and has no ':' or trailing '.', so the request is unreadable: the rules of URLs read an absent path as the path '/', which another text of the same URL spells (§manager-scoop). Controls: read-scoop-manifest-slash-only-https, which has '/' alone after the host, and read-scoop-manifest-id-without-at, which has a manifest path.",
       "request": {
         "Operation": "Install",
         "Manager": "Scoop",
@@ -5589,6 +5589,183 @@
         },
         "Package": {
           "Id": "https://example.test"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-slash-only-https",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "'/' alone follows the host part 'example.test', and no segment after it ends with '.', so the request is readable (§manager-scoop). Differs from read-scoop-manifest-no-path in the final '/' only.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "https://example.test/"
+        },
+        "Package": {
+          "Id": "https://example.test/"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-no-path-http",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "No '/' follows the host part 'example.test' of an http:// URL, so the request is unreadable (§manager-scoop). Controls: read-scoop-manifest-slash-only-http, which has '/' alone after the host, and read-scoop-manifest-path-http, which has a manifest path.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "http://example.test"
+        },
+        "Package": {
+          "Id": "http://example.test"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-slash-only-http",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "'/' alone follows the host part, so the request is readable (§manager-scoop). Differs from read-scoop-manifest-no-path-http in the final '/' only.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "http://example.test/"
+        },
+        "Package": {
+          "Id": "http://example.test/"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-path-http",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "A manifest path follows the host part and no segment ends with '.', so the request is readable (§manager-scoop). Differs from read-scoop-manifest-no-path-http in the path '/app.json' only.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "http://example.test/app.json"
+        },
+        "Package": {
+          "Id": "http://example.test/app.json"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-no-path-scheme-upper",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "'HTTPS://' starts Package.Id ignoring ASCII case, and no '/' follows the host part 'EXAMPLE.TEST', so the request is unreadable (§manager-scoop). Controls: read-scoop-manifest-slash-only-scheme-upper, which has '/' alone after the host, and read-scoop-manifest-path-scheme-upper, which has a manifest path.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "HTTPS://EXAMPLE.TEST"
+        },
+        "Package": {
+          "Id": "HTTPS://EXAMPLE.TEST"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-slash-only-scheme-upper",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "'/' alone follows the host part, so the request is readable (§manager-scoop). Differs from read-scoop-manifest-no-path-scheme-upper in the final '/' only.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "HTTPS://EXAMPLE.TEST/"
+        },
+        "Package": {
+          "Id": "HTTPS://EXAMPLE.TEST/"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-path-scheme-upper",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "A manifest path follows the host part and no segment ends with '.', so the request is readable (§manager-scoop). Differs from read-scoop-manifest-no-path-scheme-upper in the path '/app.json' only.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "HTTPS://EXAMPLE.TEST/app.json"
+        },
+        "Package": {
+          "Id": "HTTPS://EXAMPLE.TEST/app.json"
         },
         "Elevation": "NonElevated"
       },
@@ -5845,7 +6022,7 @@
     {
       "name": "read-scoop-manifest-host-numeric-no-path",
       "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
-      "note": "With no '/' after the host part, the host part runs to the end of the text, '10.0.0.5', whose last label starts with an ASCII digit, so the request is unreadable. Control: read-scoop-manifest-no-path.",
+      "note": "With no '/' after the host part, the host part runs to the end of the text, '10.0.0.5', whose last label starts with an ASCII digit, and no '/' follows it either, so two rules each make it unreadable (§manager-scoop). It has the same decision as read-scoop-manifest-host-numeric-ipv4, whose path follows the host, so it cannot show the host part running to the end of the text.",
       "request": {
         "Operation": "Install",
         "Manager": "Scoop",
