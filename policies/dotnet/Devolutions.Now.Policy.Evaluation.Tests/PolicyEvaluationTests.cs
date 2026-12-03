@@ -262,39 +262,41 @@ public sealed class PolicyEvaluationTests
         Assert.Equal(ruleIds, decision.Rules.Select(static rule => rule.Id));
     }
 
-    public static TheoryData<string, PackageRequest, string, Check, Check> PackagePatternCases => new()
+    private static readonly Dictionary<string, (PackageRequest, string, Check, Check)> PackagePatternRows = new()
     {
         // oracle: contract policies/CONTRACT.policy.md §manager-winget
-        { "Winget keeps case so a case difference is unknown", Req("Install", "Winget", "winget", "Contoso.Tool", "1.0"), "CONTOSO.*", Check.DefaultDeny, Check.DenyRule },
-        { "Winget keeps case", Req("Install", "Winget", "winget", "Contoso.Tool", "1.0"), "Contoso.*", Check.AllowRules, Check.DenyRule },
+        { "Winget keeps case so a case difference is unknown", (Req("Install", "Winget", "winget", "Contoso.Tool", "1.0"), "CONTOSO.*", Check.DefaultDeny, Check.DenyRule) },
+        { "Winget keeps case", (Req("Install", "Winget", "winget", "Contoso.Tool", "1.0"), "Contoso.*", Check.AllowRules, Check.DenyRule) },
         // oracle: contract policies/CONTRACT.policy.md §package-identity
-        { "Npm keeps case", Req("Install", "Npm", "npm", "React", "18.2.0"), "React", Check.AllowRules, Check.DenyRule },
-        { "Npm case difference is unknown", Req("Install", "Npm", "npm", "react", "18.2.0"), "React", Check.DefaultDeny, Check.DenyRule },
+        { "Npm keeps case", (Req("Install", "Npm", "npm", "React", "18.2.0"), "React", Check.AllowRules, Check.DenyRule) },
+        { "Npm case difference is unknown", (Req("Install", "Npm", "npm", "react", "18.2.0"), "React", Check.DefaultDeny, Check.DenyRule) },
         // oracle: contract policies/CONTRACT.policy.md §manager-bun
-        { "Bun keeps case", Req("Install", "Bun", "Bun", "React", "18.2.0"), "React", Check.AllowRules, Check.DenyRule },
-        { "Bun case difference is unknown", Req("Install", "Bun", "Bun", "react", "18.2.0"), "React", Check.DefaultDeny, Check.DenyRule },
-        { "Bun scoped name keeps case", Req("Install", "Bun", "Bun", "@Contoso/Ui", "1.0.0"), "@Contoso/Ui", Check.AllowRules, Check.DenyRule },
+        { "Bun keeps case", (Req("Install", "Bun", "Bun", "React", "18.2.0"), "React", Check.AllowRules, Check.DenyRule) },
+        { "Bun case difference is unknown", (Req("Install", "Bun", "Bun", "react", "18.2.0"), "React", Check.DefaultDeny, Check.DenyRule) },
+        { "Bun scoped name keeps case", (Req("Install", "Bun", "Bun", "@Contoso/Ui", "1.0.0"), "@Contoso/Ui", Check.AllowRules, Check.DenyRule) },
         // oracle: contract policies/CONTRACT.policy.md §package-identity
-        { "Npm alias with a name matched only ignoring case", Req("Install", "Npm", "npm", "my-react:React", "18.2.0"), "react", Check.DefaultDeny, Check.DenyRule },
-        { "Npm alias with no name matched", Req("Install", "Npm", "npm", "my-react:React", "18.2.0"), "vue", Check.DefaultDeny, Check.AllowRules },
-        { "Npm alias partly covered", Req("Install", "Npm", "npm", "my-react:react", "18.2.0"), "react", Check.DefaultDeny, Check.DenyRule },
-        { "Npm alias not covered", Req("Install", "Npm", "npm", "my-react:react", "18.2.0"), "vue", Check.DefaultDeny, Check.AllowRules },
-        { "Npm scoped alias target", Req("Install", "Npm", "npm", "ui:@contoso/ui", "1.0.0"), "*ui", Check.AllowRules, Check.DenyRule },
-        { "Pip runs of separators", Req("Install", "Pip", "pip", "Foo__Bar.baz", "1.0"), "foo-bar_BAZ", Check.AllowRules, Check.DenyRule },
-        { "Pip pattern segments are canonical", Req("Install", "Pip", "pip", "zope.interface", "1.0"), "Zope_*", Check.AllowRules, Check.DenyRule },
-        { "Cargo underscore is dash", Req("Install", "Cargo", "crates.io", "Serde_JSON", "1.0.0"), "serde-json", Check.AllowRules, Check.DenyRule },
-        { "Vcpkg port", Req("Install", "Vcpkg", "x64-windows", "zlib[core,bzip2]:x64-windows"), "zlib", Check.AllowRules, Check.DenyRule },
-        { "Vcpkg update names its port", Req("Update", "Vcpkg", "x64-windows", "zlib[core]:x64-windows"), "zlib", Check.AllowRules, Check.DenyRule },
-        { "Vcpkg uninstall names its port", Req("Uninstall", "Vcpkg", "x64-windows", "zlib"), "zlib", Check.AllowRules, Check.DenyRule },
-        { "Vcpkg update of another port", Req("Update", "Vcpkg", "x64-windows", "zlib"), "openssl", Check.DefaultDeny, Check.AllowRules },
-        { "non-ASCII case difference is unknown", Req("Install", "Winget", "winget", "Contoso.Tool", "1.0"), "contoſo.*", Check.DefaultDeny, Check.DenyRule },
+        { "Npm alias with a name matched only ignoring case", (Req("Install", "Npm", "npm", "my-react:React", "18.2.0"), "react", Check.DefaultDeny, Check.DenyRule) },
+        { "Npm alias with no name matched", (Req("Install", "Npm", "npm", "my-react:React", "18.2.0"), "vue", Check.DefaultDeny, Check.AllowRules) },
+        { "Npm alias partly covered", (Req("Install", "Npm", "npm", "my-react:react", "18.2.0"), "react", Check.DefaultDeny, Check.DenyRule) },
+        { "Npm alias not covered", (Req("Install", "Npm", "npm", "my-react:react", "18.2.0"), "vue", Check.DefaultDeny, Check.AllowRules) },
+        { "Npm scoped alias target", (Req("Install", "Npm", "npm", "ui:@contoso/ui", "1.0.0"), "*ui", Check.AllowRules, Check.DenyRule) },
+        { "Pip runs of separators", (Req("Install", "Pip", "pip", "Foo__Bar.baz", "1.0"), "foo-bar_BAZ", Check.AllowRules, Check.DenyRule) },
+        { "Pip pattern segments are canonical", (Req("Install", "Pip", "pip", "zope.interface", "1.0"), "Zope_*", Check.AllowRules, Check.DenyRule) },
+        { "Cargo underscore is dash", (Req("Install", "Cargo", "crates.io", "Serde_JSON", "1.0.0"), "serde-json", Check.AllowRules, Check.DenyRule) },
+        { "Vcpkg port", (Req("Install", "Vcpkg", "x64-windows", "zlib[core,bzip2]:x64-windows"), "zlib", Check.AllowRules, Check.DenyRule) },
+        { "Vcpkg update names its port", (Req("Update", "Vcpkg", "x64-windows", "zlib[core]:x64-windows"), "zlib", Check.AllowRules, Check.DenyRule) },
+        { "Vcpkg uninstall names its port", (Req("Uninstall", "Vcpkg", "x64-windows", "zlib"), "zlib", Check.AllowRules, Check.DenyRule) },
+        { "Vcpkg update of another port", (Req("Update", "Vcpkg", "x64-windows", "zlib"), "openssl", Check.DefaultDeny, Check.AllowRules) },
+        { "non-ASCII case difference is unknown", (Req("Install", "Winget", "winget", "Contoso.Tool", "1.0"), "contoſo.*", Check.DefaultDeny, Check.DenyRule) },
     };
+
+    public static TheoryData<string> PackagePatternCases => RequestFixtures.Labels(PackagePatternRows);
 
     [Theory]
     [MemberData(nameof(PackagePatternCases))]
-    public void PackagePatterns(string label, PackageRequest request, string pattern, Check allowCheck, Check denyCheck)
+    public void PackagePatterns(string label)
     {
-        _ = label;
+        (PackageRequest request, string pattern, Check allowCheck, Check denyCheck) = PackagePatternRows[label];
 
         string allow = """[{"Id":"a","Decision":"Allow","Select":{"Packages":["PATTERN"]}}]""".Replace("PATTERN", pattern, StringComparison.Ordinal);
         string deny = """[{"Id":"all","Decision":"Allow","Select":{}},{"Id":"d","Decision":"Deny","Select":{"Packages":["PATTERN"]}}]""".Replace("PATTERN", pattern, StringComparison.Ordinal);
