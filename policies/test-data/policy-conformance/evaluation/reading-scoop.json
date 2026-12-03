@@ -5657,7 +5657,7 @@
     {
       "name": "read-scoop-manifest-host-trailing-dot",
       "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
-      "note": "The host part 'example.test.' ends with '.', so the request is unreadable. Control: read-scoop-manifest-id-without-at; near miss: read-scoop-manifest-segment-trailing-dot.",
+      "note": "The host part 'example.test.' ends with '.', so the request is unreadable. Control: read-scoop-manifest-id-without-at; compare read-scoop-manifest-segment-trailing-dot, whose segment after the host part ends with '.'.",
       "request": {
         "Operation": "Install",
         "Manager": "Scoop",
@@ -5680,7 +5680,7 @@
     {
       "name": "read-scoop-manifest-segment-trailing-dot",
       "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
-      "note": "Only the host part may not end with '.', and the segment 'v1.' after it is neither '.' nor '..', so the request stays readable. Near miss of read-scoop-manifest-host-trailing-dot.",
+      "note": "The segment 'v1.' after the host part ends with '.', so the request is unreadable (§manager-scoop); the text itself does not end with '.', so no other rule applies. Control: read-scoop-manifest-segment-dot-inside, which differs in the character after the '.'; compare read-scoop-manifest-host-trailing-dot, whose host part ends with '.'.",
       "request": {
         "Operation": "Install",
         "Manager": "Scoop",
@@ -5693,13 +5693,9 @@
         "Elevation": "NonElevated"
       },
       "expect": {
-        "outcome": "Allow",
-        "check": "AllowRules",
-        "rules": [
-          {
-            "id": "allow-all"
-          }
-        ],
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
         "optIns": [],
         "audited": false
       }
@@ -5707,7 +5703,7 @@
     {
       "name": "read-scoop-manifest-host-double-dot",
       "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
-      "note": "The host part 'example..test' is not empty and has no ':' or trailing '.', and the text contains no '...', so the request stays readable: the dot-segment rule names only segments after the host part. Near miss of read-scoop-manifest-segment-dot-dot.",
+      "note": "The host part 'example..test' is not empty and has no ':' or trailing '.', and the text contains no '...', so the request stays readable: the segment rule names only segments after the host part, and 'example..test' is the host part. Near miss of read-scoop-manifest-segment-dot-dot.",
       "request": {
         "Operation": "Install",
         "Manager": "Scoop",
@@ -5980,7 +5976,7 @@
     {
       "name": "read-scoop-manifest-host-after-first-scheme",
       "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
-      "note": "The host part is the text after the first '://' and before the next '/', 'example.test'; the later 'https://10.0.0.5' is in segments after it, none of them '.' or '..', so the request stays readable. Near miss of read-scoop-manifest-host-numeric-ipv4.",
+      "note": "The host part is the text after the first '://' and before the next '/', 'example.test'; the later 'https://10.0.0.5' is in segments after it, none of them ending with '.', so the request stays readable. Near miss of read-scoop-manifest-host-numeric-ipv4.",
       "request": {
         "Operation": "Install",
         "Manager": "Scoop",
@@ -6007,7 +6003,7 @@
     {
       "name": "read-scoop-manifest-segment-dot",
       "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
-      "note": "The segment '.' after the host part makes the request unreadable. Control: read-scoop-manifest-id-without-at; near miss: read-scoop-manifest-segment-dot-prefix.",
+      "note": "The segment '.' after the host part ends with '.', so the request is unreadable (§manager-scoop). Control: read-scoop-manifest-id-without-at; near miss: read-scoop-manifest-segment-dot-prefix.",
       "request": {
         "Operation": "Install",
         "Manager": "Scoop",
@@ -6030,7 +6026,7 @@
     {
       "name": "read-scoop-manifest-segment-dot-dot",
       "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
-      "note": "The segment '..' after the host part makes the request unreadable. Control: read-scoop-manifest-id-without-at; near miss: read-scoop-manifest-segment-dots-inside.",
+      "note": "The segment '..' after the host part ends with '.', so the request is unreadable (§manager-scoop). Control: read-scoop-manifest-id-without-at; near miss: read-scoop-manifest-segment-dots-inside.",
       "request": {
         "Operation": "Install",
         "Manager": "Scoop",
@@ -6053,7 +6049,7 @@
     {
       "name": "read-scoop-manifest-segment-dot-prefix",
       "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
-      "note": "The segment '.x' starts with '.' but is neither '.' nor '..', so the request stays readable. Near miss of read-scoop-manifest-segment-dot.",
+      "note": "The segment '.x' starts with '.' but does not end with '.', so the request stays readable. Near miss of read-scoop-manifest-segment-dot.",
       "request": {
         "Operation": "Install",
         "Manager": "Scoop",
@@ -6080,7 +6076,7 @@
     {
       "name": "read-scoop-manifest-segment-dots-inside",
       "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
-      "note": "The segment 'x..y' contains '..' but is not '..', and the text contains no '...', so the request stays readable. Near miss of read-scoop-manifest-segment-dot-dot.",
+      "note": "The segment 'x..y' contains '..' but does not end with '.', and the text contains no '...', so the request stays readable. Near miss of read-scoop-manifest-segment-dot-dot.",
       "request": {
         "Operation": "Install",
         "Manager": "Scoop",
@@ -7635,6 +7631,183 @@
             ]
           }
         }
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-segment-dot-inside",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "The segment 'v1.2' after the host part contains a '.' but does not end with it, so the request is readable (§manager-scoop): it is a manifest URL equal to Package.Id, with no '@', '%', '#', or host part spelling the section lists. Control for read-scoop-manifest-segment-trailing-dot.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "https://example.test/v1.2/app.json"
+        },
+        "Package": {
+          "Id": "https://example.test/v1.2/app.json"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-segment-trailing-dot-last",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "The last segment 'app.json.' ends with '.', so the request is unreadable (§manager-scoop). A request whose Package.Id ends with '.' is unreadable too, so this case does not isolate the segment rule; read-scoop-manifest-segment-trailing-dot-before-slash does. Control: read-scoop-manifest-id-without-at.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "https://example.test/app.json."
+        },
+        "Package": {
+          "Id": "https://example.test/app.json."
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-trailing-slash",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "The text ends with '/', and no segment after the host part ends with '.', so the request is readable (§manager-scoop). Control for read-scoop-manifest-segment-trailing-dot-before-slash.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "https://example.test/a/"
+        },
+        "Package": {
+          "Id": "https://example.test/a/"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-segment-trailing-dot-before-slash",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "The segment 'a.' ends with '.', so the request is unreadable (§manager-scoop); the text ends with '/', so the rule on Package.Id and Source.Name that end with '.' does not apply. Control: read-scoop-manifest-trailing-slash.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "https://example.test/a./"
+        },
+        "Package": {
+          "Id": "https://example.test/a./"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-segment-three-dots",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "The segment '...' ends with '.', so the request is unreadable (§manager-scoop). The text contains '...', which only makes it a manifest source, as its start already does. Control: read-scoop-manifest-segment-three-dots-inside.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "https://example.test/.../app.json"
+        },
+        "Package": {
+          "Id": "https://example.test/.../app.json"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-segment-three-dots-inside",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "The segment 'x...y' contains '...' but does not end with '.', so the request is readable (§manager-scoop): the text is a manifest URL either way, and Package.Id equals Source.Name. Near miss of read-scoop-manifest-segment-three-dots.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "https://example.test/x...y/app.json"
+        },
+        "Package": {
+          "Id": "https://example.test/x...y/app.json"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-printable-ascii-punctuation",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "Package.Id may contain '$', ',', '{', '}', '+', '_' and '-' (CONTRACT.wire.md §package-request), which are neither '%' nor '#', so the request is readable (§manager-scoop). Near miss of the rules on '%' and '#', against read-scoop-manifest-id-without-at.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "https://example.test/a$b,{c}+d_e-f/app.json"
+        },
+        "Package": {
+          "Id": "https://example.test/a$b,{c}+d_e-f/app.json"
+        },
+        "Elevation": "NonElevated"
       },
       "expect": {
         "outcome": "Allow",

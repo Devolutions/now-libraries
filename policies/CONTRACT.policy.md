@@ -385,7 +385,7 @@ An evaluator given one reports that its input is not well-formed and returns no 
 
 Each property is the value that the manager's reading ([§managers](#managers)) assigns to the request, which is the value the manager acts on when the broker runs the command, so a change to how the broker builds commands is a change to this contract.
 A manager's reading may leave unknown a property the command fixes, except a scope that the command fixes without a custom parameter, and doing so only resolves that property toward denial ([§applicability](#applicability)).
-That exception holds because such an unknown scope keeps a `NonElevated` request readable when the command acts machine-wide, and makes an `Elevated` request unreadable when the command says that it acts machine-wide.
+That exception holds because such an unknown scope would keep a `NonElevated` request readable although the command acts machine-wide, and would make an `Elevated` request unreadable although the command says that it acts machine-wide.
 It covers a `User` scope as well, so that an Allow rule that selects the `User` scope applies to a `NonElevated` request whose command acts for the user alone.
 A manager's reading may state that the broker makes the command of an `Elevated` request without a `Scope` member machine-wide, as [§manager-winget](#manager-winget) and [§manager-powershell](#manager-powershell) do, so that leaving `Scope` out does not make a run as administrator work for the user alone.
 A value the client sends that the command does not carry has no effect on any property.
@@ -409,6 +409,7 @@ A request is unreadable when:
 
 Custom parameters are the elements of `OptIns.CustomParameters.Values`, which the broker passes to the manager as they are and in their order, repeated elements included, neither splitting nor joining them.
 Every element is a custom parameter, including an option's value, and a pattern is matched against one element.
+No custom parameter is empty ([CONTRACT.wire.md §opt-ins](CONTRACT.wire.md#opt-ins)), so no manager takes an empty element as an option's value.
 A custom parameter that sets or affects a property affects it as its manager's reading states.
 When a property is set both by a field and by a custom parameter, or by two custom parameters, it is unknown.
 The broker runs the command whose reading it evaluated, so the version a decision checked is the version the manager installs.
@@ -478,7 +479,8 @@ The batch characters are `"`, `%`, `!`, `^`, `&`, `|`, `<` and `>`, which the br
 The broker builds no WinGet command, so a request is unreadable, when:
 
 - its `Package.Id`, `OptIns.CustomInstallLocation.Path` or a custom parameter contains a batch character;
-- its `Source.Name` is not a plain source name.
+- its `Source.Name` is not a plain source name;
+- a custom parameter starts with `---`, because WinGet drops every `-` at the start of a long option, so that it reads `---dependency-source` as `--dependency-source`, which this reading would not.
 
 An identifier names itself, keeping its case in canonical form, and selects no version, because the broker passes it whole as the value of `--id`, with `--exact`, under which WinGet compares ids with their exact characters.
 The reading accepts custom parameters and installer arguments.
@@ -488,10 +490,21 @@ On an Uninstall the broker passes neither, and the request still uses `Installer
 A request whose `OptIns.InstallerArguments.Arguments` contains a batch character is unreadable whatever its operation.
 An element that is exactly `--` ends the options: no later element names an option.
 Before it, an element that starts with `--` names a long option by its text after `--` and before its first `=`, and a long option matches a name in the table ignoring ASCII case.
-Any other element that starts with `-` and has another character names one short option for each character after `-` and before its first `=`, and a short option matches a name in the table with its exact characters, so `-ei` names `-e` and `-i`.
+Any other element that starts with `-` and has another character names one short option for each character after `-` and before its first `=`, and a short option matches a name in the table with its exact characters, so `-ei` names `-e` and `-i`, and a repeated character counts each time, so `-aa` names two options.
 An option the table lists with a value takes one only when it is a long option or the only short option its element names.
-It then takes the text after the element's first `=` when the element has one, and otherwise the next element, which is then only that value, even when it is `--` or starts with `-`.
-An option that takes no value, because its element names other short options or no element follows, still has its effect: `--scope` or `--architecture` makes its property unknown.
+It then takes the text after the element's first `=` when the element has one, and otherwise the next element, which is then only that value, even when it is `--` or starts with `-`, unless that element is uncertain, as stated below.
+An option that takes no value, because its element names other short options or no element follows, still has its effect: `--scope`, `--architecture` or `-a` makes its property unknown.
+
+WinGet has options that take a value and that the table does not list with one, such as `--log`, and `-r`, which is its `--rename` on an Install, and it gives such an option the next element as its value whatever that element is, so this reading cannot tell whether the element after an option that the table does not list with a value is that option's value.
+An element is uncertain when the element before it names exactly one option, has no `=`, and either names an option that the table does not list with a value, whether or not the table lists it without one, or is itself uncertain.
+An uncertain element is read both as a value and as an element of its own:
+
+- it names the options that its text names, also when the option before it takes it as its value, and each of them has its effect from the table, except as the next bullet states, so a row that makes a request unreadable applies to it, and `--version` or `-v` makes the version unknown and not concrete;
+- when it names `--scope`, `--architecture` or `-a`, that property is unknown, whatever value the option has;
+- when it is exactly `--`, it names no option and does not end the options: the elements after it are read as they would be with an element that names no option, such as `out.txt`, in its place, except that one of them that names `--scope`, `--architecture` or `-a` makes that property unknown, whatever its value, because it names no option if that `--` did end the options; a later `--` that is not uncertain ends the options.
+
+A scope that is unknown in this way is one that a custom parameter makes unknown, so the request is unreadable ([§reading](#reading)).
+So `--log`, `--scope=machine` and `--log`, `--`, `--scope=machine` leave the scope unknown, and `--log`, `--version`, `--interactive` would ask for `Interactive`, while `--log`, `out.txt`, `--scope`, `machine` set the scope, because `--scope` follows an element that names no option.
 
 | Custom parameter                  | Effect                                                                     |
 | --------------------------------- | -------------------------------------------------------------------------- |
@@ -549,8 +562,9 @@ A source name or identifier is a manifest URL or local path when it contains `..
 On an Install, a manifest URL or local path, a *manifest source*, is a known source like a bucket, so a `Source` selector can name one and `AnySource` covers them all.
 An Install whose `Source.Name` or `Package.Id` is a manifest URL or local path is readable only when `Package.Id` equals `Source.Name` with exact characters and starts with `http://` or `https://` ignoring ASCII case, because only then does the command fetch exactly the URL that `Source.Name` names: the broker passes `Package.Id` alone whenever `Source.Name` starts with `http://` or `https://` ignoring ASCII case, or contains `...` or `:\`, and otherwise passes the one argument `<Source.Name>/<Package.Id>`, which Scoop may read as another URL, look up in every bucket, or resolve as a relative path.
 A request whose `Package.Id` is a manifest URL or local path and contains `@` is unreadable, because Scoop may split the text after an `@` off the URL as a version, so that `https://example.test/app.json@1.2` reads as the URL `https://example.test/app.json` with the version `1.2`, and because an `@` before the host adds user information, which another text of the same URL lacks.
-An Install whose `Package.Id` starts with `http://` or `https://` ignoring ASCII case is unreadable when its `Package.Id` contains `%` or `#`; when its host part, the text after its first `://` and before the next `/` or its end, is empty, contains `:`, ends with `.`, or has a last `.`-separated label that starts with an ASCII digit; or when a `/`-separated segment after its host part is `.` or `..`.
-Each of these spellings, a percent-encoded character, a fragment, an explicit port, an empty host, a trailing `.` on the host, a numeric host and a dot segment, can let another text fetch the same manifest, which a `Source` selector or a `Packages` pattern naming the URL would not match.
+An Install whose `Package.Id` starts with `http://` or `https://` ignoring ASCII case is unreadable when its `Package.Id` contains `%` or `#`; when its host part, the text after its first `://` and before the next `/` or its end, is empty, contains `:`, ends with `.`, or has a last `.`-separated label that starts with an ASCII digit; or when a `/`-separated segment after its host part ends with `.`.
+Each of these spellings can let another text fetch the same manifest, which a `Source` selector or a `Packages` pattern naming the URL would not match: by the rules of URLs, a percent-encoded character, a fragment, an explicit port, an empty host, a trailing `.` on the host, a numeric host and a segment `.` or `..`, which those rules remove; and any other segment that ends with `.`, because .NET, which fetches the manifest, drops that `.` on .NET Framework, so that `app.json.` fetches `app.json` and `...` acts as `..`.
+A well-formed `Package.Id` has no `\` and no code point below U+0021 or above U+007E ([CONTRACT.wire.md §package-request](CONTRACT.wire.md#package-request)), and this reading relies on that: .NET reads `\` as `/` and maps a host outside ASCII to an ASCII one, so a URL with such a character could fetch the manifest that another text names.
 An Update or Uninstall whose `Source.Name` or `Package.Id` is a manifest URL or local path is unreadable, because Scoop acts on an installed app it derives from the URL, and the request does not name that app.
 The `Package.Id` of a readable Install through a manifest source names itself, keeping its case in canonical form, and selects no version, so the `name@version` reading of [§package-identity](#package-identity) does not apply to it, as Scoop fetches the URL as given.
 A `Source` selector matches a manifest source when the two are equal with exact characters, is unknown for it when they are equal only ignoring case ([§text-comparison](#text-comparison)), and does not match it otherwise, so a Deny rule that names the URL in another case still applies and an Allow rule fails closed.
@@ -688,6 +702,8 @@ Under `PowerShell7`, a `Package.Version` may also contain `[`, `]`, `(`, `)`, `,
 An Install or Update under `PowerShell7` whose `Elevation` is `Elevated` is unreadable, because PSResourceGet resolves a repository name only through the registrations in the user's profile, which the user's non-elevated processes can change, and the broker cannot give it other registrations.
 The broker runs an `Elevated` Install or Update under `PowerShell` with a repository store that only administrators can change, which PowerShellGet uses in place of the registrations in the user's profile and in which the only registration is the `PSGallery` that PowerShellGet creates by itself, so the user's non-elevated processes cannot change where a repository name of that run points.
 So an Install or Update under `PowerShell` whose `Elevation` is `Elevated` is unreadable when its `Source.Name` does not equal `PSGallery` ignoring ASCII case, because that store registers no other name.
+The broker starts PowerShell without the user's profile scripts, with `-NoProfile`.
+It gives an `Elevated` run the machine's environment in place of the user's and, because PowerShell adds the user's module folders to its module path when it starts, sets that path to machine-wide folders before the run loads a module.
 The architecture is always `Neutral`.
 When `Scope` is absent and `Elevation` is `Elevated`, the broker passes `-Scope AllUsers` on an Install or Update under `PowerShell` and on an Uninstall under `PowerShell7`, so the scope is `Machine`.
 Under `PowerShell7`, when `Scope` is present, the broker passes `-Scope AllUsers` for `Machine` or `-Scope CurrentUser` for `User` to `Uninstall-PSResource`, so the scope of an Uninstall is `Scope`.
