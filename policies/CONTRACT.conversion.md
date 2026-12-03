@@ -434,18 +434,21 @@ Otherwise it is the first of `<Id>.Uninstall`, `<Id>.Uninstall.2`, `<Id>.Uninsta
 
 A 2.x version condition is one range of versions, and it is unknown for a request whose version is not a version ([CONTRACT.policy.md §version-condition](CONTRACT.policy.md#version-condition), [§version-scheme](CONTRACT.policy.md#version-scheme)).
 An `Exact` entry that is not a version matches by its text ([§version-meaning](#version-meaning)), which no version condition does.
+An `Exact` entry is a case variant of a version when it is not a version and replacing each `ı` (U+0131) in it by `i` and each `ſ` (U+017F) by `s` gives one, as for `1.0-ſ` and not for `latestſ`.
 The `Version` of a rule has no 2.x form when one of these holds:
 
 - it has a `Range` to which `EmptyVersionRange` applies ([§differences](#differences));
 - it has an `Exact` and no entry of the `Exact` is a version;
-- it has an `Exact`, the rule is a Deny rule, and an entry of the `Exact` that is not a version contains `ı` (U+0131) or `ſ` (U+017F).
+- it has an `Exact`, the rule is a Deny rule, and an entry of the `Exact` is a case variant of a version.
 
 An Allow rule whose `Version` has no 2.x form is omitted ([§omitted-rules](#omitted-rules)).
 A Deny rule whose `Version` has no 2.x form is not omitted, and its operations still exclude `Uninstall` ([§converted-operations](#converted-operations)).
 
-The `Version` of a Deny rule names no version when it has no 2.x form and, where it has an `Exact`, no entry of that `Exact` contains `ı` or `ſ`.
+The `Version` of a Deny rule names no version when it has no 2.x form and, where it has an `Exact`, no entry of that `Exact` is a case variant of a version.
 Such a `Version` matches no request whose version is a version, so the rule can match only a request whose version is unknown or is not a version ([§version-meaning](#version-meaning)): a `Range` of this kind matches no version, and a request version that equals an `Exact` entry of this kind ignoring case is not a version.
-A version has only ASCII characters, and `ı` and `ſ` are the only code points above U+007F whose simple uppercase mapping is an ASCII character ([CONTRACT.policy.md §text-comparison](CONTRACT.policy.md#text-comparison)), so an entry without them that equals a version ignoring case has only ASCII characters; the version scheme accepts a string whatever the case of its ASCII letters, so that entry is a version itself, which an entry of this kind is not.
+A version has only ASCII characters, and `ı` and `ſ` are the only code points above U+007F whose simple uppercase mapping is an ASCII character ([CONTRACT.policy.md §text-comparison](CONTRACT.policy.md#text-comparison)), so an entry that equals a version ignoring case has only ASCII characters, `ı` and `ſ`.
+Replacing `ı` by `i` and `ſ` by `s` keeps the simple uppercase mapping of each character, so it gives a string of ASCII characters that equals the same version ignoring case, and the version scheme accepts a string whatever the case of its ASCII letters, so that string is a version.
+So an entry that is not a version equals a version ignoring case only when it is a case variant of a version, which no entry of this kind is.
 The converted rule of such a rule selects those requests and no other: its `Version` condition has `Minimum` and `Maximum` with the value `"0"`, and its `Except` has the entry `{ "Operations": ["Install", "Update"], "Version": { "Minimum": "0", "Maximum": "0" } }` ([§converted-rules](#converted-rules)).
 A request whose version is a version either does not satisfy the condition of `Select` or matches that entry, so the converted rule is not applicable to it.
 A request whose version is unknown or is not a version makes both unknown, so the converted rule is applicable to it unless another condition of its `Select` does not match ([CONTRACT.policy.md §applicability](CONTRACT.policy.md#applicability)).
@@ -454,21 +457,23 @@ For a `Range`, these are the requests that the 1.x rule matches.
 For an `Exact`, the converted rule also denies a request whose version is not a version and equals no entry, and `UnsupportedVersion` applies to each entry ([§differences](#differences)).
 [§rule-pairs](#rule-pairs) reads this condition by its `Minimum` and `Maximum` like any other, so its `Version` condition does not make this Deny rule disjoint from an Allow rule whose `Version` condition has no `Minimum` higher than `0` and no `Maximum` lower than `0`, and `PriorityOrder` can then name that Allow rule, although no request makes both applicable: an Allow rule with a `Version` condition is applicable only to a request whose version is a version, and this Deny rule only to one whose version is unknown or is not a version.
 
-Every other Deny rule whose `Version` has no 2.x form has an `Exact` entry with `ı` or `ſ`.
-An entry with one of them can equal a version ignoring case, as `1.0-ſ` equals `1.0-S`, and this conversion does not separate such an entry from one that cannot, such as `latestſ`, so it takes the rule as one that may match a request whose version is a version.
-Its converted rule gets no `Minimum` and no `Maximum` from the `Version`, so it is not limited to the versions that the `Version` names.
+Every other Deny rule whose `Version` has no 2.x form has an `Exact` entry that is a case variant of a version.
+Such an entry equals a version ignoring case, as `1.0-ſ` equals `1.0-S`, so the rule can match a request whose version is a version, by its text.
+Its converted rule gets no `Minimum` and no `Maximum` from the `Version`, so it is not limited to the versions that the `Version` names, and the list below gives the keys that its `Version` condition then has.
 
 A rule that is not omitted is split by version when its `Version` has a 2.x form and more than one entry of its `Exact` is a version, so that the converted document tests each of these entries, where one version condition tests a single range.
 Such a rule has one converted rule for each entry of the `Exact` that is a version, in the order of the entries, also when two entries are equal as versions, and these converted rules differ only in their `Id` and in the `Minimum` and `Maximum` of their `Version` condition.
 A rule whose `Version` has a 2.x form and that is not split by version has one converted rule, which keeps the rule's `Id` ([§converted-rules](#converted-rules)) and, with an `Exact`, stands for its one entry that is a version.
 Either way, an entry that is not a version has no converted rule.
 On an Allow rule, the converted document then allows no request through that entry, and `UnsupportedVersion` applies to it ([§differences](#differences)).
-On a Deny rule, the converted rules deny every request that such an entry matches, so it gives no difference: the entry has neither `ı` nor `ſ`, so a request version that equals it ignoring case is not a version, as stated above; a request version that is unknown or is not a version makes the version condition of each converted rule unknown, which makes a Deny rule applicable ([CONTRACT.policy.md §applicability](CONTRACT.policy.md#applicability)).
+On a Deny rule, the converted rules deny every request that such an entry matches, so it gives no difference: the `Version` has a 2.x form, so the entry is not a case variant of a version, and a request version that equals it ignoring case is not a version, as stated above; a request version that is unknown or is not a version makes the version condition of each converted rule unknown, which makes a Deny rule applicable ([CONTRACT.policy.md §applicability](CONTRACT.policy.md#applicability)).
 A rule that is split by version has no uninstall rule, because a rule with `Version` has no `Uninstall` among its kept operations, so it is not split ([§converted-operations](#converted-operations)).
 
 The `Id` of the converted rule of entry `k` of the `Exact` of a rule that is split by version is `<stem>.<k>`, where `k` is the entry's index, counted from 0 and written in ASCII decimal digits without a leading zero, `0` for the first entry.
 The stem is the first of `<Id>.Version`, `<Id>.Version.2`, `<Id>.Version.3` and so on, each next one with the next integer, such that no rule of the 1.x document has an `Id` that starts with the stem followed by `.`, where `<Id>` is the rule's `Id`.
-That `Id` equals no `Id` of a rule of the 1.x document, by the choice of the stem, and no id of an uninstall rule or of the default rule ([§converted-default](#converted-default)), each of which is an `Id` of a rule of the 1.x document or has `Uninstall` or `Allow` as the last of its elements between `.` that is not an integer, where that `Id` has `Version`.
+That `Id` equals no `Id` of a rule of the 1.x document, by the choice of the stem, so it equals no id that a converted rule copies from its 1.x rule.
+Every other id of an uninstall rule is `<Id>.Uninstall`, or `<Id>.Uninstall.` and an integer ([§converted-operations](#converted-operations)), and the id of the default rule is `DefaultDecision.Allow`, or `DefaultDecision.Allow.` and an integer ([§converted-default](#converted-default)).
+Split at each `.`, the last element that is not an integer is `Uninstall` in the first, `Allow` in the second and `Version` in `<stem>.<k>`, so `<stem>.<k>` equals neither.
 It equals no `Id` of a converted rule of another rule that is split by version, because two rules with different ids have different stems.
 
 The `Version` condition has these keys and no other:
@@ -534,7 +539,7 @@ When `DefaultDecision` is `Allow`, `Rules` ends with this default rule, a catch-
 ```
 
 Its `Id` is the first of `DefaultDecision.Allow`, `DefaultDecision.Allow.2`, `DefaultDecision.Allow.3` and so on, each next one with the next integer, that is not the `Id` of a rule of the 1.x document.
-That `Id` never equals the id of an uninstall rule, which ends with `.Uninstall` or with `.Uninstall.` and an integer.
+That `Id` never equals the id of an uninstall rule, which is the `Id` of a rule of the 1.x document or ends with `.Uninstall` or with `.Uninstall.` and an integer.
 
 <a id="rule-pairs"></a>
 ### Pairs of rules
