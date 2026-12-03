@@ -190,7 +190,7 @@ internal static class RequestReader
             installLocation);
     }
 
-    /// <summary>Puts a package name, or the characters of a pattern between <c>*</c>, in canonical form.</summary>
+    /// <summary>Puts a package name or a pattern in canonical form; every form keeps <c>*</c> and changes no character across it.</summary>
     internal static string Canonicalize(CanonicalForm form, string name)
     {
         switch (form)

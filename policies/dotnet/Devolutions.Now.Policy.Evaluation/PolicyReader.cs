@@ -217,20 +217,26 @@ public static class PolicyReader
             if (node.Value.Kind != JsonKind.Array)
             {
                 Error(ErrorCode.WrongType, node.Pointer);
-                yield break;
+                return [];
             }
 
             if (nonEmpty && node.Value.Elements.Count == 0)
             {
                 Error(ErrorCode.InvalidValue, node.Pointer);
-                yield break;
+                return [];
             }
 
-            for (int i = 0; i < node.Value.Elements.Count; i++)
+            // The list's own errors are reported above whether or not a caller enumerates the elements.
+            return Elements(node);
+
+            static IEnumerable<Node> Elements(Node node)
             {
-                yield return new Node(
-                    node.Value.Elements[i],
-                    JsonReader.ChildPointer(node.Pointer, i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                for (int i = 0; i < node.Value.Elements.Count; i++)
+                {
+                    yield return new Node(
+                        node.Value.Elements[i],
+                        JsonReader.ChildPointer(node.Pointer, i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                }
             }
         }
 

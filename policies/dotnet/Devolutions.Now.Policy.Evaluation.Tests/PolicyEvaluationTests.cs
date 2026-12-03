@@ -284,6 +284,7 @@ public sealed class PolicyEvaluationTests
         { "Pip pattern segments are canonical", (Req("Install", "Pip", "pip", "zope.interface", "1.0"), "Zope_*", Check.AllowRules, Check.DenyRule) },
         { "Pip separators next to a star", (Req("Install", "Pip", "pip", "zope.interface.common", "1.0"), "Zope_*.COMMON", Check.AllowRules, Check.DenyRule) },
         { "Pip runs of stars", (Req("Install", "Pip", "pip", "zope.interface", "1.0"), "Zope**_*", Check.AllowRules, Check.DenyRule) },
+        { "Pip separators on both sides of a star stay apart", (Req("Install", "Pip", "pip", "zope.interface", "1.0"), "Zope_*_Interface", Check.DefaultDeny, Check.AllowRules) },
         { "Cargo underscore next to a star", (Req("Install", "Cargo", "crates.io", "serde-json-core", "1.0.0"), "Serde_*_Core", Check.AllowRules, Check.DenyRule) },
         { "Cargo underscore is dash", (Req("Install", "Cargo", "crates.io", "Serde_JSON", "1.0.0"), "serde-json", Check.AllowRules, Check.DenyRule) },
         { "Vcpkg port", (Req("Install", "Vcpkg", "x64-windows", "zlib[core,bzip2]:x64-windows"), "zlib", Check.AllowRules, Check.DenyRule) },
@@ -312,8 +313,10 @@ public sealed class PolicyEvaluationTests
     public void PatternOfManyStarsAllocatesLittle()
     {
         string rules = """[{"Id":"a","Decision":"Allow","Select":{"Packages":["PATTERN"]}}]""".Replace("PATTERN", new string('*', 4_000_000), StringComparison.Ordinal);
-        Policy policy = ReadPolicy(Document(TrustedWinget, rules));
-        PackageRequest request = WingetInstall();
+        Policy policy = ReadPolicy(Document(TrustAll, rules));
+
+        // Pip lowercases names, so its canonical form copies the pattern unless the runs of stars are collapsed first.
+        PackageRequest request = Req("Install", "Pip", "pip", "zope.interface", "1.0");
         Timestamp time = Time(EvaluationTime);
         PolicyEvaluator.Evaluate(policy, request, time);
 
