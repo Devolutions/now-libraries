@@ -665,7 +665,10 @@ The check, the rules and the opt-ins that a decision names are those of format 2
 Every converted document has none of the errors of [CONTRACT.policy.md §errors](CONTRACT.policy.md#errors), except `DocumentTooLarge`.
 A converted document can be larger than its input, as when a rule is split by version ([§converted-version](#converted-version)), so a converted document can exceed that limit however it is written.
 The limit binds a saved document, not the conversion: a broker holds such a converted document as its accepted policy.
-An editor that saves a converted document writes nothing when the bytes it would write exceed the size limit of [CONTRACT.policy.md §json](CONTRACT.policy.md#json), and reports `DocumentTooLarge`, so that it never replaces a 1.x file that readers accept with a file that every reader refuses.
+An editor that saves a converted document measures its compact form: the document in UTF-8, without a byte order mark and without whitespace between its tokens, where an integer has only its digits and a string has `\"` for `"`, `\\` for `\`, the escapes `\b`, `\t`, `\n`, `\f` and `\r` for the code points they stand for, `\u` with four hexadecimal digits for every other code point below U+0020, and every other code point as itself.
+The order of keys does not change its length, so every editor finds the same number of bytes for the same converted document.
+When the compact form exceeds the size limit of [CONTRACT.policy.md §json](CONTRACT.policy.md#json), the editor writes nothing and reports `DocumentTooLarge`, so that it never replaces a 1.x file that readers accept with a file that every reader refuses.
+Otherwise it writes a JSON text of the document that does not exceed that limit, of which the compact form is one.
 This binds the editor's save, not the converter's result.
 
 <a id="agreement"></a>
