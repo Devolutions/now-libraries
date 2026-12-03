@@ -362,6 +362,7 @@ Every validation error carries its code and a [JSON Pointer][rfc6901] to where i
 - for `DocumentTooLarge` and `MalformedDocument`, the whole document, which is the empty pointer.
 
 A document with exactly one defect reports exactly that error.
+Reporting an error more than once, with the same code and pointer, counts as reporting it once.
 A document with several defects reports a non-empty subset of the errors that apply to it, and which subset is implementation-defined, except as follows:
 
 - when `DocumentTooLarge` applies, it is the only error;
@@ -801,8 +802,9 @@ Because validity agrees, an editor or a central authority can check a policy bef
 ## Risk guidance
 
 This section is guidance, not a rule: the shared C# implementation uses it so that editors warn alike, and a policy that ignores it is still valid.
-Each row that a construct matches gives one warning at the row's level.
-For a row about a grant or an Allow rule, the level applies when the rule can select `Elevated` requests, and is one level lower, never below Low, when its `Select` has `Elevation: NonElevated`.
+A construct gives one warning, at the highest level among the rows it matches, so a `CustomParameters` grant with the patterns `*` and `--x` gives one High warning, as does an Allow rule whose `Select` is `{}`.
+A rule whose `Enabled` is `false` gives the same warnings as an enabled one, so that its author sees them before enabling it.
+For a row about a grant or an Allow rule, the level applies when the rule can select `Elevated` requests, and is one level lower, never below Low, when its `Select` has `Elevation: NonElevated` or one of its `Except` entries has `Elevation: Elevated` and no other key.
 A pattern `*` means a pattern made only of `*` characters.
 
 | Construct                                                   | Level  | Why                                                                                                   |
@@ -814,7 +816,7 @@ A pattern `*` means a pattern made only of `*` characters.
 | a `CustomParameters` grant with the pattern `*`             | High   | every custom parameter passes                                                                         |
 | a `CustomParameters` grant with other patterns              | Medium | a pattern can match more arguments than its author meant                                              |
 | a grant of `CustomInstallLocation`                          | Medium | an elevated install can place files where other programs load code from                              |
-| a grant of `KillBeforeOperation`                            | Medium | the user can stop any process, including security software                                            |
+| a grant of `KillBeforeOperation`                            | Medium | the user can stop processes in their Windows session, including security software that runs there     |
 | a grant of `UninstallPrevious` or `NoUpgrade`               | Low    | the effect is limited to the package the request names                                                |
 | an `AnySource` trusted source for `Scoop`                   | High   | a manifest URL lets a user install from any address                                                   |
 | an `AnySource` trusted source for another manager           | Medium | every source configured on the machine is trusted, including ones added later                         |
