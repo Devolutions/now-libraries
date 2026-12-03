@@ -727,8 +727,8 @@ fn is_scoop_manifest(text: &str) -> bool {
 
 /// Returns whether another text fetches the same manifest URL, which a `Source` selector or a `Packages` pattern naming this one would not match ([§manager-scoop]).
 ///
-/// A percent-encoded character, a fragment, an explicit port, an empty host, a trailing `.` on the host, a host whose last label starts with a digit and a path segment that ends with `.` each can allow another text.
-/// The rules of URLs remove a segment `.` or `..`, and .NET Framework, which fetches the manifest, drops the `.` at the end of any other segment.
+/// A percent-encoded character, a fragment, an explicit port, an empty host, a trailing `.` on the host, a host whose last label starts with a digit, an absent path and a path segment that ends with `.` each can allow another text.
+/// The rules of URLs read an absent path as the path `/` and remove a segment `.` or `..`, and .NET Framework, which fetches the manifest, drops the `.` at the end of any other segment.
 ///
 /// [§manager-scoop]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#manager-scoop
 fn has_alternate_spelling(url: &str) -> bool {
@@ -744,7 +744,9 @@ fn has_alternate_spelling(url: &str) -> bool {
         return false;
     };
 
-    let (host, path) = after_scheme.split_once('/').unwrap_or((after_scheme, ""));
+    let Some((host, path)) = after_scheme.split_once('/') else {
+        return true;
+    };
     host.is_empty()
         || host.contains(':')
         || host.ends_with('.')
