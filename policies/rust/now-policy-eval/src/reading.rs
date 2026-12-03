@@ -1021,16 +1021,16 @@ fn read_scope(
                 _ => None,
             }
         }
-        // The broker passes `-Scope AllUsers`, which `Uninstall-Module` does not take, and an elevated PowerShell7 Install or Update is unreadable.
+        // The broker passes `-Scope AllUsers` to an Install or Update only, because `Uninstall-Module` does not take it.
         Manager::PowerShell if elevated_without_member && operation != Operation::Uninstall => Some(Scope::Machine),
-        // UNTESTED: an elevated PowerShell7 Install or Update without `Scope` reads as `User`, because the broker passes no `-Scope` to it.
-        // `command_is_built` refuses every such request, so no evaluation shows this scope.
-        // Recheck it if that refusal is ever lifted, because such a run as administrator would then work for the user alone.
         Manager::PowerShell7 if elevated_without_member && operation == Operation::Uninstall => Some(Scope::Machine),
         // The broker passes the scope of `Scope` to `Uninstall-PSResource`, and no scope when `Scope` is absent and the request is not elevated.
         Manager::PowerShell7 if operation == Operation::Uninstall => requested,
         Manager::Pip | Manager::PowerShell if operation == Operation::Uninstall => None,
         Manager::Chocolatey => Some(requested.unwrap_or(Scope::Machine)),
+        // UNTESTED: an elevated PowerShell7 Install or Update without `Scope` reads as `User`, because the broker passes no `-Scope` to it.
+        // `command_is_built` refuses every such request, so no evaluation shows this scope.
+        // Recheck it if that refusal is ever lifted, because such a run as administrator would then work for the user alone.
         _ => Some(requested.unwrap_or(Scope::User)),
     }
 }
