@@ -841,11 +841,6 @@ fn parse_revision(spelling: &str) -> Option<u32> {
     if spelling.starts_with('-') || !spelling.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    // The spelling is all digits and the reader accepts no leading zero in the integer part of a number other than `0`,
-    // so a longer spelling is a larger number.
-    if !(spelling.len() <= 10) {
-        return None;
-    }
     spelling
         .parse::<u32>()
         .ok()
