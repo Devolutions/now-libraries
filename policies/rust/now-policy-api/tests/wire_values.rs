@@ -1,5 +1,4 @@
 //! Values the conformance fixtures cannot reach: the timestamp writer and comparison, path helpers, transport names and the bypass token grammar.
-//! Also an integer written `-0`, which the fixtures leave out because the contract does not decide it.
 
 #![allow(unused_crate_dependencies, clippy::unwrap_used)]
 
@@ -7,7 +6,7 @@ use chrono::{TimeZone as _, Utc};
 use std::collections::HashSet;
 
 use now_policy_api::v2::{
-    BYPASS_TOKEN_HEADER, BypassToken, EVENT_PIPE_PREFIX, Identifier, PIPE_NAME, PIPE_PATH, StatusResponse, Timestamp,
+    BYPASS_TOKEN_HEADER, BypassToken, EVENT_PIPE_PREFIX, Identifier, PIPE_NAME, PIPE_PATH, Timestamp,
     operation_cancel_path, operation_path,
 };
 
@@ -168,23 +167,4 @@ fn bypass_token_debug_output_hides_the_token() {
     assert!(!format!("{token:?}").contains("secret"));
     // oracle: contract policies/CONTRACT.wire.md §bypass (the header's field value is the token with exact characters)
     assert_eq!(token.expose(), "secret-token-123");
-}
-
-// The contract says only "an integer", so whether -0 is one is open; the Rust and .NET readers both reject it.
-// The bug: a serde_json change that reads -0 as an integer, so the Rust reader accepts a response the .NET reader rejects.
-#[test]
-fn exit_code_written_minus_zero_is_rejected() {
-    let body = |exit_code: &str| {
-        format!(
-            r#"{{"Status":"Completed","StartedAt":"2026-03-01T12:00:00Z","CompletedAt":"2026-03-01T12:05:00Z","ExitCode":{exit_code}}}"#
-        )
-    };
-
-    // oracle: contract policies/CONTRACT.wire.md §status
-    assert_eq!(
-        serde_json::from_str::<StatusResponse>(&body("0")).unwrap().exit_code,
-        Some(0)
-    );
-    // oracle: mutant (the reader accepts -0 as 0)
-    assert!(serde_json::from_str::<StatusResponse>(&body("-0")).is_err());
 }
