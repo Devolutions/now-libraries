@@ -523,7 +523,7 @@ Two patterns can share a name unless one of these holds:
 - the folded form of neither head starts with the folded form of the other head.
 
 Two package names that some manager's canonical form makes equal, or equal ignoring case, have the same folded form, and the folded form of a name starts with the folded form of the head of every pattern that matches it, so two patterns that cannot share a name never match the same package name ([CONTRACT.policy.md §package-identity](CONTRACT.policy.md#package-identity)).
-This holds because every canonical form of that contract changes a name only in the case of its letters and by replacing a run of `-`, `_` and `.` with a non-empty run of those characters; a canonical form that changes a name in another way changes this test with it.
+This holds because every canonical form of that contract changes a name only by mapping ASCII letters to another case and by replacing a run of `-`, `_` and `.` with a non-empty run of those characters; a canonical form that changes a name in another way changes this test with it.
 No request makes an Allow rule applicable together with a rule that is disjoint from it.
 This test is the whole analysis: a converter performs no other, so two rules that no request makes both applicable, yet that the test does not find disjoint, count as not disjoint.
 It reads `Select` alone, and of a `Version` only `Minimum` and `Maximum`, so neither `Except` nor `Prerelease` makes two rules disjoint.
