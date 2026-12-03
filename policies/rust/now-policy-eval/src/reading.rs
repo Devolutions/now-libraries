@@ -142,10 +142,14 @@ pub(crate) fn read(request: &Request) -> Result<ReadRequest, Unreadable> {
 
 /// How the broker reads a bypass request ([§bypass-reading]).
 ///
+/// The reading alone does not decide the outcome of a bypass request.
+/// `BypassTokenRejected` and `ProtectedPackage` take precedence over `BypassRequestUnreadable` and over running the command ([§bypass]), and the caller decides both.
+///
+/// [§bypass]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#bypass
 /// [§bypass-reading]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#bypass-reading
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BypassReading {
-    /// The request is readable, and the broker runs the command for it with `source`.
+    /// The request is readable, and the command for it uses `source`.
     ///
     /// `source` is the request's own `Source` when it has one.
     /// Otherwise it is the only source name that the reading of the request's manager names for its operation, or `None`, which leaves the choice of source to the manager.
@@ -975,7 +979,9 @@ fn read_architecture(
                 _ => None,
             }
         }
-        // Without a source name, the command uses the triplet of `Package.Id`, or Vcpkg's default triplet, so the architecture is unknown.
+        // UNTESTED: without a source name, the command uses the triplet of `Package.Id`, or Vcpkg's default triplet, so the architecture is unknown.
+        // Only a bypass request lacks a source name, and `read_bypass` reports whether it is readable and its source, never its architecture, so no test shows this value.
+        // Keep it unknown when changing this code: a known architecture would let a rule that selects an architecture apply to such a request if one were ever evaluated.
         Manager::Vcpkg => {
             let triplet = source_name?.to_ascii_lowercase();
             [
