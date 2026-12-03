@@ -536,6 +536,8 @@ enum WingetOption {
     Source,
     /// Upgrades every installed package that has an update, which the table lists on an Update only.
     UpgradeAll,
+    /// Has no effect.
+    Silent,
 }
 
 impl WingetOption {
@@ -557,6 +559,7 @@ impl WingetOption {
             ("dependency-source", WingetOption::Source),
             ("all", WingetOption::UpgradeAll),
             ("recurse", WingetOption::UpgradeAll),
+            ("silent", WingetOption::Silent),
         ];
 
         LONG.iter()
@@ -572,6 +575,7 @@ impl WingetOption {
             'v' => Some(Self::Version),
             's' | 'm' => Some(Self::Source),
             'r' => Some(Self::UpgradeAll),
+            'h' => Some(Self::Silent),
             _ => None,
         }
     }
@@ -643,6 +647,7 @@ fn read_winget_parameters(operation: Operation, parameters: &[String]) -> Result
                 | WingetOption::UninstallPrevious
                 | WingetOption::Source
                 | WingetOption::UpgradeAll => return Err(Unreadable),
+                WingetOption::Silent => {}
                 WingetOption::Scope => effects.scopes.push(value.and_then(|value| {
                     Scope::ALL
                         .iter()
