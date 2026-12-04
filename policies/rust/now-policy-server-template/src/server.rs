@@ -549,6 +549,7 @@ fn is_valid_grant_error(error: &ErrorResponse) -> bool {
             | ErrorCode::ValidationFailed
             | ErrorCode::UnsupportedEndpoint
             | ErrorCode::BrokerPaused
+            | ErrorCode::BrokerBusy
             | ErrorCode::InternalError
             | ErrorCode::Timeout
     ) && error.validation.is_none()
@@ -653,7 +654,7 @@ fn error_status(code: ErrorCode) -> StatusCode {
         | ErrorCode::InvalidPolicy
         | ErrorCode::UnsupportedPolicyFormat
         | ErrorCode::UnsupportedPolicyFilesystem => StatusCode::UNPROCESSABLE_ENTITY,
-        ErrorCode::BrokerPaused => StatusCode::SERVICE_UNAVAILABLE,
+        ErrorCode::BrokerPaused | ErrorCode::BrokerBusy => StatusCode::SERVICE_UNAVAILABLE,
         ErrorCode::InternalError | ErrorCode::PolicyPersistenceFailed | ErrorCode::PolicyActivationFailed => {
             StatusCode::INTERNAL_SERVER_ERROR
         }
@@ -770,6 +771,7 @@ fn execute_grant_docs(op: TransformOperation<'_>) -> TransformOperation<'_> {
         .response::<415, Json<ErrorResponse>>()
         .response::<422, Json<ErrorResponse>>()
         .response::<501, Json<ErrorResponse>>()
+        .response::<503, Json<ErrorResponse>>()
 }
 
 fn status_docs(op: TransformOperation<'_>) -> TransformOperation<'_> {
@@ -935,6 +937,7 @@ mod tests {
         }
     }
 
+    // oracle: contract Devolutions/devolutions-gateway@8dd59fddce71:crates/agent-channel-proto/CONTRACT.package-management.md §broker-grant-errors
     #[test]
     fn grant_execution_openapi_requires_the_grant_header_and_documents_rejections() {
         let api = serde_json::to_value(openapi()).expect("OpenAPI should serialize");
@@ -952,7 +955,7 @@ mod tests {
             operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"],
             "#/components/schemas/GrantExecutionResponse"
         );
-        for status in ["400", "401", "403", "409", "413", "415", "422", "501"] {
+        for status in ["400", "401", "403", "409", "413", "415", "422", "501", "503"] {
             assert_eq!(
                 operation["responses"][status]["content"]["application/json"]["schema"]["$ref"],
                 "#/components/schemas/ErrorResponse",

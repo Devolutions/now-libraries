@@ -357,6 +357,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/package-operations/get-status:
     post:
       summary: Query package operation status
@@ -690,6 +696,7 @@ components:
       - UnsupportedPolicyFilesystem
       - PolicyPersistenceFailed
       - PolicyActivationFailed
+      - BrokerBusy
     ErrorDetail:
       description: Structured error detail, typically used for validation failures.
       type: object

@@ -57,6 +57,14 @@ The accepted policy is the one policy the broker holds and evaluates package req
 
 An operation is one run of a package request that the broker started for an execution request or a bypass request, identified by its `OperationId` ([§operations](#operations)).
 
+<a id="def-manager-process"></a>
+### Manager process
+
+The manager process of an operation is the process the broker launches to run the manager's command for the operation's package request, which may be a command interpreter that runs the manager.
+Where it is a command interpreter, its exit code is the interpreter's, which may differ from the code the manager exited with, and a manager that the interpreter cannot start is not a manager process that cannot be launched ([§operations](#operations)).
+A client therefore cannot tell from `ExitCode` alone which code the manager exited with ([§status](#status)).
+The output of the manager process is what it and the processes it starts write to the standard output and standard error that the broker gives it ([§frame-order](#frame-order)).
+
 <a id="def-bypass-token"></a>
 ### Bypass token
 
@@ -92,6 +100,9 @@ A response body is one JSON object, encoded in UTF-8 without a byte order mark.
 The broker writes exactly the members that the response's table lists and whose presence condition holds.
 A client accepts any key order and whitespace, and ignores a response member this contract does not define.
 
+An integer in a request or response body is a JSON number written without a fraction, without an exponent and without a minus sign on zero, so `3.0`, `3e0` and `-0` are not integers.
+A number written in one of these ways is outside the domain of a member whose value is an integer.
+
 <a id="transport"></a>
 ## Transport
 
@@ -107,8 +118,10 @@ A request to an endpoint with a request body ([§endpoints](#endpoints)) is `Uns
 The broker ignores `Content-Type` on a request to an endpoint without a request body.
 Every response defined here has the media type `application/json` and the HTTP status that [§errors](#errors) gives its error code, or 200 when it is not an error response.
 The broker may close a connection without a response when the request header is not complete 5 seconds after the connection opened, or when the exchange is not complete 30 seconds after it opened.
-While the broker serves other connections, it may have no pipe instance listening, so that opening the pipe fails with `ERROR_PIPE_BUSY`, or it may answer a request with `BrokerBusy` ([§errors](#errors)).
+While the broker serves other connections, it may have no pipe instance listening, so that opening the pipe fails with `ERROR_PIPE_BUSY`, or it may answer a request with `BrokerBusy`, except as [§bypass](#bypass) states ([§errors](#errors)).
 In either case the client may send the request again, after waiting for an instance with `WaitNamedPipe` when opening the pipe failed.
+The broker may also close a connection without reading it and without a response while it serves as many connections as it allows and reads or answers as many further ones as it allows, both implementation-defined.
+The broker starts and changes nothing for a connection it closes without reading it, whatever request the connection carries ([§bypass](#bypass)), and the client, for which the request has no response ([§errors](#errors)), may send the same request again.
 
 <a id="endpoints"></a>
 ### Endpoints
@@ -160,7 +173,7 @@ This table is the closed set of error codes.
 
 | Code                    | HTTP status | The request                                                                                        |
 | ----------------------- | ----------- | -------------------------------------------------------------------------------------------------- |
-| `BrokerBusy`            | 503         | arrives while the broker serves as many connections as it allows, which is implementation-defined  |
+| `BrokerBusy`            | 503         | arrives while the broker serves as many connections as it allows, which is implementation-defined, except as [§bypass](#bypass) states for a bypass request whose token the broker holds |
 | `UnknownEndpoint`       | 404         | has a method and path that match no endpoint ([§endpoints](#endpoints))                            |
 | `UnsupportedMediaType`  | 415         | has no `application/json` content type ([§transport](#transport))                                  |
 | `Unauthenticated`       | 401         | comes from a client process the broker does not authenticate ([§authentication](#authentication)) |
@@ -171,7 +184,7 @@ This table is the closed set of error codes.
 | `RequestIdConflict`     | 409         | reuses a `RequestId` for a different package request ([§execute](#execute))                        |
 | `NotRunnable`           | 422         | is allowed, but the broker will not run it ([§not-runnable](#not-runnable))                        |
 | `BypassTokenRejected`   | 403         | is a bypass request that no bypass token authorizes ([§bypass](#bypass))                           |
-| `ProtectedPackage`      | 422         | is a bypass request to uninstall Devolutions Agent, or one the broker cannot verify is not ([§bypass](#bypass)) |
+| `ProtectedPackage`      | 422         | is a protected uninstall ([§protected-package](#protected-package))                                |
 | `BypassRequestUnreadable` | 422       | is a bypass request that is unreadable ([§bypass-reading](#bypass-reading))                        |
 | `OperationNotFound`     | 404         | names an operation the broker does not hold for its owner ([§operations](#operations))             |
 | `StaleStoreToken`       | 409         | replaces the policy with a store token that is not current ([§replacement](#replacement))          |
@@ -195,7 +208,7 @@ When several outcomes apply to a request, the earliest in this list is the respo
 
 For outcomes 1 to 5 the broker sends the response without waiting for any byte of the body, so an unauthenticated client cannot make it read one.
 A client that fails to send its body still reads the response.
-For a request that is `BrokerBusy`, the broker starts and changes nothing, and the client may send the request again; the response says nothing about any other request.
+For a request that is `BrokerBusy`, the broker starts and changes nothing, and the client may send the request again; except as [§bypass](#bypass) states for a token the broker holds, the response says nothing about any other request.
 `InternalError` may replace an outcome of item 8.
 A response is one this contract does not allow when its body is not a JSON object, lacks a member its table makes present, has a member whose value is outside its domain, or has an HTTP status other than the one its `Code` gives, or other than 200 for a response that is not an error response.
 A client that receives `InternalError`, no response, or a response this contract does not allow treats the outcome of its request as unknown; [§execute](#execute) and [§replacement](#replacement) state how a client recovers from an unknown outcome.
@@ -213,7 +226,7 @@ The response has these members.
 
 | Member                    | Value                                                           |
 | ------------------------- | --------------------------------------------------------------- |
-| `ServerVersion`           | a string of 1 to 128 bytes naming the broker's version          |
+| `ServerVersion`           | a string of 1 to 128 bytes, the version of the Devolutions Agent that hosts the broker |
 | `OperationTimeoutSeconds` | an integer from 1 to 2147483647 ([§operations](#operations))   |
 | `Managers`                | a list of manager capabilities, each naming a different manager |
 
@@ -229,6 +242,7 @@ A manager capability has these members.
 
 Which managers the list holds and what each entry contains are implementation-defined and may depend on the client's user.
 A capability is advisory: whether a package request runs is decided only by [§evaluate](#evaluate) and [§execute](#execute).
+A client learns what the broker supports from the other members, and infers nothing about it from `ServerVersion`.
 
 <a id="package-request"></a>
 ## Package request
@@ -277,8 +291,13 @@ This table gives the value of each key.
 | `UninstallPrevious`     | `{}`                                                                                    |
 | `NoUpgrade`             | `{}`                                                                                    |
 
-An image name, such as `notepad.exe`, is the file name of a process's executable, and the operation stops the processes with that image name as [`taskkill /F /IM`][taskkill] does.
+An image name, such as `notepad.exe`, is the file name of a process's executable, and the operation stops the processes with that image name as [`taskkill /F /IM`][taskkill] does, among the processes in the Windows session that its request's owner ([§def-owner](#def-owner)) ran in when it sent the request only.
+The broker runs that `taskkill` as it runs the operation's other processes, so a request whose `Elevation` is `NonElevated` runs it with its user's own token, the one the broker runs the operation's processes with, and stops only the processes that this token can stop.
+Where that user is an administrator and User Account Control is disabled, that token is an elevated administrator token, and [§bypass](#bypass) and [§operations](#operations) state which operations then run.
+When the request's `Elevation` is `Elevated`, the operation stops only those of them that run as the owner's Windows user, so that a run as administrator stops no other user's process.
 `*` is excluded because `taskkill` reads it as a wildcard, and `?` because no Windows file name contains it.
+The broker stops no process for an image name that contains `\`, `/`, `:`, `"`, `'` or a control character (Unicode general category Cc), because it passes each name to `taskkill` on a command line, or for one that starts with `-`, because `taskkill` reads such a name as one of its switches and not as an image name.
+It stops the processes of every other image name, whatever the name's extension, and for a name without a `.`, those of that name followed by `.exe`, so `notepad` stops the processes of `notepad.exe`; a name it stops no process for is still well-formed.
 
 Every key is well-formed with every manager; which managers accept a key is defined by [CONTRACT.policy.md §reading](CONTRACT.policy.md#reading), and what a value does by that contract's [§reading](CONTRACT.policy.md#reading), [§opt-ins](CONTRACT.policy.md#opt-ins), [§install-location](CONTRACT.policy.md#install-location) and [§managers](CONTRACT.policy.md#managers), and by [§operations](#operations) here.
 
@@ -320,9 +339,10 @@ An evaluation request is a package request ([§package-request](#package-request
 The broker evaluates it against its accepted policy at its current time, starts nothing and changes nothing.
 Its outcomes, in the order of [§errors](#errors) item 8, are:
 
-1. `PolicyUnavailable`, when the broker holds no accepted policy;
-2. `NotRunnable`, when the decision's `Outcome` is `Allow` and [§not-runnable](#not-runnable) applies;
-3. the evaluation response.
+1. `ProtectedPackage`, when the request is a protected uninstall ([§protected-package](#protected-package));
+2. `PolicyUnavailable`, when the broker holds no accepted policy;
+3. `NotRunnable`, when the decision's `Outcome` is `Allow` and [§not-runnable](#not-runnable) applies;
+4. the evaluation response.
 
 The evaluation response has these members.
 
@@ -332,7 +352,7 @@ The evaluation response has these members.
 | `Policy`      | the identity of the policy that decided ([§policy-identity](#policy-identity)) |
 | `EvaluatedAt` | the evaluation time, a timestamp                                               |
 
-An evaluation response means that an execution request at that time, with a `RequestId` the broker does not hold, would start an operation exactly when its `Outcome` is `Allow`; it reserves nothing, and a later execution request is evaluated again.
+An evaluation response means that an execution request at that time, with a `RequestId` the broker does not hold, would start an operation exactly when its `Outcome` is `Allow`, unless that request's outcome is one of items 1 to 7 of [§errors](#errors) or `InternalError`, or the broker closes its connection without a response ([§transport](#transport)); it reserves nothing, and a later execution request is evaluated again.
 
 <a id="not-runnable"></a>
 ### Not runnable
@@ -355,9 +375,10 @@ Its outcomes, in the order of [§errors](#errors) item 8, are:
 
 1. `RequestIdConflict`, when the broker holds an operation started for an execution request of the same owner with the same `RequestId`, and the two package requests are not equal ([§equal-requests](#equal-requests));
 2. the replayed execution response, when the broker holds such an operation and the package requests are equal;
-3. `PolicyUnavailable`, when the broker holds no accepted policy;
-4. `NotRunnable`, when the decision's `Outcome` is `Allow` and [§not-runnable](#not-runnable) applies;
-5. the execution response.
+3. `ProtectedPackage`, when the request is a protected uninstall ([§protected-package](#protected-package));
+4. `PolicyUnavailable`, when the broker holds no accepted policy;
+5. `NotRunnable`, when the decision's `Outcome` is `Allow` and [§not-runnable](#not-runnable) applies;
+6. the execution response.
 
 The execution response has these members.
 
@@ -378,6 +399,17 @@ When several execution requests of one owner with one `RequestId` arrive togethe
 A client that does not know the outcome of an execution request sends the same request again with the same `RequestId`, and gets the operation that request started, if any, without starting a second one, for as long as the broker holds the operation ([§operations](#operations)).
 Once the broker no longer holds it, including after the broker restarts, the same request is evaluated again and, when allowed, starts a second operation.
 
+<a id="protected-package"></a>
+### Protected package
+
+The broker, which Devolutions Agent hosts, starts no operation for a request that names the Agent as a package to uninstall: no policy and no bypass token lets a protected uninstall start one.
+A request removes a package when its `Operation` is `Uninstall`, or when its `OptIns` has `UninstallPrevious`, which has the manager uninstall the installed version ([CONTRACT.policy.md §opt-ins](CONTRACT.policy.md#opt-ins)).
+A protected uninstall is an evaluation request, an execution request or a bypass request that removes a package and either names Devolutions Agent, or has the `Manager` `Winget` and arrives while the broker cannot read the product code of the installed Devolutions Agent, so that the broker cannot verify that its `Package.Id` does not contain it.
+A request names Devolutions Agent when its `Manager` and `Package.Id` are `Winget` and `Devolutions.Agent`, or `Chocolatey` and `devo-agent`, comparing `Package.Id` ignoring ASCII case after removing its text from its first `#` and then its text from its last `@`, or when its `Manager` is `Winget` and its `Package.Id` contains the product code of the installed Devolutions Agent in hyphenated form, ignoring ASCII case.
+When no Devolutions Agent is installed from its MSI package, there is no product code: the broker reads that there is none, which is not a failure to read it, and no `Package.Id` contains one.
+An Install or Update that names Devolutions Agent and has no `UninstallPrevious` is not a protected uninstall.
+[§evaluate](#evaluate), [§execute](#execute) and [§bypass](#bypass) give where `ProtectedPackage` falls among their outcomes.
+
 <a id="bypass"></a>
 ## Bypass
 
@@ -390,20 +422,20 @@ It carries the token as the value of an `X-Devolutions-Bypass-Token` header, and
 
 A bypass token is a string of 1 to 2048 ASCII letters, digits, `.`, `_`, `~`, `:` and `-` whose first character is an ASCII letter or digit.
 The Agent gives the broker each token with the bypass request it binds, `RequestId` included, and the SID of the Windows user it binds.
-The broker holds a token until the token is used up or the broker discards it; a restart of the broker discards every token, and the broker may discard one earlier, such as when it expires.
+The broker holds a token until the token is used up or the broker discards it, and discards it no later than 60 seconds after the Agent gave it, so a token authorizes no request after that and an unused token never starts an operation later.
+A restart of the broker discards every token, and the broker may discard one earlier.
 A bypass token authorizes a bypass request when the broker holds it, the request has exactly one `X-Devolutions-Bypass-Token` header and that header's field value ([RFC 9110 §5.5][rfc9110-field-values]) is the token with exact characters, the request's body is equal to the bound request ([§equal-requests](#equal-requests)) with the same `RequestId`, and the SID of the request's owner is the bound user's.
 In a bypass request, `RequestId` is the one the token binds, which the Agent chooses rather than the owner.
 No response and no event channel frame carries a bypass token.
+A bypass request with exactly one `X-Devolutions-Bypass-Token` header whose field value is a token the broker holds is `BrokerBusy` only while the broker serves another bypass request with exactly one such header and the same field value, so that each token the broker holds needs at most one connection beyond those the broker allows.
+This limits the `BrokerBusy` response only: the broker may still close the connection of such a request without a response as [§transport](#transport) states.
 The outcomes of a bypass request, in the order of [§errors](#errors) item 8, are:
 
 1. the replayed bypass response, when the request has exactly one `X-Devolutions-Bypass-Token` header and the broker holds an operation started for a bypass request of the same owner whose header carried the same token, with an equal body and the same `RequestId`;
 2. `BypassTokenRejected`, when no bypass token authorizes the request;
-3. `ProtectedPackage`, when `Operation` is `Uninstall` and the request names Devolutions Agent, or the broker cannot read the product code of the installed Devolutions Agent;
+3. `ProtectedPackage`, when the request is a protected uninstall ([§protected-package](#protected-package));
 4. `BypassRequestUnreadable`, when the request is unreadable ([§bypass-reading](#bypass-reading));
 5. the bypass response.
-
-An Uninstall names Devolutions Agent when its `Manager` and `Package.Id` are `Winget` and `Devolutions.Agent`, or `Chocolatey` and `devo-agent`, comparing `Package.Id` ignoring ASCII case after removing its text from its first `#` and then its text from its last `@`, or when its `Manager` is `Winget` and its `Package.Id` contains the product code of the installed Devolutions Agent in hyphenated form, ignoring ASCII case.
-An install or update of Devolutions Agent is not `ProtectedPackage`.
 
 The bypass response has these members.
 
@@ -416,7 +448,10 @@ The bypass response has these members.
 For the bypass response, the broker uses up the token and starts one operation for the request before writing the response, and the operation's owner is the request's owner.
 The broker runs every process of the operation with a token of the bound user that is elevated exactly when `Elevation` is `Elevated`; when it cannot, the operation runs no step and ends `Failed`.
 A used-up token never authorizes a request again, even when its operation fails or the response is lost.
-A bypass request that starts no operation does not use up its token, and its response says nothing about any other request with the same token: `BypassTokenRejected` does not tell whether another request used the token up, and `BrokerBusy`, for which the broker reads none of the body, does not tell whether an earlier request did.
+The broker remembers a used-up token until 60 seconds after the Agent gave it, and does not hold a token that the Agent gives again while the broker remembers it.
+After that, or after a restart, the broker need not tell a used-up token from one it was never given, so the rule that a token starts at most one operation relies on the Agent giving each token once, which belongs to the Agent's contract ([CONTRACT.package-management.md][agent-contract]).
+A token with the characters of a used-up token that the Agent gives after that is a new token, which the broker holds as any other, except that, while the broker holds the operation that a request with those characters started, it may treat the new token as used up and not hold it.
+A bypass request that starts no operation does not use up its token, and its response says nothing about any other request with the same token: `BypassTokenRejected` does not tell whether another request used the token up, and `BrokerBusy` does not tell whether an earlier request did, since the broker reads none of the body and may discard a token before 60 seconds.
 A replayed bypass response has the `OperationId` and `EventPipe` of the response to the request that started the operation, and the operation's current `Status`; the broker starts nothing for it.
 When several bypass requests with one token arrive together, the broker starts at most one operation for them, every response to them that carries an `OperationId` carries that operation's, and each of them that has the owner, body and `RequestId` of the one that started it gets the bypass response or the replayed bypass response.
 A client that does not know the outcome of a bypass request sends the same request again with the same token, and gets the operation that request started, if any, without starting a second one, for as long as the broker holds the operation ([§operations](#operations)); once it no longer holds it, the request is `BypassTokenRejected`.
@@ -428,7 +463,7 @@ The `RequestId` of a bypass request neither conflicts with nor replays an execut
 A bypass request with `Source` is read as the package request with the same members, without `RequestId`, under [CONTRACT.policy.md §reading](CONTRACT.policy.md#reading), and the broker runs the command that reading describes.
 A bypass request is not evaluated, so an unreadable one gets the error `BypassRequestUnreadable` rather than a decision.
 A bypass request without `Source` leaves the choice of source to the manager.
-It is read in the same way, with the `Source.Name` this list gives it, or with none; a case of a reading that tests `Source.Name` applies only when the request has one, and a case that tests only other members still applies:
+It is read in the same way, with the `Source.Name` this list gives it, or with none; within a case of a reading, a test of `Source.Name` applies only when the request has one, and a test of other members alone still applies, also where the case joins the two with "or":
 
 - under a manager whose reading names its only source name, or the only source name of the request's operation, `Source.Name` is that name, and the broker runs the command for it;
 - under `Scoop`, the request has no `Source.Name`, the broker passes `Package.Id` alone, which Scoop looks up in its buckets, and the request is unreadable unless `Package.Id` is one or more ASCII letters, digits, `-`, `_` and `.`, contains no `...`, does not end with `.`, and does not end with `.json` ignoring ASCII case;
@@ -444,7 +479,7 @@ An operation runs these steps in order, skipping a step whose `OptIns` member it
 
 1. it stops the processes of `KillBeforeOperation`;
 2. it runs the `Pre` command of `PrePostCommands`;
-3. it runs the manager process, which carries out the package request;
+3. it runs the manager process ([§def-manager-process](#def-manager-process)), which carries out the package request;
 4. it runs the `Post` command of `PrePostCommands`.
 
 This table is the closed set of operation statuses.
@@ -507,16 +542,22 @@ The broker creates the pipe as the first instance of its name and allows no othe
 Any process of the operation owner's Windows user, the local system and members of the Administrators group can open the pipe, for reading only; another process of the same user can therefore read the frames of an operation started by an execution request.
 The broker serves at most one connection on the pipe.
 For an operation started by a bypass request, the broker sends frames only on a connection from a process it authenticates ([§authentication](#authentication)) as the operation's owner ([§def-owner](#def-owner)), and closes any other connection without sending a frame; that connection is not the one it serves.
+After it closes such a connection, the broker does not listen on the pipe for one second, which limits how often a process that keeps connecting makes the broker identify it.
+Until the broker closes the channel, opening the pipe fails with `ERROR_PIPE_BUSY` while a process is connected to it or the broker is not listening on it.
+A client that finds the pipe busy waits for an instance, such as with `WaitNamedPipe`, and opens it again.
+The channel is closed once opening the pipe fails with `ERROR_FILE_NOT_FOUND`.
+The channel promises no delivery to the owner: another process that can open the pipe can connect to its single instance before the owner does, and for an operation started by a bypass request can keep the pipe busy by connecting again and again.
 The broker closes the channel only:
 
 - after sending `FINISH`;
 - when no connection it serves has opened 60 seconds after the operation's status became terminal;
-- when writing a frame has made no progress for 30 seconds;
+- when a frame is not fully written 30 seconds after the broker began writing it;
 - when the client closes its end;
+- when a failure of the broker leaves it unable to tell which process is connected to the pipe: listening on the pipe fails, the identification of a connected process does not complete, or closing a connection it does not serve fails or does not complete;
 - when the broker stops.
 
 Closing the channel never affects the operation.
-A client whose channel closes before the `FINISH` frame learns the operation's status with status requests.
+A client that cannot open the channel, or whose channel closes before the `FINISH` frame, learns the operation's status with status requests.
 
 <a id="frames"></a>
 ### Frames
@@ -587,7 +628,7 @@ This table is the closed set of `InvalidReason` values.
 | `UnsupportedPath`       | has a path whose form or extension the broker does not read                              |
 | `InsecureStorage`       | or its location fails the broker's storage security checks                               |
 | `InvalidDocument`       | is not a valid policy document ([CONTRACT.policy.md §errors](CONTRACT.policy.md#errors)) |
-| `Unconvertible`         | holds a policy in an earlier format that the broker cannot convert exactly               |
+| `Unconvertible`         | holds a policy in an earlier format that the broker refuses to convert                   |
 | `MonitoringUnavailable` | cannot be watched for changes, so the broker does not rely on it                         |
 
 This table is the closed set of `ReadOnlyReason` values.
@@ -612,6 +653,8 @@ A policy error is an object with these members, reporting one error of [CONTRACT
 | --------- | ---------------------------------------------------------------------- |
 | `Code`    | an error code from that section                                        |
 | `Pointer` | the error's location, a [JSON Pointer][rfc6901] string, possibly empty |
+
+A list of policy errors may hold one error, with the same `Code` and `Pointer`, more than once, as a reader may report it more than once ([CONTRACT.policy.md §errors](CONTRACT.policy.md#errors)).
 
 <a id="validation"></a>
 ## Policy validation
@@ -656,6 +699,7 @@ A package request evaluated after the response is evaluated against the new poli
 When several replacement requests with the same `ExpectedStoreToken` arrive together, at most one of them succeeds, and no other writes the policy file.
 A client that does not know the outcome of a replacement reads the policy management state: a `Document` equal to the one it sent shows that its replacement, or one with the same document, succeeded.
 
+[agent-contract]: https://github.com/Devolutions/devolutions-gateway/blob/master/crates/agent-channel-proto/CONTRACT.package-management.md
 [rfc6901]: https://www.rfc-editor.org/rfc/rfc6901
 [rfc8259]: https://www.rfc-editor.org/rfc/rfc8259
 [rfc9110-field-values]: https://www.rfc-editor.org/rfc/rfc9110#section-5.5

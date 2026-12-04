@@ -121,6 +121,7 @@ Rules that silently never match uninstalls, and versioned Allow rules that impli
 The broker never runs pre/post commands for a request that runs elevated, whatever the policy grants and even in audit mode, because such a command is an arbitrary command run as administrator.
 An allowed request that asks for one runs nothing, and that refusal is not a decision.
 On a run as administrator, the broker resolves a source name only through machine-wide configuration, because a source is identified by its name and a name the user can redefine would point a trusted source at another server.
+The broker never uninstalls Devolutions Agent, which hosts it, whatever a policy or a bypass token allows, because removing the Agent through the broker removes policy enforcement with it.
 
 <a id="remote-operations"></a>
 ## Remote operations

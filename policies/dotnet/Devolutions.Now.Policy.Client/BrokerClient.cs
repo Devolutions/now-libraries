@@ -612,6 +612,7 @@ public sealed class BrokerClient : IDisposable
         415 => [ErrorCode.UnsupportedMediaType],
         422 => [ErrorCode.ValidationFailed],
         501 => [ErrorCode.UnsupportedEndpoint],
+        503 => [ErrorCode.BrokerBusy],
         _ => null,
     };
 

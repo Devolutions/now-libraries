@@ -158,6 +158,7 @@ public enum ErrorCode
     UnsupportedPolicyFilesystem,
     PolicyPersistenceFailed,
     PolicyActivationFailed,
+    BrokerBusy,
 }
 
 /// <summary>Transport kind of a per-operation event channel.</summary>
