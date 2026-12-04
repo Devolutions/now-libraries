@@ -457,7 +457,7 @@ public static class PolicyReader
 
             string? reason = rule.Get("Reason") is { } reasonNode ? AsString(reasonNode) : null;
 
-            Selection select = Required(rule, "Select") is { } selectNode ? ReadSelection(selectNode) ?? EmptySelection : EmptySelection;
+            Selection select = Required(rule, "Select") is { } selectNode ? ReadSelection(selectNode) ?? Selection.Empty : Selection.Empty;
 
             List<Selection> except = [];
             if (rule.Get("Except") is { } exceptNode)
@@ -493,8 +493,6 @@ public static class PolicyReader
                 ? new Rule(id, enabled, d, reason, select, except, optIns)
                 : null;
         }
-
-        private static Selection EmptySelection { get; } = new(null, null, null, null, null, null, null);
 
         /// <summary>Reads a selection (§selection).</summary>
         private Selection? ReadSelection(Node node)
