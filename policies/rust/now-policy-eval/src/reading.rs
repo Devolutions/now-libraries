@@ -5,7 +5,7 @@
 //! [§reading]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#reading
 //! [§managers]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#managers
 
-use crate::request::{OptIns, Request};
+use crate::request::{BadRequest, OptIns, Request, Source};
 use crate::text::{is_default_ignorable, is_white_space};
 use crate::values::{Architecture, Elevation, Manager, Operation, OptIn, OptInSet, Scope};
 use crate::version::{Version, is_semantic_version};
@@ -57,10 +57,15 @@ pub(crate) enum InstallLocation {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Unreadable;
 
-/// Reads the well-formed `request` the way the broker executes it.
+/// Reads `request`, which is well-formed apart from its source, the way the broker executes it.
+///
+/// A request without `Source.Name` leaves the choice of source to the manager, and a case of its manager's reading that tests `Source.Name` does not apply to it ([§bypass-reading]).
+///
+/// [§bypass-reading]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#bypass-reading
 pub(crate) fn read(request: &Request) -> Result<ReadRequest, Unreadable> {
     let operation = request.operation;
     let manager = request.manager;
+    let source_name = request.source.as_ref().map(|source| source.name.as_str());
     let used = used_opt_ins(&request.opt_ins);
     let custom_parameters: &[String] = request
         .opt_ins
@@ -68,7 +73,7 @@ pub(crate) fn read(request: &Request) -> Result<ReadRequest, Unreadable> {
         .as_ref()
         .map_or(&[], |parameters| &parameters.values);
 
-    if !(command_is_built(request, used, custom_parameters) && version_is_readable(request)) {
+    if !(command_is_built(request, source_name, used, custom_parameters) && version_is_readable(request)) {
         return Err(Unreadable);
     }
 
@@ -84,7 +89,7 @@ pub(crate) fn read(request: &Request) -> Result<ReadRequest, Unreadable> {
         _ => ParameterEffects::default(),
     };
 
-    let manifest_source = manager == Manager::Scoop && is_scoop_manifest(&request.source.name);
+    let manifest_source = manager == Manager::Scoop && source_name.is_some_and(is_scoop_manifest);
     let identity = read_identity(manager, &request.package.id);
     let canonical_form = canonical_form(manager, manifest_source);
 
@@ -92,19 +97,28 @@ pub(crate) fn read(request: &Request) -> Result<ReadRequest, Unreadable> {
     // UNTESTED: the source of an Uninstall is unknown.
     // A valid policy names a source only in a selection without `Uninstall` and never consults `TrustedSources` for an uninstall, so no evaluation shows this value.
     // Keep it unknown when changing this code: a known source would let a rule that names a source match an uninstall if validation ever allowed one.
-    let source = (operation != Operation::Uninstall).then(|| request.source.name.clone());
+    let source = source_name
+        .filter(|_| operation != Operation::Uninstall)
+        .map(str::to_owned);
 
     let version = concrete_version(manager, request.package.version.as_deref(), &identity, &parameters);
     let missing_version = matches!(operation, Operation::Install | Operation::Update)
         && !matches!(manager, Manager::Scoop | Manager::Vcpkg)
         && version.is_none();
 
-    let scope = read_scope(manager, operation, request.scope, &parameters);
-    let architecture = read_architecture(manager, request.package.architecture, &request.source.name, &parameters);
+    let scope = read_scope(manager, operation, request.scope, request.elevation, &parameters);
+    let architecture = read_architecture(manager, request.package.architecture, source_name, &parameters);
 
-    // A request that may act machine-wide without saying so in `Scope` is unreadable when it runs non-elevated.
+    // A request that acts machine-wide without saying so in `Scope` is unreadable when it runs non-elevated, and one that works for the user alone without saying so is unreadable when it runs elevated.
+    // A request whose scope a custom parameter makes unknown may do either, so it is unreadable under both elevations.
+    // An elevated request whose scope is unknown for any other reason is unreadable too, whatever its `Scope`, because its command cannot say that it acts machine-wide.
+    let scope_contradicts_elevation = match request.elevation {
+        Elevation::NonElevated => scope == Some(Scope::Machine),
+        Elevation::Elevated => scope == Some(Scope::User),
+    };
     let scope_unknown_by_parameter = !parameters.scopes.is_empty() && scope.is_none();
-    if request.elevation == Elevation::NonElevated && (scope == Some(Scope::Machine) || scope_unknown_by_parameter) {
+    let scope_unknown_while_elevated = scope.is_none() && request.elevation == Elevation::Elevated;
+    if scope_contradicts_elevation || scope_unknown_by_parameter || scope_unknown_while_elevated {
         return Err(Unreadable);
     }
 
@@ -133,6 +147,53 @@ pub(crate) fn read(request: &Request) -> Result<ReadRequest, Unreadable> {
     })
 }
 
+/// How the broker reads a bypass request ([§bypass-reading]).
+///
+/// The reading alone does not decide the outcome of a bypass request.
+/// `BypassTokenRejected` and `ProtectedPackage` take precedence over `BypassRequestUnreadable` and over running the command ([§bypass]), and the caller decides both.
+///
+/// [§bypass]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#bypass
+/// [§bypass-reading]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#bypass-reading
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BypassReading {
+    /// The request is readable, and the command for it uses `source`.
+    ///
+    /// `source` is the request's own `Source` when it has one.
+    /// Otherwise it is the only source name that the reading of the request's manager names for its operation, or `None`, which leaves the choice of source to the manager.
+    Readable { source: Option<Source> },
+    /// The request is unreadable, so the broker runs nothing for it.
+    Unreadable,
+}
+
+/// Reads the body of a bypass request, without its `RequestId`, the way the broker executes it ([§bypass-reading]).
+///
+/// A bypass request is not evaluated against any policy, so this gives no decision.
+/// A request that is not a well-formed bypass request ([`Request::is_well_formed_bypass`]) gets [`BadRequest`].
+///
+/// [§bypass-reading]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#bypass-reading
+pub fn read_bypass(request: &Request) -> Result<BypassReading, BadRequest> {
+    if !request.is_well_formed_bypass() {
+        return Err(BadRequest);
+    }
+
+    // A run as administrator uses only sources from machine-wide configuration, and only an administrator can change the sources that WinGet and Chocolatey are configured with.
+    let elevated_without_source = request.source.is_none()
+        && request.operation != Operation::Uninstall
+        && request.elevation == Elevation::Elevated
+        && !matches!(request.manager, Manager::Winget | Manager::Chocolatey);
+
+    let mut read_as = request.clone();
+    read_as.source = read_as
+        .source
+        .or_else(|| only_source_name(request.manager, request.operation).map(|name| Source { name: name.to_owned() }));
+
+    if elevated_without_source || read(&read_as).is_err() {
+        return Ok(BypassReading::Unreadable);
+    }
+
+    Ok(BypassReading::Readable { source: read_as.source })
+}
+
 /// Returns the opt-ins a request uses, which are exactly the keys of its `OptIns` ([§opt-ins]).
 ///
 /// [§opt-ins]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#opt-ins
@@ -156,14 +217,13 @@ fn used_opt_ins(opt_ins: &OptIns) -> OptInSet {
     used
 }
 
-/// Returns whether the broker builds a command for `request`, apart from the cases that concern its version and custom parameters ([§reading], [§managers]).
+/// Returns whether the broker builds a command for `request` with the source name `source`, apart from the cases that concern its version and custom parameters ([§reading], [§managers]).
 ///
 /// [§reading]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#reading
 /// [§managers]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#managers
-fn command_is_built(request: &Request, used: OptInSet, custom_parameters: &[String]) -> bool {
+fn command_is_built(request: &Request, source: Option<&str>, used: OptInSet, custom_parameters: &[String]) -> bool {
     let manager = request.manager;
     let id = request.package.id.as_str();
-    let source = request.source.name.as_str();
     let uninstall = request.operation == Operation::Uninstall;
     let elevated = request.elevation == Elevation::Elevated;
     let architecture = request.package.architecture;
@@ -186,12 +246,17 @@ fn command_is_built(request: &Request, used: OptInSet, custom_parameters: &[Stri
 
     // The broker cannot pass U+0000, U+000A and U+000D to a manager.
     let unpassable = |text: &str| text.contains(['\0', '\n', '\r']);
-    let source_distinct = !source.starts_with(is_white_space)
-        && !source.ends_with(is_white_space)
-        && !source.chars().any(is_default_ignorable);
+    let source_distinct = source.is_none_or(|source| {
+        !source.starts_with(is_white_space)
+            && !source.ends_with(is_white_space)
+            && !source.chars().any(is_default_ignorable)
+    });
+    // A reading that names the only source name compares `Source.Name` with it ignoring ASCII case.
+    let only_source_name_matches = only_source_name(manager, request.operation)
+        .is_none_or(|only| source.is_none_or(|source| source.eq_ignore_ascii_case(only)));
     let id_reads_as_an_option = matches!(manager, Manager::Winget | Manager::Dotnet) && id.starts_with('-');
 
-    let common = !unpassable(source)
+    let common = !source.is_some_and(unpassable)
         && !unpassable(id)
         && !custom_parameters.iter().any(|parameter| unpassable(parameter))
         && !custom_parameters
@@ -199,6 +264,7 @@ fn command_is_built(request: &Request, used: OptInSet, custom_parameters: &[Stri
             .any(|parameter| has_non_ascii_option_name(parameter))
         && !installer_arguments.is_some_and(unpassable)
         && source_distinct
+        && only_source_name_matches
         && (matches!(manager, Manager::Winget | Manager::Scoop) || !used.contains(OptIn::CustomParameters))
         && (manager == Manager::Winget || !used.contains(OptIn::InstallerArguments))
         && !id_reads_as_an_option;
@@ -212,9 +278,22 @@ fn command_is_built(request: &Request, used: OptInSet, custom_parameters: &[Stri
                 && !location.is_some_and(has_batch_character)
                 && !custom_parameters.iter().any(|parameter| has_batch_character(parameter))
                 && !installer_arguments.is_some_and(has_batch_character)
-                && is_plain_source_name(source)
+                && source.is_none_or(is_plain_source_name)
+                // WinGet drops every `-` at the start of a long option, so it reads `---dependency-source` as `--dependency-source`.
+                && !custom_parameters.iter().any(|parameter| parameter.starts_with("---"))
         }
-        Manager::PowerShell | Manager::PowerShell7 => is_plain_source_name(source) && !id.contains(['[', ']']),
+        // Where a case joins a test of `Source.Name` and a test of `Package.Id` with "or", the test of `Package.Id` applies without a source name too.
+        Manager::PowerShell | Manager::PowerShell7 => {
+            let elevated_install_or_update = elevated && !uninstall;
+            source.is_none_or(is_plain_source_name)
+                && !id.contains(['[', ']'])
+                // PSResourceGet resolves a repository name only through the registrations in the user's profile, which the user's non-elevated processes can change.
+                && !(manager == Manager::PowerShell7 && elevated_install_or_update)
+                // An elevated PowerShellGet run uses a repository store that only administrators can change and whose only registration is `PSGallery`.
+                && !(manager == Manager::PowerShell
+                    && elevated_install_or_update
+                    && source.is_some_and(|source| !source.eq_ignore_ascii_case("PSGallery")))
+        }
         Manager::Scoop => {
             !elevated
                 && !refuses(&[
@@ -240,20 +319,22 @@ fn command_is_built(request: &Request, used: OptInSet, custom_parameters: &[Stri
                     OptIn::UninstallPrevious,
                 ])
                 && architecture.is_none()
-                && is_vcpkg_triplet(source)
-                && parse_vcpkg_port_spec(id).is_some_and(|(_, triplet)| triplet.is_none_or(|triplet| triplet == source))
+                && source.is_none_or(is_vcpkg_triplet)
+                // Without a source name, the port-spec test applies and the triplet comparison does not, as under PowerShell.
+                && parse_vcpkg_port_spec(id).is_some_and(|(_, triplet)| {
+                    triplet.is_none_or(|triplet| source.is_none_or(|source| triplet == source))
+                })
         }
         Manager::Npm | Manager::Bun => {
-            let (only_source, identifier_is_known) = if manager == Manager::Npm {
-                ("npm", npm_names(id).is_some())
+            let identifier_is_known = if manager == Manager::Npm {
+                npm_names(id).is_some()
             } else {
-                ("Bun", is_npm_registry_name(id))
+                is_npm_registry_name(id)
             };
             let uninstall_version_unpassable =
                 manager == Manager::Npm && uninstall && request.package.version.as_deref().is_some_and(unpassable);
 
-            source.eq_ignore_ascii_case(only_source)
-                && !elevated
+            !elevated
                 && !refuses(&[
                     OptIn::Interactive,
                     OptIn::SkipHashCheck,
@@ -267,8 +348,7 @@ fn command_is_built(request: &Request, used: OptInSet, custom_parameters: &[Stri
                 && !uninstall_version_unpassable
         }
         Manager::Cargo => {
-            source.eq_ignore_ascii_case("crates.io")
-                && !elevated
+            !elevated
                 && !refuses(&[
                     OptIn::Interactive,
                     OptIn::SkipHashCheck,
@@ -287,8 +367,7 @@ fn command_is_built(request: &Request, used: OptInSet, custom_parameters: &[Stri
                 && !(uninstall && request.package.version.is_some())
         }
         Manager::Pip => {
-            source.eq_ignore_ascii_case("pip")
-                && !elevated
+            !elevated
                 && !refuses(&[
                     OptIn::Interactive,
                     OptIn::SkipHashCheck,
@@ -305,8 +384,7 @@ fn command_is_built(request: &Request, used: OptInSet, custom_parameters: &[Stri
                 && !(uninstall && request.package.version.is_some())
         }
         Manager::Dotnet => {
-            (uninstall || source.eq_ignore_ascii_case("nuget.org"))
-                && request.scope != Some(Scope::Machine)
+            request.scope != Some(Scope::Machine)
                 && !refuses(&[
                     OptIn::Interactive,
                     OptIn::SkipHashCheck,
@@ -331,9 +409,38 @@ fn command_is_built(request: &Request, used: OptInSet, custom_parameters: &[Stri
                 && !lowercase_id.ends_with(".config")
                 && !lowercase_id.ends_with(".nupkg")
                 && lowercase_id != "all"
-                && (uninstall || is_plain_source_name(source))
+                // The broker passes no source on an Uninstall.
+                && (uninstall
+                    || source.is_none_or(|source| {
+                        is_plain_source_name(source) && !names_chocolatey_alternative_source(source)
+                    }))
         }
         Manager::Apt | Manager::Dnf | Manager::Flatpak | Manager::Homebrew | Manager::Pacman | Manager::Snap => false,
+    }
+}
+
+/// Returns the only source name that the reading of `manager` names for `operation`, if it names one ([§managers]).
+///
+/// [§managers]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#managers
+fn only_source_name(manager: Manager, operation: Operation) -> Option<&'static str> {
+    match manager {
+        Manager::Npm => Some("npm"),
+        Manager::Bun => Some("Bun"),
+        Manager::Cargo => Some("crates.io"),
+        Manager::Pip => Some("pip"),
+        Manager::Dotnet => (operation != Operation::Uninstall).then_some("nuget.org"),
+        Manager::Winget
+        | Manager::PowerShell
+        | Manager::PowerShell7
+        | Manager::Apt
+        | Manager::Chocolatey
+        | Manager::Dnf
+        | Manager::Flatpak
+        | Manager::Homebrew
+        | Manager::Pacman
+        | Manager::Scoop
+        | Manager::Snap
+        | Manager::Vcpkg => None,
     }
 }
 
@@ -375,6 +482,19 @@ fn has_batch_character(text: &str) -> bool {
     text.contains(['"', '%', '!', '^', '&', '|', '<', '>'])
 }
 
+/// Returns whether `name` names a Chocolatey alternative source ([§manager-chocolatey]).
+///
+/// Chocolatey runs another installer for such a name in place of its configured sources, so no rule written for `Chocolatey` describes what runs.
+///
+/// [§manager-chocolatey]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#manager-chocolatey
+fn names_chocolatey_alternative_source(name: &str) -> bool {
+    let names_an_installer = ["cygwin", "python", "ruby", "webpi", "windowsfeature", "windowsfeatures"]
+        .iter()
+        .any(|alternative| name.eq_ignore_ascii_case(alternative));
+    let is_a_number = !name.is_empty() && name.bytes().all(|b| b.is_ascii_digit());
+    names_an_installer || is_a_number
+}
+
 /// Returns whether `name` is a plain source name ([§managers]).
 ///
 /// [§managers]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#managers
@@ -414,8 +534,10 @@ enum WingetOption {
     Version,
     /// Would change the source, or the source of the package's dependencies.
     Source,
-    /// Upgrades every installed package that has an update when the operation is an Update.
+    /// Upgrades every installed package that has an update, which the table lists on an Update only.
     UpgradeAll,
+    /// Has no effect.
+    Silent,
 }
 
 impl WingetOption {
@@ -437,6 +559,7 @@ impl WingetOption {
             ("dependency-source", WingetOption::Source),
             ("all", WingetOption::UpgradeAll),
             ("recurse", WingetOption::UpgradeAll),
+            ("silent", WingetOption::Silent),
         ];
 
         LONG.iter()
@@ -452,6 +575,7 @@ impl WingetOption {
             'v' => Some(Self::Version),
             's' | 'm' => Some(Self::Source),
             'r' => Some(Self::UpgradeAll),
+            'h' => Some(Self::Silent),
             _ => None,
         }
     }
@@ -469,43 +593,50 @@ impl WingetOption {
 /// [§manager-winget]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#manager-winget
 fn read_winget_parameters(operation: Operation, parameters: &[String]) -> Result<ParameterEffects, Unreadable> {
     let mut effects = ParameterEffects::default();
-    let mut idx = 0;
+    let mut elements = parameters.iter().map(String::as_str);
+    // Whether the current element is uncertain: it may be the value of the option before it or an element of its own.
+    let mut uncertain = false;
+    // Whether an uncertain `--` came before, which ends the options if it is an element of its own, so that no later option sets a property.
+    let mut after_uncertain_end = false;
+    // The table lists `--all`, `--recurse` and `-r` on an Update only, and each option it does not list is `None`.
+    let listed = |option: Option<WingetOption>| {
+        option.filter(|option| *option != WingetOption::UpgradeAll || operation == Operation::Update)
+    };
 
-    while idx < parameters.len() {
-        let element = parameters[idx].as_str();
-        idx += 1;
-
+    while let Some(element) = elements.next() {
         if element == "--" {
-            break;
+            if !uncertain {
+                break;
+            }
+            after_uncertain_end = true;
+            uncertain = false;
+            continue;
         }
 
-        let names = element.split('=').next().unwrap_or_default();
-        let (named_options, takes_value): (Vec<WingetOption>, bool) = if let Some(long) = names.strip_prefix("--") {
-            (WingetOption::from_long(long).into_iter().collect(), true)
-        } else if let Some(shorts) = names.strip_prefix('-').filter(|_| 1 < element.len()) {
-            (
-                shorts.chars().filter_map(WingetOption::from_short).collect(),
-                shorts.chars().count() == 1,
-            )
+        let before_equals = element.split('=').next().unwrap_or_default();
+        let named: Vec<Option<WingetOption>> = if let Some(long) = before_equals.strip_prefix("--") {
+            vec![listed(WingetOption::from_long(long))]
+        } else if let Some(shorts) = before_equals.strip_prefix('-').filter(|_| 1 < element.len()) {
+            shorts
+                .chars()
+                .map(|name| listed(WingetOption::from_short(name)))
+                .collect()
         } else {
-            continue;
+            Vec::new()
         };
+        // An uncertain element takes no value: each option it names that would take one sets its property to unknown, makes the version unknown or makes the request unreadable, whatever the value.
+        let takes_value = named.len() == 1 && !uncertain;
 
-        for option in named_options {
+        for option in named.iter().copied().flatten() {
             let value = if option.takes_value() && takes_value {
                 match element.split_once('=') {
-                    Some((_, value)) => Some(value.to_owned()),
-                    None => {
-                        let next = parameters.get(idx).cloned();
-                        if next.is_some() {
-                            idx += 1;
-                        }
-                        next
-                    }
+                    Some((_, value)) => Some(value),
+                    None => elements.next(),
                 }
             } else {
                 None
-            };
+            }
+            .filter(|_| !after_uncertain_end);
 
             match option {
                 WingetOption::Location
@@ -514,27 +645,42 @@ fn read_winget_parameters(operation: Operation, parameters: &[String]) -> Result
                 | WingetOption::SkipHashCheck
                 | WingetOption::NoUpgrade
                 | WingetOption::UninstallPrevious
-                | WingetOption::Source => return Err(Unreadable),
-                WingetOption::UpgradeAll if operation == Operation::Update => return Err(Unreadable),
-                WingetOption::UpgradeAll => {}
+                | WingetOption::Source
+                | WingetOption::UpgradeAll => return Err(Unreadable),
+                WingetOption::Silent => {}
                 WingetOption::Scope => effects.scopes.push(value.and_then(|value| {
                     Scope::ALL
                         .iter()
                         .copied()
-                        .find(|scope| scope.as_str().eq_ignore_ascii_case(&value))
+                        .find(|scope| scope.as_str().eq_ignore_ascii_case(value))
                 })),
                 WingetOption::Architecture => effects.architectures.push(value.and_then(|value| {
                     Architecture::ALL
                         .iter()
                         .copied()
-                        .find(|architecture| architecture.as_str().eq_ignore_ascii_case(&value))
+                        .find(|architecture| architecture.as_str().eq_ignore_ascii_case(value))
                 })),
                 WingetOption::Version => effects.selects_version = true,
             }
         }
+
+        uncertain = makes_next_element_uncertain(element, &named, uncertain);
     }
 
     Ok(effects)
+}
+
+/// Returns whether the WinGet custom parameter after `element` is uncertain, given the options `element` names, `None` for each that the table does not list for the request's operation, and whether `element` is uncertain itself ([§manager-winget]).
+///
+/// WinGet gives an option that the table does not list, and that takes a value, the next element whatever that element is, so that element may be a value or an element of its own.
+/// An option the table lists without a value is a flag on that operation, which never takes the next element.
+///
+/// [§manager-winget]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#manager-winget
+fn makes_next_element_uncertain(element: &str, named: &[Option<WingetOption>], uncertain: bool) -> bool {
+    match named {
+        [option] => !element.contains('=') && (uncertain || option.is_none()),
+        _ => false,
+    }
 }
 
 /// Returns whether a Scoop custom parameter makes the request unreadable ([§manager-scoop]).
@@ -586,7 +732,8 @@ fn is_scoop_manifest(text: &str) -> bool {
 
 /// Returns whether another text fetches the same manifest URL, which a `Source` selector or a `Packages` pattern naming this one would not match ([§manager-scoop]).
 ///
-/// A percent-encoded character, a fragment, an explicit port, an empty host, a trailing `.` on the host, a host whose last label starts with a digit and a dot segment each can allow another text.
+/// A percent-encoded character, a fragment, an explicit port, an empty host, a trailing `.` on the host, a host whose last label starts with a digit, an absent path and a path segment that ends with `.` each can allow another text.
+/// The rules of URLs read an absent path as the path `/` and remove a segment `.` or `..`, and .NET Framework, which fetches the manifest, drops the `.` at the end of any other segment.
 ///
 /// [§manager-scoop]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#manager-scoop
 fn has_alternate_spelling(url: &str) -> bool {
@@ -602,13 +749,15 @@ fn has_alternate_spelling(url: &str) -> bool {
         return false;
     };
 
-    let (host, path) = after_scheme.split_once('/').unwrap_or((after_scheme, ""));
+    let Some((host, path)) = after_scheme.split_once('/') else {
+        return true;
+    };
     host.is_empty()
         || host.contains(':')
         || host.ends_with('.')
         // A numeric host, such as `192.168.0.1`, `3232235777` or `0xc0.0xa8.0.1`, has other spellings.
         || host.rsplit('.').next().is_some_and(|label| label.starts_with(|c: char| c.is_ascii_digit()))
-        || path.split('/').any(|segment| matches!(segment, "." | ".."))
+        || path.split('/').any(|segment| segment.ends_with('.'))
 }
 
 fn starts_with_ignore_ascii_case(text: &str, prefix: &str) -> bool {
@@ -616,15 +765,22 @@ fn starts_with_ignore_ascii_case(text: &str, prefix: &str) -> bool {
         .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
 }
 
-/// Returns whether the request's source name and identifier name exactly one Scoop manifest to install or one app ([§manager-scoop]).
+/// Returns whether the request's source name and identifier name exactly one Scoop manifest to install or one app ([§manager-scoop], [§bypass-reading]).
 ///
 /// [§manager-scoop]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#manager-scoop
-fn scoop_sources_are_readable(operation: Operation, source: &str, id: &str) -> bool {
+/// [§bypass-reading]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#bypass-reading
+fn scoop_sources_are_readable(operation: Operation, source: Option<&str>, id: &str) -> bool {
     let is_word = |text: &str| {
         !text.is_empty()
             && text
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    };
+    let is_json = |text: &str| text.to_ascii_lowercase().ends_with(".json");
+
+    // Without a source name, the broker passes `Package.Id` alone, which Scoop looks up in its buckets.
+    let Some(source) = source else {
+        return is_word(id) && !id.contains("...") && !id.ends_with('.') && !is_json(id);
     };
 
     let names_one_entry = if is_scoop_manifest(source) || is_scoop_manifest(id) {
@@ -636,7 +792,7 @@ fn scoop_sources_are_readable(operation: Operation, source: &str, id: &str) -> b
             // The source equals the identifier here, so one check covers both.
             && !has_alternate_spelling(id)
     } else {
-        is_word(source) && is_word(id) && !id.to_ascii_lowercase().ends_with(".json")
+        is_word(source) && is_word(id) && !is_json(id)
     };
 
     names_one_entry && !source.ends_with('.') && !id.ends_with('.')
@@ -847,23 +1003,41 @@ fn concrete_version(
     resolved_exactly.then(|| version.to_owned())
 }
 
-/// Returns the scope, or `None` when it is unknown.
+/// Returns the scope, or `None` when it is unknown ([§managers], [§manager-winget], [§manager-powershell]).
+///
+/// [§managers]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#managers
+/// [§manager-winget]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#manager-winget
+/// [§manager-powershell]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#manager-powershell
 fn read_scope(
     manager: Manager,
     operation: Operation,
     requested: Option<Scope>,
+    elevation: Elevation,
     parameters: &ParameterEffects,
 ) -> Option<Scope> {
+    // Under WinGet, under PowerShell on an Install or Update, and under PowerShell7 on an Uninstall, the broker makes the command of an elevated request without `Scope` machine-wide.
+    let elevated_without_member = requested.is_none() && elevation == Elevation::Elevated;
+
     match manager {
         Manager::Winget => {
             let mut settings = requested.map(Some).into_iter().chain(parameters.scopes.iter().copied());
             match (settings.next(), settings.next()) {
                 (Some(scope), None) => scope,
+                // The broker passes `--scope machine` when no custom parameter names the long option `--scope`.
+                (None, _) if elevated_without_member => Some(Scope::Machine),
                 _ => None,
             }
         }
-        Manager::Pip | Manager::PowerShell | Manager::PowerShell7 if operation == Operation::Uninstall => None,
+        // The broker passes `-Scope AllUsers` to an Install or Update only, because `Uninstall-Module` does not take it.
+        Manager::PowerShell if elevated_without_member && operation != Operation::Uninstall => Some(Scope::Machine),
+        Manager::PowerShell7 if elevated_without_member && operation == Operation::Uninstall => Some(Scope::Machine),
+        // The broker passes the scope of `Scope` to `Uninstall-PSResource`, and no scope when `Scope` is absent and the request is not elevated.
+        Manager::PowerShell7 if operation == Operation::Uninstall => requested,
+        Manager::Pip | Manager::PowerShell if operation == Operation::Uninstall => None,
         Manager::Chocolatey => Some(requested.unwrap_or(Scope::Machine)),
+        // UNTESTED: an elevated PowerShell7 Install or Update without `Scope` reads as `User`, because the broker passes no `-Scope` to it.
+        // `command_is_built` refuses every such request, so no evaluation shows this scope.
+        // Recheck it if that refusal is ever lifted, because such a run as administrator would then work for the user alone.
         _ => Some(requested.unwrap_or(Scope::User)),
     }
 }
@@ -872,7 +1046,7 @@ fn read_scope(
 fn read_architecture(
     manager: Manager,
     requested: Option<Architecture>,
-    source_name: &str,
+    source_name: Option<&str>,
     parameters: &ParameterEffects,
 ) -> Option<Architecture> {
     match manager {
@@ -886,8 +1060,11 @@ fn read_architecture(
                 _ => None,
             }
         }
+        // UNTESTED: without a source name, the command uses the triplet of `Package.Id`, or Vcpkg's default triplet, so the architecture is unknown.
+        // Only a bypass request lacks a source name, and `read_bypass` reports whether it is readable and its source, never its architecture, so no test shows this value.
+        // Keep it unknown when changing this code: a known architecture would let a rule that selects an architecture apply to such a request if one were ever evaluated.
         Manager::Vcpkg => {
-            let triplet = source_name.to_ascii_lowercase();
+            let triplet = source_name?.to_ascii_lowercase();
             [
                 ("x86-", Architecture::X86),
                 ("x64-", Architecture::X64),

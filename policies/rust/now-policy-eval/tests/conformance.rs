@@ -415,7 +415,7 @@ type JsonObject = serde_json::Map<String, Value>;
 
 /// Reads the suite's request object into a [`Request`] as the README defines it.
 ///
-/// A request that is not well-formed fails the case: an unknown or missing member, a value outside its domain, or `Scope` `Machine` with `Elevation` `NonElevated`.
+/// A request that is not well-formed fails the case: an unknown or missing member, a value outside its domain, `Scope` `Machine` with `Elevation` `NonElevated`, or `Scope` `User` with `Elevation` `Elevated`.
 fn read_request(value: &Value) -> Result<Request, String> {
     let object = fields(
         value,
@@ -453,13 +453,16 @@ fn read_request(value: &Value) -> Result<Request, String> {
     if scope == Some(Scope::Machine) && elevation == Elevation::NonElevated {
         return Err("`Scope` `Machine` contradicts `Elevation` `NonElevated`".to_owned());
     }
+    if scope == Some(Scope::User) && elevation == Elevation::Elevated {
+        return Err("`Scope` `User` contradicts `Elevation` `Elevated`".to_owned());
+    }
 
     Ok(Request {
         operation: enum_value(object, "Operation", Operation::from_name)?,
         manager: enum_value(object, "Manager", Manager::from_name)?,
-        source: Source {
+        source: Some(Source {
             name: bounded_string(source, "Name", 1, 128)?,
-        },
+        }),
         package: Package {
             id,
             version: optional_bounded_string(package, "Version", 1, 128)?,

@@ -6,7 +6,9 @@ use now_policy_eval::{
 };
 use rstest::rstest;
 
-use crate::common::{METADATA, TRUST_ALL, document, request, try_evaluate, winget_install, with_location};
+use crate::common::{
+    METADATA, TRUST_ALL, document, request, source_named, try_evaluate, winget_install, with_location,
+};
 
 /// An Allow rule for every request that grants every opt-in with any value.
 const GRANT_ALL: &str = r#"[{"Id":"all","Decision":"Allow","Select":{},"Grants":{
@@ -27,7 +29,7 @@ fn with_length(set: fn(&mut Request, usize), length: usize) -> Request {
 
 #[rstest]
 // oracle: contract policies/CONTRACT.wire.md §package-request
-#[case::source_name(|r: &mut Request, n| r.source.name = "s".repeat(n), 1, 128)]
+#[case::source_name(|r: &mut Request, n| r.source = source_named(&"s".repeat(n)), 1, 128)]
 #[case::package_id(|r: &mut Request, n| r.package.id = "p".repeat(n), 1, 256)]
 #[case::version(|r: &mut Request, n| r.package.version = Some("1".repeat(n)), 1, 128)]
 fn package_request_strings_have_their_lengths(
@@ -38,6 +40,15 @@ fn package_request_strings_have_their_lengths(
     let check = |length| check_of(&with_length(set, length));
     assert_eq!([check(min), check(max)], [Ok(Check::AllowRules); 2]);
     assert_eq!([check(min - 1), check(max + 1)], [Err(BadRequest); 2]);
+}
+
+#[test]
+fn package_request_without_source_is_bad_request() {
+    // oracle: contract policies/CONTRACT.wire.md §package-request
+    let mut request = winget_install();
+    request.source = None;
+    assert!(!request.is_well_formed());
+    assert_eq!(check_of(&request), Err(BadRequest));
 }
 
 #[rstest]
@@ -128,8 +139,12 @@ fn processes_to_kill_have_no_wildcards(#[case] process: &str, #[case] expected: 
 #[case::machine_elevated(Some(Scope::Machine), Elevation::Elevated, Ok(Check::AllowRules))]
 #[case::machine_non_elevated(Some(Scope::Machine), Elevation::NonElevated, Err(BadRequest))]
 #[case::user_non_elevated(Some(Scope::User), Elevation::NonElevated, Ok(Check::AllowRules))]
-#[case::user_elevated(Some(Scope::User), Elevation::Elevated, Ok(Check::AllowRules))]
-fn machine_scope_needs_elevation(
+#[case::user_elevated(Some(Scope::User), Elevation::Elevated, Err(BadRequest))]
+// oracle: contract policies/CONTRACT.wire.md §package-request
+// oracle: contract policies/CONTRACT.policy.md §reading
+#[case::absent_non_elevated(None, Elevation::NonElevated, Ok(Check::AllowRules))]
+#[case::absent_elevated(None, Elevation::Elevated, Ok(Check::AllowRules))]
+fn scope_member_agrees_with_elevation(
     #[case] scope: Option<Scope>,
     #[case] elevation: Elevation,
     #[case] expected: Result<Check, BadRequest>,
@@ -147,7 +162,7 @@ fn malformed_request_gets_an_error_whatever_the_policy_and_audit_mode_say() {
         r#"{{"PolicyFormatVersion":"2.0.0","Metadata":{METADATA},"Enforcement":{{"AuditMode":true}},"TrustedSources":{TRUST_ALL},"Rules":[{{"Id":"all","Decision":"Allow","Select":{{}}}}]}}"#
     );
     let mut request = winget_install();
-    request.source.name = String::new();
+    request.source = source_named("");
     assert_eq!(try_evaluate(&policy, &request), Err(BadRequest));
 }
 

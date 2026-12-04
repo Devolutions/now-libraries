@@ -13,15 +13,21 @@ use crate::values::{Architecture, Elevation, InstallerArgumentsMode, Manager, Op
 
 /// A request to install, update or uninstall one package through one manager.
 ///
-/// The types allow requests that the wire contract rejects as `BadRequest` ([§package-request]): a member outside its lengths, an empty list or string, a `Package.Id` outside its character set, `PrePostCommands` with neither `Pre` nor `Post`, a `*` or `?` in `Processes`, and `Scope` `Machine` with `Elevation` `NonElevated`.
+/// The types allow requests that the wire contract rejects as `BadRequest` ([§package-request]): an absent `source`, a member outside its lengths, an empty list or string, a `Package.Id` outside its character set, `PrePostCommands` with neither `Pre` nor `Post`, a `*` or `?` in `Processes`, `Scope` `Machine` with `Elevation` `NonElevated`, and `Scope` `User` with `Elevation` `Elevated`.
 /// [`evaluate`](crate::evaluate) returns [`BadRequest`] for such a request, whatever the policy says.
 ///
+/// The same type holds the body of a bypass request without its `RequestId` ([§bypass]), which [`read_bypass`](crate::read_bypass) reads.
+///
 /// [§package-request]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#package-request
+/// [§bypass]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#bypass
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
     pub operation: Operation,
     pub manager: Manager,
-    pub source: Source,
+    /// The source the request names, which a package request always has.
+    ///
+    /// A bypass request may leave it out, and then leaves the choice of source to the manager.
+    pub source: Option<Source>,
     pub package: Package,
     /// The scope the request names, or `None` to leave it to the manager's reading.
     pub scope: Option<Scope>,
@@ -121,11 +127,41 @@ pub struct KillBeforeOperation {
 }
 
 impl Request {
-    /// Returns whether the request is well-formed under the wire contract ([§package-request]).
+    /// Returns whether the request is a well-formed package request under the wire contract ([§package-request]).
+    ///
+    /// A request that is not well-formed is `BadRequest` and gets no decision; one that is well-formed may still be unreadable, which is a decision.
     ///
     /// [§package-request]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#package-request
-    pub(crate) fn is_well_formed(&self) -> bool {
-        let within = |text: &str, max: usize| (1..=max).contains(&text.len());
+    pub fn is_well_formed(&self) -> bool {
+        self.source.as_ref().is_some_and(|source| within(&source.name, 128)) && self.members_are_well_formed()
+    }
+
+    /// Returns whether the request is the body of a well-formed bypass request, without its `RequestId` ([§bypass]).
+    ///
+    /// A bypass request is a package request whose `Source` is optional on an Install or Update and absent on an Uninstall, whose only opt-in may be `NoUpgrade`, and whose package has no architecture.
+    ///
+    /// [§bypass]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#bypass
+    pub fn is_well_formed_bypass(&self) -> bool {
+        let source_is_well_formed = match &self.source {
+            Some(_) if self.operation == Operation::Uninstall => false,
+            Some(source) => within(&source.name, 128),
+            None => true,
+        };
+        let only_no_upgrade = OptIns {
+            no_upgrade: self.opt_ins.no_upgrade,
+            ..OptIns::default()
+        };
+
+        source_is_well_formed
+            && self.opt_ins == only_no_upgrade
+            && self.package.architecture.is_none()
+            && self.members_are_well_formed()
+    }
+
+    /// Returns whether every member but `source` is well-formed under the wire contract ([§package-request]).
+    ///
+    /// [§package-request]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.wire.md#package-request
+    fn members_are_well_formed(&self) -> bool {
         let package_id_character = |b: u8| {
             b.is_ascii_alphanumeric()
                 || matches!(
@@ -153,7 +189,7 @@ impl Request {
         };
 
         !(self.scope == Some(Scope::Machine) && self.elevation == Elevation::NonElevated)
-            && within(&self.source.name, 128)
+            && !(self.scope == Some(Scope::User) && self.elevation == Elevation::Elevated)
             && within(&self.package.id, 256)
             && self.package.id.bytes().all(package_id_character)
             && self
@@ -186,4 +222,9 @@ impl Request {
                     && kill.processes.iter().all(|process| !process.contains(['*', '?']))
             })
     }
+}
+
+/// Returns whether `text` is 1 to `max` bytes long.
+fn within(text: &str, max: usize) -> bool {
+    (1..=max).contains(&text.len())
 }

@@ -57,9 +57,7 @@ pub(crate) fn request(operation: &str, manager: &str, source: &str, id: &str) ->
     Request {
         operation: Operation::from_name(operation).expect("test operation"),
         manager: Manager::from_name(manager).expect("test manager"),
-        source: Source {
-            name: source.to_owned(),
-        },
+        source: source_named(source),
         package: Package {
             id: id.to_owned(),
             version: None,
@@ -69,6 +67,11 @@ pub(crate) fn request(operation: &str, manager: &str, source: &str, id: &str) ->
         elevation: Elevation::NonElevated,
         opt_ins: OptIns::default(),
     }
+}
+
+/// Returns the source named `name`, as a request names it.
+pub(crate) fn source_named(name: &str) -> Option<Source> {
+    Some(Source { name: name.to_owned() })
 }
 
 /// Returns `request` with the custom parameters `values`.
@@ -82,6 +85,18 @@ pub(crate) fn with_parameters(mut request: Request, values: &[&str]) -> Request 
 /// Returns `request` with the install location `path`.
 pub(crate) fn with_location(mut request: Request, path: &str) -> Request {
     request.opt_ins.custom_install_location = Some(CustomInstallLocation { path: path.to_owned() });
+    request
+}
+
+/// Returns `request` after `change`.
+pub(crate) fn with(mut request: Request, change: fn(&mut Request)) -> Request {
+    change(&mut request);
+    request
+}
+
+/// Returns `request` run elevated.
+pub(crate) fn elevated(mut request: Request) -> Request {
+    request.elevation = Elevation::Elevated;
     request
 }
 

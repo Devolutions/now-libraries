@@ -6,22 +6,15 @@ use now_policy_eval::{
 };
 use rstest::rstest;
 
-use crate::common::{ALLOW_ALL, check_of, evaluate_rules, request, winget_install, with_location, with_parameters};
+use crate::common::{
+    ALLOW_ALL, check_of, elevated, evaluate_rules, request, source_named, winget_install, with, with_location,
+    with_parameters,
+};
 
 /// A request through `manager` installing `id` at `version` from `source`.
 fn install(manager: &str, source: &str, id: &str, version: &str) -> Request {
     let mut request = request("Install", manager, source, id);
     request.package.version = Some(version.to_owned());
-    request
-}
-
-fn with(mut request: Request, change: fn(&mut Request)) -> Request {
-    change(&mut request);
-    request
-}
-
-fn elevated(mut request: Request) -> Request {
-    request.elevation = Elevation::Elevated;
     request
 }
 
@@ -125,7 +118,7 @@ fn package_id_of_256_allowed_characters_is_readable() {
 fn input_bounds_at_their_maximum_are_readable() {
     // oracle: contract policies/CONTRACT.wire.md §package-request
     let mut request = with_location(winget_install(), &format!("C:\\{}", "a".repeat(2045)));
-    request.source.name = "s".repeat(128);
+    request.source = source_named(&"s".repeat(128));
     request.package.version = Some("1".repeat(128));
     request.opt_ins.custom_parameters = Some(CustomParameters {
         values: vec!["p".repeat(512); 64],
@@ -285,6 +278,8 @@ fn install_manifest(url: &str) -> Request {
 #[case::last_segment_is_a_dot("https://example.test/git.json/.")]
 #[case::last_segment_is_dot_dot("https://example.test/..")]
 #[case::empty_segment_before_a_dot_segment("https://example.test//./git.json")]
+#[case::segment_of_three_dots("https://example.test/.../git.json")]
+#[case::segment_ending_with_a_dot("https://example.test/a./git.json")]
 fn manifest_urls_with_another_spelling_are_unreadable(#[case] url: &str) {
     assert_eq!(check_of(GRANT_ALL, &install_manifest(url)), Check::UnreadableRequest);
 }
@@ -301,8 +296,6 @@ fn manifest_urls_with_another_spelling_are_unreadable(#[case] url: &str) {
 #[case::numeric_text_after_the_host("https://example.test/1/git.json")]
 #[case::segment_starting_with_a_dot("https://example.test/.x/git.json")]
 #[case::dots_inside_a_segment("https://example.test/x..y/git.json")]
-#[case::segment_of_three_dots("https://example.test/.../git.json")]
-#[case::segment_ending_with_a_dot("https://example.test/a./git.json")]
 fn manifest_urls_without_another_spelling_are_readable(#[case] url: &str) {
     assert_eq!(check_of(GRANT_ALL, &install_manifest(url)), Check::AllowRules);
 }
@@ -334,7 +327,7 @@ fn manifest_urls_without_another_spelling_are_readable(#[case] url: &str) {
 #[case::pip_uninstall_with_version(with(request("Uninstall", "Pip", "pip", "requests"), |r| r.package.version = Some("2.31".to_owned())))]
 #[case::dotnet_machine_scope(elevated(with(install("Dotnet", "nuget.org", "dotnet-ef", "8.0.0"), |r| r.scope = Some(Scope::Machine))))]
 #[case::dotnet_uninstall_with_architecture(with(request("Uninstall", "Dotnet", "nuget.org", "dotnet-ef"), |r| r.package.architecture = Some(Architecture::X64)))]
-#[case::chocolatey_user_scope(elevated(with(install("Chocolatey", "chocolatey", "git", "2.4"), |r| r.scope = Some(Scope::User))))]
+#[case::chocolatey_user_scope(with(install("Chocolatey", "chocolatey", "git", "2.4"), |r| r.scope = Some(Scope::User)))]
 #[case::chocolatey_arm64(elevated(with(install("Chocolatey", "chocolatey", "git", "2.4"), |r| r.package.architecture = Some(Architecture::Arm64))))]
 #[case::chocolatey_install_location(elevated(with_location(
     install("Chocolatey", "chocolatey", "git", "2.4"),
@@ -601,7 +594,14 @@ fn source_of_an_update_is_the_name_it_carries(#[case] subject: Request, #[case] 
 #[case::chocolatey_default_machine(elevated(request("Uninstall", "Chocolatey", "chocolatey", "git")), "Machine")]
 #[case::chocolatey_field(elevated(with(request("Uninstall", "Chocolatey", "chocolatey", "git"), |r| r.scope = Some(Scope::Machine))), "Machine")]
 #[case::powershell_install(install("PowerShell", "PSGallery", "Pester", "5.0"), "User")]
+#[case::powershell_install_machine(elevated(with(install("PowerShell", "PSGallery", "Pester", "5.0"), |r| r.scope = Some(Scope::Machine))), "Machine")]
 #[case::pip_install(install("Pip", "pip", "requests", "2.31"), "User")]
+// oracle: contract policies/CONTRACT.policy.md §manager-powershell
+#[case::powershell7_uninstall_user(with(request("Uninstall", "PowerShell7", "PSGallery", "Pester"), |r| r.scope = Some(Scope::User)), "User")]
+#[case::powershell7_uninstall_machine(elevated(with(request("Uninstall", "PowerShell7", "PSGallery", "Pester"), |r| r.scope = Some(Scope::Machine))), "Machine")]
+// oracle: contract policies/CONTRACT.policy.md §manager-winget
+// An uncertain element that names two options takes no value and does not make the next element uncertain.
+#[case::winget_option_after_an_uncertain_cluster(with_parameters(winget_install(), &["--log", "-ax", "--scope=user"]), "User")]
 fn known_scopes(#[case] subject: Request, #[case] scope: &str) {
     assert_eq!(
         check_selecting(&format!(r#""Scopes":["{scope}"]"#), &subject),
@@ -613,10 +613,6 @@ fn known_scopes(#[case] subject: Request, #[case] scope: &str) {
 // oracle: contract policies/CONTRACT.policy.md §managers
 // oracle: contract policies/CONTRACT.policy.md §applicability
 #[case::winget_without_scope(winget_install())]
-#[case::winget_field_and_option(elevated(with_parameters(with(winget_install(), |r| r.scope = Some(Scope::Machine)), &["--scope", "machine"])))]
-#[case::winget_two_options(elevated(with_parameters(winget_install(), &["--scope", "user", "--scope", "user"])))]
-#[case::winget_option_with_other_value(elevated(with_parameters(winget_install(), &["--scope", "global"])))]
-#[case::winget_option_without_value(elevated(with_parameters(winget_install(), &["--scope"])))]
 #[case::pip_uninstall(with(request("Uninstall", "Pip", "pip", "requests"), |r| r.scope = Some(Scope::User)))]
 #[case::powershell_uninstall(request("Uninstall", "PowerShell", "PSGallery", "Pester"))]
 #[case::powershell7_uninstall(request("Uninstall", "PowerShell7", "PSGallery", "Pester"))]
@@ -639,6 +635,39 @@ fn unknown_scopes(#[case] subject: Request) {
 #[case::chocolatey_uninstall_default_machine(request("Uninstall", "Chocolatey", "chocolatey", "git"))]
 fn scope_that_may_be_machine_without_elevation_is_unreadable(#[case] subject: Request) {
     assert_eq!(check_of(GRANT_ALL, &subject), Check::UnreadableRequest);
+}
+
+#[rstest]
+// oracle: contract policies/CONTRACT.policy.md §reading
+#[case::user_option(elevated(with_parameters(winget_install(), &["--scope", "user"])))]
+#[case::user_option_with_machine_scope(elevated(with_parameters(with(winget_install(), |r| r.scope = Some(Scope::Machine)), &["--scope=user"])))]
+#[case::scope_option_without_value(elevated(with_parameters(winget_install(), &["--scope"])))]
+#[case::scope_option_with_other_value(elevated(with_parameters(winget_install(), &["--scope", "global"])))]
+#[case::scope_option_twice(elevated(with_parameters(winget_install(), &["--scope", "machine", "--scope", "machine"])))]
+#[case::scope_option_and_field(elevated(with_parameters(with(winget_install(), |r| r.scope = Some(Scope::Machine)), &["--scope", "machine"])))]
+// oracle: contract policies/CONTRACT.policy.md §reading
+// oracle: contract policies/CONTRACT.policy.md §managers
+#[case::dotnet_default_user(elevated(install("Dotnet", "nuget.org", "dotnet-ef", "8.0.0")))]
+#[case::dotnet_uninstall_default_user(elevated(request("Uninstall", "Dotnet", "nuget.org", "dotnet-ef")))]
+// oracle: contract policies/CONTRACT.policy.md §reading
+// oracle: contract policies/CONTRACT.policy.md §manager-powershell
+#[case::powershell_uninstall_without_scope(elevated(request("Uninstall", "PowerShell", "PSGallery", "Pester")))]
+#[case::powershell_uninstall_with_machine_scope(elevated(with(request("Uninstall", "PowerShell", "PSGallery", "Pester"), |r| r.scope = Some(Scope::Machine))))]
+fn scope_that_may_be_user_while_elevated_is_unreadable(#[case] subject: Request) {
+    assert_eq!(check_of(GRANT_ALL, &subject), Check::UnreadableRequest);
+}
+
+#[rstest]
+// oracle: contract policies/CONTRACT.policy.md §manager-winget
+#[case::winget_install(elevated(winget_install()))]
+#[case::winget_uninstall(elevated(request("Uninstall", "Winget", "winget", "Contoso.Tool")))]
+#[case::winget_scope_text_after_end_of_options(elevated(with_parameters(winget_install(), &["--", "--scope", "user"])))]
+// oracle: contract policies/CONTRACT.policy.md §manager-powershell
+#[case::powershell_install(elevated(install("PowerShell", "PSGallery", "Pester", "5.0")))]
+#[case::powershell_update(elevated(with(install("PowerShell", "PSGallery", "Pester", "5.0"), |r| r.operation = Operation::Update)))]
+#[case::powershell7_uninstall(elevated(request("Uninstall", "PowerShell7", "PSGallery", "Pester")))]
+fn elevated_request_without_scope_is_machine_where_the_broker_names_the_scope(#[case] subject: Request) {
+    assert_eq!(check_selecting(r#""Scopes":["Machine"]"#, &subject), Check::AllowRules);
 }
 
 #[rstest]

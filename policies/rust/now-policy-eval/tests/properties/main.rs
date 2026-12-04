@@ -1,8 +1,8 @@
 //! Properties of the evaluator over generated policies and requests, and of the reader over malformed input.
 
 use now_policy_eval::{
-    Check, CustomInstallLocation, CustomParameters, Decision, Elevation, Manager, Operation, OptIns, Outcome, Package,
-    Policy, Request, Scope, Source, evaluate, parse_policy,
+    BypassReading, Check, CustomInstallLocation, CustomParameters, Decision, Elevation, Manager, Operation, OptIns,
+    Outcome, Package, Policy, Request, Scope, Source, evaluate, parse_policy, read_bypass,
 };
 use proptest::prelude::*;
 use proptest::sample::select;
@@ -117,11 +117,74 @@ proptest! {
         // The outcome of a decision follows the check and audit flag.
         let result = evaluate(&policy.parse(&policy.default_ids()), &request, time);
         prop_assert_eq!(result.is_ok(), is_well_formed(&request), "{:?}", result);
+        prop_assert_eq!(request.is_well_formed(), is_well_formed(&request));
         if let Ok(decision) = result {
             let allowed = decision.check == Check::AllowRules || decision.audited;
             prop_assert_eq!(decision.outcome == Outcome::Allow, allowed);
         }
     }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(2000))]
+
+    #[test]
+    fn bypass_request_with_source_is_read_as_its_package_request(
+        policy in generators::policy(),
+        request in generators::request().prop_map(as_bypass_install_or_update),
+        time in generators::time(),
+    ) {
+        // oracle: contract policies/CONTRACT.wire.md §bypass-reading
+        // oracle: contract policies/CONTRACT.policy.md §precedence
+        // A bypass request with `Source` is read as the package request with the same members, which the evaluator finds unreadable exactly when its decision has the check `UnreadableRequest`, whatever the policy and time.
+        let decision = decide(&policy.parse(&policy.default_ids()), &request, time);
+        let expected = match decision.check {
+            Check::UnreadableRequest => BypassReading::Unreadable,
+            _ => BypassReading::Readable { source: request.source.clone() },
+        };
+        prop_assert_eq!(read_bypass(&request), Ok(expected), "{:?}", request);
+    }
+
+    #[test]
+    fn every_allowed_elevated_request_acts_machine_wide(
+        request in generators::elevated_request(),
+        time in generators::time(),
+    ) {
+        // oracle: intent policies/INTENT.wire.md §targeting
+        // oracle: contract policies/CONTRACT.policy.md §reading
+        // A run as administrator never works for the user alone, so an Allow rule that selects only the scope `Machine` applies to every elevated request that a catch-all Allow rule allows.
+        if decide(&allow_all_selecting(""), &request, time).check == Check::AllowRules {
+            let machine_only = decide(&allow_all_selecting(r#""Scopes":["Machine"]"#), &request, time);
+            prop_assert_eq!(machine_only.check, Check::AllowRules, "{:?}", request);
+        }
+    }
+}
+
+/// A policy that trusts every source and has one Allow rule that grants every opt-in and selects with the members `selection`.
+fn allow_all_selecting(selection: &str) -> Policy {
+    let trusted_sources: Vec<String> = Manager::ALL
+        .iter()
+        .map(|manager| format!(r#"{{"Manager":"{}","AnySource":true}}"#, manager.as_str()))
+        .collect();
+    let grants = r#""Interactive":{},"SkipHashCheck":{},"InstallerArguments":{},"PrePostCommands":{},"KillBeforeOperation":{},"UninstallPrevious":{},"NoUpgrade":{},"CustomParameters":{"Patterns":["*"]},"CustomInstallLocation":{"Patterns":["*"]}"#;
+    let text = format!(
+        r#"{{"PolicyFormatVersion":"2.0.0","Metadata":{{"Id":"test","Publisher":"Contoso","Revision":1,"PublishedAt":"2026-01-01T00:00:00Z"}},"TrustedSources":[{}],"Rules":[{{"Id":"all","Decision":"Allow","Select":{{{selection}}},"Grants":{{{grants}}}}}]}}"#,
+        trusted_sources.join(",")
+    );
+    parse_policy(text.as_bytes()).expect("property policy is valid")
+}
+
+/// Makes `request` a bypass Install or Update that keeps its source: an Uninstall becomes an Update, and only `NoUpgrade` remains of its opt-ins and nothing of its architecture.
+fn as_bypass_install_or_update(mut request: Request) -> Request {
+    if request.operation == Operation::Uninstall {
+        request.operation = Operation::Update;
+    }
+    request.opt_ins = OptIns {
+        no_upgrade: request.opt_ins.no_upgrade,
+        ..OptIns::default()
+    };
+    request.package.architecture = None;
+    request
 }
 
 /// Evaluates a request that the generators build well-formed.
@@ -165,8 +228,13 @@ fn is_well_formed(request: &Request) -> bool {
         .custom_parameters
         .as_ref()
         .map_or(&[][..], |p| &p.values[..]);
-    !(request.scope == Some(Scope::Machine) && request.elevation == Elevation::NonElevated)
-        && within(&request.source.name, 128)
+    let scope_agrees_with_elevation = match request.scope {
+        Some(Scope::Machine) => request.elevation == Elevation::Elevated,
+        Some(Scope::User) => request.elevation == Elevation::NonElevated,
+        None => true,
+    };
+    scope_agrees_with_elevation
+        && request.source.as_ref().is_some_and(|source| within(&source.name, 128))
         && within(&request.package.id, 256)
         && request.package.id.chars().all(package_id_character)
         && request
@@ -189,7 +257,7 @@ fn arbitrary_request() -> impl Strategy<Value = Request> {
     (
         select(Operation::ALL),
         select(Manager::ALL),
-        text(),
+        prop::option::weighted(0.9, text()),
         text(),
         prop::option::of(text()),
         prop::option::of(select(Scope::ALL)),
@@ -201,7 +269,7 @@ fn arbitrary_request() -> impl Strategy<Value = Request> {
             |(operation, manager, source, id, version, scope, elevation, location, parameters)| Request {
                 operation,
                 manager,
-                source: Source { name: source },
+                source: source.map(|name| Source { name }),
                 package: Package {
                     id,
                     version,
