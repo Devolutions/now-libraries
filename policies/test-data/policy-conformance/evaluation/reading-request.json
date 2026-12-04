@@ -3572,7 +3572,7 @@
     },
     {
       "name": "read-request-id-inner-at-dotnet-install",
-      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "oracle": "contract policies/CONTRACT.policy.md §missing-version",
       "note": "A '@' that is not the first character of a Dotnet Package.Id is not the leading-'@' rule: the request is readable, and 'Contoso@1.2.3' names 'Contoso' and selects the version, so Package.Version is not concrete and the request is missing its version (§package-identity, §missing-version). The decision is MissingVersion, not UnreadableRequest. Control for read-request-id-leading-at-dotnet-install; the readable plain request is read-dotnet-plain.",
       "request": {
         "Operation": "Install",
@@ -3596,7 +3596,7 @@
     },
     {
       "name": "read-request-id-inner-at-dotnet-update",
-      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "oracle": "contract policies/CONTRACT.policy.md §missing-version",
       "note": "A '@' that is not the first character of a Dotnet Package.Id is not the leading-'@' rule: the request is readable, and 'Contoso@1.2.3' names 'Contoso' and selects the version, so Package.Version is not concrete and the request is missing its version (§package-identity, §missing-version). The decision is MissingVersion, not UnreadableRequest. Control for read-request-id-leading-at-dotnet-update; the readable plain request is read-dotnet-scope-update-absent.",
       "request": {
         "Operation": "Update",

@@ -527,10 +527,10 @@ So `--log`, `--scope=machine` and `--log`, `--`, `--scope=machine` leave the sco
 
 `--scope` with `user` or `machine`, and `--architecture` with `x86`, `x64`, `arm64` or `neutral`, compared ignoring ASCII case, set the matching value; any other value makes the property unknown.
 When `Scope` is present, the broker passes `--scope` and `user` for `User` or `machine` for `Machine` as two elements.
-When `Scope` is absent, no custom parameter names the long option `--scope` and `Elevation` is `Elevated`, the broker passes `--scope` and `machine` as two elements; the scope is then `Machine`, and WinGet runs no installer that the package's manifest declares for the user alone.
+When `Scope` is absent, no custom parameter names the long option `--scope` and `Elevation` is `Elevated`, the broker passes `--scope` and `machine` as two elements; the scope is then `Machine`, and WinGet runs no installer that the package's manifest declares for the user alone, unless the installer is of a type whose scope WinGet takes from the command and not from the manifest, as a portable, MSIX, Microsoft Store or font installer is.
 When `Scope` is absent, no custom parameter names the long option `--scope` and `Elevation` is `NonElevated`, the broker passes no `--scope` and the scope is unknown.
 When `Scope` is absent and a custom parameter names the long option `--scope`, the broker passes no `--scope` of its own, whatever `Elevation` is, so the scope is read from the custom parameters alone.
-A scope of `User` or `Machine` is the one the command asks WinGet for, not the one an installer acts in: WinGet chooses among a package's installers by the scope that the manifest declares for each, and nothing detects an installer that does not act in the scope its manifest declares.
+A scope of `User` or `Machine` is the one the command asks WinGet for, not the one an installer acts in: WinGet chooses among a package's installers by the scope that the manifest declares for each, other than an installer of one of those types, and nothing detects an installer that does not act in the scope its manifest declares.
 
 <a id="manager-scoop"></a>
 #### Scoop
