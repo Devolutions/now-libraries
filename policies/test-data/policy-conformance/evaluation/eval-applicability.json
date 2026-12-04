@@ -4,7 +4,7 @@
     {
       "name": "eval-applicability-allow-select-unknown",
       "oracle": "contract policies/CONTRACT.policy.md §applicability",
-      "note": "Winget's scope is unknown without Scope or --scope (§manager-winget), so the selection is unknown.",
+      "note": "Winget's scope is unknown when Scope is absent, no custom parameter names --scope and Elevation is NonElevated (§manager-winget), so the selection is unknown.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {

@@ -6383,7 +6383,7 @@
     {
       "name": "read-powershell-scope-install-absent",
       "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
-      "note": "The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, while an unknown one matches none (§applicability), so only the catch-all applies to it.",
+      "note": "A NonElevated PowerShell Install without Scope has the scope User (§managers), so allow-user and the catch-all allow-any apply and allow-machine does not (§applicability). The observer has one Allow rule per value and a catch-all. Control: read-powershell-install-elevated-source-psgallery, which differs in Elevation only and is unreadable (§manager-powershell).",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -6518,7 +6518,7 @@
     {
       "name": "read-powershell-scope-uninstall-machine",
       "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
-      "note": "The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, while an unknown one matches none (§applicability), so only the catch-all applies to it.",
+      "note": "A request under PowerShell whose Elevation is Elevated is unreadable whatever its operation and Scope (§manager-powershell). The scope of a PowerShell Uninstall is also unknown whatever Scope says, which makes an Elevated request unreadable too (§reading), so two rules apply and no case isolates either. The observer's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell-scope-uninstall-user, which differs in Elevation and in the value of Scope, as far as well-formedness forces since Machine needs Elevated, and is readable; read-powershell7-scope-uninstall-machine, which differs in the manager only and is readable with the scope Machine; and read-powershell-update-elevated-scope-machine-source-psgallery, which differs in the operation only (apart from the Version that an Update needs, §missing-version) and is also unreadable.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -6636,13 +6636,9 @@
         "Elevation": "Elevated"
       },
       "expect": {
-        "outcome": "Allow",
-        "check": "AllowRules",
-        "rules": [
-          {
-            "id": "allow-any"
-          }
-        ],
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
         "optIns": [],
         "audited": false
       }
@@ -6650,7 +6646,7 @@
     {
       "name": "read-powershell7-scope-uninstall-absent",
       "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
-      "note": "The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, while an unknown one matches none (§applicability), so only the catch-all applies to it.",
+      "note": "With Scope absent and Elevation NonElevated the broker passes no -Scope on a PowerShell7 Uninstall, so the scope is unknown and the request is readable (§manager-powershell). The observer has one Allow rule per value and a catch-all; an unknown property matches no value rule (§applicability), so only the catch-all applies. Control for read-powershell7-scope-uninstall-absent-elevated and read-powershell7-scope-uninstall-user.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -6781,7 +6777,7 @@
     {
       "name": "read-powershell7-scope-update-machine",
       "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
-      "note": "The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, while an unknown one matches none (§applicability), so only the catch-all applies to it.",
+      "note": "PSResourceGet resolves a repository name only through the registrations in the user's profile, which the user's non-elevated processes can change, and the broker cannot give it other registrations, so an Install or Update under PowerShell7 whose Elevation is Elevated is unreadable regardless of Scope and Source.Name (§manager-powershell). Scope Machine is well-formed only with Elevation Elevated, and an Elevated PowerShell7 Update is unreadable, so no readable one has the scope Machine. The observer's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell7-scope-update-absent-elevated, which differs in the Scope member only and is also unreadable; read-powershell-update-elevated-scope-machine-source-psgallery, which differs in the manager only, apart from its policy, which an unreadable request ignores, and is also unreadable because every Elevated PowerShell request is; read-powershell7-update-elevated-scope-machine-source-other, which differs in Source.Name only, apart from its policy, which an unreadable request ignores, and is also unreadable; and read-powershell7-scope-uninstall-machine, which differs in the operation only (apart from the Version that an Update needs, §missing-version) and is readable.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -6900,6 +6896,1181 @@
         "Elevation": "Elevated"
       },
       "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-scope-update-absent",
+      "oracle": "contract policies/CONTRACT.policy.md §managers",
+      "note": "A NonElevated PowerShell Update without Scope has the scope User (§managers), so allow-user and the catch-all allow-any apply and allow-machine does not (§applicability). The observer has one Allow rule per value and a catch-all. Control: read-powershell-update-elevated-source-psgallery, which differs in Elevation only and is unreadable (§manager-powershell).",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Update",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-user"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell7-scope-install-absent",
+      "oracle": "contract policies/CONTRACT.policy.md §managers",
+      "note": "The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, while an unknown one matches none (§applicability), so only the catch-all applies to it. Control for read-powershell7-scope-install-absent-elevated.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Install",
+        "Manager": "PowerShell7",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-user"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell7-scope-install-machine",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "PSResourceGet resolves a repository name only through the registrations in the user's profile, which the user's non-elevated processes can change, and the broker cannot give it other registrations, so an Install or Update under PowerShell7 whose Elevation is Elevated is unreadable regardless of Scope and Source.Name (§manager-powershell). Scope Machine is well-formed only with Elevation Elevated, and an Elevated PowerShell7 Install is unreadable, so no readable one has the scope Machine. The observer's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell7-scope-install-absent-elevated, which differs in the Scope member only and is also unreadable; read-powershell-install-elevated-scope-machine-source-psgallery, which differs in the manager only, apart from its policy, which an unreadable request ignores, and is also unreadable because every Elevated PowerShell request is; read-powershell7-install-elevated-scope-machine-source-other, which differs in Source.Name only, apart from its policy, which an unreadable request ignores, and is also unreadable; and read-powershell7-scope-uninstall-machine, which differs in the operation only (apart from the Version that an Install needs, §missing-version) and is readable.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Install",
+        "Manager": "PowerShell7",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Scope": "Machine",
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell7-scope-install-absent-elevated",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "PSResourceGet resolves a repository name only through the registrations in the user's profile, which the user's non-elevated processes can change, and the broker cannot give it other registrations, so an Install or Update under PowerShell7 whose Elevation is Elevated is unreadable regardless of Scope and Source.Name (§manager-powershell). The observer's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell7-scope-install-machine, which differs in the Scope member only and is also unreadable; read-powershell-install-elevated-source-psgallery, which differs in the manager only, apart from its policy, which an unreadable request ignores, and is also unreadable because every Elevated PowerShell request is; read-powershell7-install-elevated-source-other, which differs in Source.Name only, apart from its policy, which an unreadable request ignores, and is also unreadable; and read-powershell7-scope-uninstall-absent-elevated, which differs in the operation only (apart from the Version that an Install needs, §missing-version) and is readable.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Install",
+        "Manager": "PowerShell7",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell7-scope-update-absent",
+      "oracle": "contract policies/CONTRACT.policy.md §managers",
+      "note": "The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, while an unknown one matches none (§applicability), so only the catch-all applies to it. Control for read-powershell7-scope-update-absent-elevated.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Update",
+        "Manager": "PowerShell7",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-user"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell7-scope-update-absent-elevated",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "PSResourceGet resolves a repository name only through the registrations in the user's profile, which the user's non-elevated processes can change, and the broker cannot give it other registrations, so an Install or Update under PowerShell7 whose Elevation is Elevated is unreadable regardless of Scope and Source.Name (§manager-powershell). The observer's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell7-scope-update-machine, which differs in the Scope member only and is also unreadable; read-powershell-update-elevated-source-psgallery, which differs in the manager only, apart from its policy, which an unreadable request ignores, and is also unreadable because every Elevated PowerShell request is; read-powershell7-update-elevated-source-other, which differs in Source.Name only, apart from its policy, which an unreadable request ignores, and is also unreadable; and read-powershell7-scope-uninstall-absent-elevated, which differs in the operation only (apart from the Version that an Update needs, §missing-version) and is readable.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Update",
+        "Manager": "PowerShell7",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-scope-uninstall-absent-elevated",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "A request under PowerShell whose Elevation is Elevated is unreadable whatever its operation and Scope (§manager-powershell). The scope of a PowerShell Uninstall is also unknown whatever Scope says, which makes an Elevated request unreadable too (§reading), so two rules apply and no case isolates either. The observer's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell-scope-uninstall-absent, which differs in Elevation only and is readable; read-powershell7-scope-uninstall-absent-elevated, which differs in the manager only and is readable with the scope Machine; and read-powershell-update-elevated-source-psgallery, which differs in the operation only (apart from the Version that an Update needs, §missing-version) and is also unreadable.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-scope-uninstall-absent",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "The scope of a PowerShell Uninstall is unknown (§manager-powershell), and Elevation is NonElevated, so the request is readable. The observer has one Allow rule per value and a catch-all; an unknown property matches no value rule (§applicability), so only the catch-all applies. Control for read-powershell-scope-uninstall-absent-elevated and read-powershell-scope-uninstall-user.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell7-scope-uninstall-absent-elevated",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "With Scope absent and Elevation Elevated the broker passes -Scope AllUsers on a PowerShell7 Uninstall, so the scope is Machine (§manager-powershell). The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, so allow-machine applies and allow-user does not. Controls: read-powershell7-scope-uninstall-absent, which is NonElevated and has an unknown scope, read-powershell7-scope-uninstall-machine, which has Scope Machine, and read-powershell-scope-uninstall-absent-elevated, which differs in the manager only and is unreadable because every Elevated PowerShell request is. The rule on Elevated PowerShell7 runs covers an Install or Update (§manager-powershell), so read-powershell7-scope-install-absent-elevated, which differs in the operation only (apart from the Version that an Install needs, §missing-version), is unreadable; it does not cover an Uninstall, so this request is read.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "PowerShell7",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
         "outcome": "Allow",
         "check": "AllowRules",
         "rules": [
@@ -6908,6 +8079,2624 @@
           },
           {
             "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell7-scope-uninstall-machine",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "With Scope present the broker passes -Scope AllUsers or -Scope CurrentUser from it to Uninstall-PSResource, so the scope of a PowerShell7 Uninstall is Scope, here Machine (§manager-powershell). The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, so allow-machine applies and allow-user does not. Controls: read-powershell-scope-uninstall-machine, which differs in the manager only and is unreadable because every Elevated PowerShell request is, and read-powershell7-scope-uninstall-absent-elevated, which has no Scope and reaches the scope Machine through Elevation. The rule on Elevated PowerShell7 runs covers an Install or Update (§manager-powershell), so read-powershell7-scope-install-machine, which differs in the operation only (apart from the Version that an Install needs, §missing-version), is unreadable; it does not cover an Uninstall, so this request is read.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "PowerShell7",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine"
+        },
+        "Scope": "Machine",
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-machine"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell7-scope-uninstall-user",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "With Scope present the broker passes -Scope AllUsers or -Scope CurrentUser from it to Uninstall-PSResource, so the scope of a PowerShell7 Uninstall is Scope, here User (§manager-powershell). The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, so allow-user applies and allow-machine does not. Controls: read-powershell-scope-uninstall-user, which differs in the manager only and has an unknown scope, and read-powershell7-scope-uninstall-absent, which has no Scope and an unknown scope.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "PowerShell7",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine"
+        },
+        "Scope": "User",
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-user"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-scope-uninstall-user",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "Uninstall-Module takes no scope, so the scope of a PowerShell Uninstall is unknown whatever Scope says (§manager-powershell), and the request is readable because Elevation is NonElevated (§reading). The observer has one Allow rule per value and a catch-all; an unknown property matches no value rule (§applicability), so only the catch-all applies. Controls: read-powershell7-scope-uninstall-user, which differs in the manager only and has the scope User, and read-powershell-scope-uninstall-absent, which has no Scope and the same unknown scope.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine"
+        },
+        "Scope": "User",
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-install-elevated-source-psgallery",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "A request under PowerShell whose Elevation is Elevated is unreadable whatever its operation, Scope and Source.Name (§manager-powershell), so this Install with Scope absent and Source.Name PSGallery is unreadable, and the name PSGallery does not change that. The observer's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell-install-nonelevated-source-psgallery, which differs in Elevation only and is readable with the scope User, read-powershell-install-elevated-source-other, which differs in Source.Name only and is also unreadable, and read-powershell7-scope-install-absent-elevated, which differs in the manager only, apart from its policy, which an unreadable request ignores, and is also unreadable, under the rule on an Elevated PowerShell7 Install or Update.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-src",
+            "Decision": "Allow",
+            "Select": {
+              "Operations": [
+                "Install"
+              ],
+              "Sources": [
+                {
+                  "Manager": "PowerShell",
+                  "Source": "PSGallery"
+                }
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Install",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-install-elevated-source-other",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "A request under PowerShell whose Elevation is Elevated is unreadable whatever its operation, Scope and Source.Name (§manager-powershell), so this Install with Scope absent and Source.Name Internal is unreadable, whether or not the name is PSGallery. The observer's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell-install-nonelevated-source-other, which differs in Elevation only and is readable with the scope User, read-powershell-install-elevated-source-psgallery, which differs in Source.Name only and is also unreadable, and read-powershell7-install-elevated-source-other, which differs in the manager only, apart from its policy, which an unreadable request ignores, and is also unreadable, under the rule on an Elevated PowerShell7 Install or Update.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-src",
+            "Decision": "Allow",
+            "Select": {
+              "Operations": [
+                "Install"
+              ],
+              "Sources": [
+                {
+                  "Manager": "PowerShell",
+                  "Source": "PSGallery"
+                }
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Install",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "Internal"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-install-nonelevated-source-psgallery",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "A NonElevated PowerShell Install names any plain source name and, with Scope absent, has the scope User, so allow-user applies and allow-machine does not; the known source PSGallery matches allow-src (§manager-powershell, §managers). The observer has one Allow rule per scope value, a Source selector naming PSGallery for this operation (matched ignoring case, §source-selector) and a catch-all; a known property matches its rules and an unknown one matches none (§applicability). Controls: read-powershell-install-elevated-source-psgallery, which differs in Elevation only and is unreadable (§manager-powershell), and read-powershell-install-nonelevated-source-other, which differs in Source.Name only.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-src",
+            "Decision": "Allow",
+            "Select": {
+              "Operations": [
+                "Install"
+              ],
+              "Sources": [
+                {
+                  "Manager": "PowerShell",
+                  "Source": "PSGallery"
+                }
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Install",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-user"
+          },
+          {
+            "id": "allow-src"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-install-nonelevated-source-other",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "A NonElevated PowerShell Install names any plain source name and, with Scope absent, has the scope User, so allow-user applies and allow-machine does not; the known source Internal does not match allow-src (§manager-powershell, §managers). The observer has one Allow rule per scope value, a Source selector naming PSGallery for this operation (matched ignoring case, §source-selector) and a catch-all; a known property matches its rules and an unknown one matches none (§applicability). Controls: read-powershell-install-elevated-source-other, which differs in Elevation only and is unreadable (§manager-powershell), and read-powershell-install-nonelevated-source-psgallery, which differs in Source.Name only.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-src",
+            "Decision": "Allow",
+            "Select": {
+              "Operations": [
+                "Install"
+              ],
+              "Sources": [
+                {
+                  "Manager": "PowerShell",
+                  "Source": "PSGallery"
+                }
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Install",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "Internal"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-user"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-update-elevated-source-psgallery",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "A request under PowerShell whose Elevation is Elevated is unreadable whatever its operation, Scope and Source.Name (§manager-powershell), so this Update with Scope absent and Source.Name PSGallery is unreadable, and the name PSGallery does not change that. The observer's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell-update-nonelevated-source-psgallery, which differs in Elevation only and is readable with the scope User, read-powershell-update-elevated-source-other, which differs in Source.Name only and is also unreadable, and read-powershell7-scope-update-absent-elevated, which differs in the manager only, apart from its policy, which an unreadable request ignores, and is also unreadable, under the rule on an Elevated PowerShell7 Install or Update.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-src",
+            "Decision": "Allow",
+            "Select": {
+              "Operations": [
+                "Update"
+              ],
+              "Sources": [
+                {
+                  "Manager": "PowerShell",
+                  "Source": "PSGallery"
+                }
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Update",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-update-elevated-source-other",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "A request under PowerShell whose Elevation is Elevated is unreadable whatever its operation, Scope and Source.Name (§manager-powershell), so this Update with Scope absent and Source.Name Internal is unreadable, whether or not the name is PSGallery. The observer's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell-update-nonelevated-source-other, which differs in Elevation only and is readable with the scope User, read-powershell-update-elevated-source-psgallery, which differs in Source.Name only and is also unreadable, and read-powershell7-update-elevated-source-other, which differs in the manager only, apart from its policy, which an unreadable request ignores, and is also unreadable, under the rule on an Elevated PowerShell7 Install or Update.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-src",
+            "Decision": "Allow",
+            "Select": {
+              "Operations": [
+                "Update"
+              ],
+              "Sources": [
+                {
+                  "Manager": "PowerShell",
+                  "Source": "PSGallery"
+                }
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Update",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "Internal"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-update-nonelevated-source-psgallery",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "A NonElevated PowerShell Update names any plain source name and, with Scope absent, has the scope User, so allow-user applies and allow-machine does not; the known source PSGallery matches allow-src (§manager-powershell, §managers). The observer has one Allow rule per scope value, a Source selector naming PSGallery for this operation (matched ignoring case, §source-selector) and a catch-all; a known property matches its rules and an unknown one matches none (§applicability). Update-Module updates from the repository recorded at install, which the broker checks after the decision, so that check is not part of it (§managers). Controls: read-powershell-update-elevated-source-psgallery, which differs in Elevation only and is unreadable (§manager-powershell), and read-powershell-update-nonelevated-source-other, which differs in Source.Name only.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-src",
+            "Decision": "Allow",
+            "Select": {
+              "Operations": [
+                "Update"
+              ],
+              "Sources": [
+                {
+                  "Manager": "PowerShell",
+                  "Source": "PSGallery"
+                }
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Update",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-user"
+          },
+          {
+            "id": "allow-src"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-update-nonelevated-source-other",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "A NonElevated PowerShell Update names any plain source name and, with Scope absent, has the scope User, so allow-user applies and allow-machine does not; the known source Internal does not match allow-src (§manager-powershell, §managers). The observer has one Allow rule per scope value, a Source selector naming PSGallery for this operation (matched ignoring case, §source-selector) and a catch-all; a known property matches its rules and an unknown one matches none (§applicability). Update-Module updates from the repository recorded at install, which the broker checks after the decision, so that check is not part of it (§managers). Controls: read-powershell-update-elevated-source-other, which differs in Elevation only and is unreadable (§manager-powershell), and read-powershell-update-nonelevated-source-psgallery, which differs in Source.Name only.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-src",
+            "Decision": "Allow",
+            "Select": {
+              "Operations": [
+                "Update"
+              ],
+              "Sources": [
+                {
+                  "Manager": "PowerShell",
+                  "Source": "PSGallery"
+                }
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Update",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "Internal"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-user"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-install-nonelevated-scope-user-source-psgallery",
+      "oracle": "contract policies/CONTRACT.policy.md §managers",
+      "note": "A NonElevated PowerShell Install with Scope User has the scope Scope, User, so allow-user applies and allow-machine does not; the known source PSGallery matches allow-src (§managers). The observer has one Allow rule per scope value, a Source selector naming PSGallery for this operation (matched ignoring case, §source-selector) and a catch-all; a known property matches its rules and an unknown one matches none (§applicability). Controls: read-powershell-install-elevated-scope-machine-source-psgallery, which differs in Elevation and in the value of Scope, as far as well-formedness forces since Machine needs Elevated, and is unreadable (§manager-powershell), and read-powershell-install-nonelevated-source-psgallery, which has no Scope and the same decision.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-src",
+            "Decision": "Allow",
+            "Select": {
+              "Operations": [
+                "Install"
+              ],
+              "Sources": [
+                {
+                  "Manager": "PowerShell",
+                  "Source": "PSGallery"
+                }
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Install",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Scope": "User",
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-user"
+          },
+          {
+            "id": "allow-src"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-update-nonelevated-scope-user-source-psgallery",
+      "oracle": "contract policies/CONTRACT.policy.md §managers",
+      "note": "A NonElevated PowerShell Update with Scope User has the scope Scope, User, so allow-user applies and allow-machine does not; the known source PSGallery matches allow-src (§managers). The observer has one Allow rule per scope value, a Source selector naming PSGallery for this operation (matched ignoring case, §source-selector) and a catch-all; a known property matches its rules and an unknown one matches none (§applicability). Update-Module updates from the repository recorded at install, which the broker checks after the decision, so that check is not part of it (§managers). Controls: read-powershell-update-elevated-scope-machine-source-psgallery, which differs in Elevation and in the value of Scope, as far as well-formedness forces since Machine needs Elevated, and is unreadable (§manager-powershell), and read-powershell-update-nonelevated-source-psgallery, which has no Scope and the same decision.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-src",
+            "Decision": "Allow",
+            "Select": {
+              "Operations": [
+                "Update"
+              ],
+              "Sources": [
+                {
+                  "Manager": "PowerShell",
+                  "Source": "PSGallery"
+                }
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Update",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Scope": "User",
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-user"
+          },
+          {
+            "id": "allow-src"
+          },
+          {
+            "id": "allow-any"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-install-elevated-scope-machine-source-other",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "A request under PowerShell whose Elevation is Elevated is unreadable whatever its operation, Scope and Source.Name (§manager-powershell), so this Install with Scope Machine and Source.Name Internal is unreadable, whether or not the name is PSGallery. The observer's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell-install-nonelevated-source-other, which differs in Elevation and in the Scope member, as far as well-formedness forces since Machine needs Elevated, and is readable with the scope User, read-powershell-install-elevated-scope-machine-source-psgallery, which differs in Source.Name only and is also unreadable, read-powershell-install-elevated-source-other, which differs in the Scope member only and is also unreadable, and read-powershell7-install-elevated-scope-machine-source-other, which differs in the manager only, apart from its policy, which an unreadable request ignores, and is also unreadable, under the rule on an Elevated PowerShell7 Install or Update.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-src",
+            "Decision": "Allow",
+            "Select": {
+              "Operations": [
+                "Install"
+              ],
+              "Sources": [
+                {
+                  "Manager": "PowerShell",
+                  "Source": "PSGallery"
+                }
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Install",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "Internal"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Scope": "Machine",
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-install-elevated-scope-machine-source-psgallery",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "A request under PowerShell whose Elevation is Elevated is unreadable whatever its operation, Scope and Source.Name (§manager-powershell), so this Install with Scope Machine and Source.Name PSGallery is unreadable, and the name PSGallery does not change that. The observer's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell-install-nonelevated-scope-user-source-psgallery, which differs in Elevation and in the Scope member, as far as well-formedness forces since Machine needs Elevated, and is readable with the scope User, read-powershell-install-elevated-scope-machine-source-other, which differs in Source.Name only and is also unreadable, read-powershell-install-elevated-source-psgallery, which differs in the Scope member only and is also unreadable, and read-powershell7-scope-install-machine, which differs in the manager only, apart from its policy, which an unreadable request ignores, and is also unreadable, under the rule on an Elevated PowerShell7 Install or Update.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-src",
+            "Decision": "Allow",
+            "Select": {
+              "Operations": [
+                "Install"
+              ],
+              "Sources": [
+                {
+                  "Manager": "PowerShell",
+                  "Source": "PSGallery"
+                }
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Install",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Scope": "Machine",
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-update-elevated-scope-machine-source-other",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "A request under PowerShell whose Elevation is Elevated is unreadable whatever its operation, Scope and Source.Name (§manager-powershell), so this Update with Scope Machine and Source.Name Internal is unreadable, whether or not the name is PSGallery. The observer's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell-update-nonelevated-source-other, which differs in Elevation and in the Scope member, as far as well-formedness forces since Machine needs Elevated, and is readable with the scope User, read-powershell-update-elevated-scope-machine-source-psgallery, which differs in Source.Name only and is also unreadable, read-powershell-update-elevated-source-other, which differs in the Scope member only and is also unreadable, and read-powershell7-update-elevated-scope-machine-source-other, which differs in the manager only, apart from its policy, which an unreadable request ignores, and is also unreadable, under the rule on an Elevated PowerShell7 Install or Update.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-src",
+            "Decision": "Allow",
+            "Select": {
+              "Operations": [
+                "Update"
+              ],
+              "Sources": [
+                {
+                  "Manager": "PowerShell",
+                  "Source": "PSGallery"
+                }
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Update",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "Internal"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Scope": "Machine",
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell-update-elevated-scope-machine-source-psgallery",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "A request under PowerShell whose Elevation is Elevated is unreadable whatever its operation, Scope and Source.Name (§manager-powershell), so this Update with Scope Machine and Source.Name PSGallery is unreadable, and the name PSGallery does not change that. The observer's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell-update-nonelevated-scope-user-source-psgallery, which differs in Elevation and in the Scope member, as far as well-formedness forces since Machine needs Elevated, and is readable with the scope User, read-powershell-update-elevated-scope-machine-source-other, which differs in Source.Name only and is also unreadable, read-powershell-update-elevated-source-psgallery, which differs in the Scope member only and is also unreadable, and read-powershell7-scope-update-machine, which differs in the manager only, apart from its policy, which an unreadable request ignores, and is also unreadable, under the rule on an Elevated PowerShell7 Install or Update.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-src",
+            "Decision": "Allow",
+            "Select": {
+              "Operations": [
+                "Update"
+              ],
+              "Sources": [
+                {
+                  "Manager": "PowerShell",
+                  "Source": "PSGallery"
+                }
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {}
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Update",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Scope": "Machine",
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell7-install-elevated-source-other",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "PSResourceGet resolves a repository name only through the registrations in the user's profile, which the user's non-elevated processes can change, and the broker cannot give it other registrations, so an Install or Update under PowerShell7 whose Elevation is Elevated is unreadable regardless of Scope and Source.Name (§manager-powershell). Here Source.Name is Internal, a plain source name that is not PSGallery. The file's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell7-install-nonelevated-source-other, which differs in Elevation only, and is readable; read-powershell7-scope-install-absent-elevated, which differs in Source.Name only, apart from its policy, which an unreadable request ignores, and is also unreadable; and read-powershell-install-elevated-source-other, which differs in the manager only, apart from its policy, which an unreadable request ignores, and is also unreadable because every Elevated PowerShell request is.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "PowerShell7",
+        "Source": {
+          "Name": "Internal"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell7-install-elevated-scope-machine-source-other",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "PSResourceGet resolves a repository name only through the registrations in the user's profile, which the user's non-elevated processes can change, and the broker cannot give it other registrations, so an Install or Update under PowerShell7 whose Elevation is Elevated is unreadable regardless of Scope and Source.Name (§manager-powershell). Here Source.Name is Internal, a plain source name that is not PSGallery. The file's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell7-install-nonelevated-source-other, which differs in Elevation and in the Scope member, as far as well-formedness forces since Machine needs Elevated, and is readable; read-powershell7-scope-install-machine, which differs in Source.Name only, apart from its policy, which an unreadable request ignores, and is also unreadable; and read-powershell-install-elevated-scope-machine-source-other, which differs in the manager only, apart from its policy, which an unreadable request ignores, and is also unreadable because every Elevated PowerShell request is.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "PowerShell7",
+        "Source": {
+          "Name": "Internal"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Scope": "Machine",
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell7-update-elevated-source-other",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "PSResourceGet resolves a repository name only through the registrations in the user's profile, which the user's non-elevated processes can change, and the broker cannot give it other registrations, so an Install or Update under PowerShell7 whose Elevation is Elevated is unreadable regardless of Scope and Source.Name (§manager-powershell). Here Source.Name is Internal, a plain source name that is not PSGallery. The file's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell7-update-nonelevated-source-other, which differs in Elevation only, and is readable; read-powershell7-scope-update-absent-elevated, which differs in Source.Name only, apart from its policy, which an unreadable request ignores, and is also unreadable; and read-powershell-update-elevated-source-other, which differs in the manager only, apart from its policy, which an unreadable request ignores, and is also unreadable because every Elevated PowerShell request is.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "PowerShell7",
+        "Source": {
+          "Name": "Internal"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell7-update-elevated-scope-machine-source-other",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "PSResourceGet resolves a repository name only through the registrations in the user's profile, which the user's non-elevated processes can change, and the broker cannot give it other registrations, so an Install or Update under PowerShell7 whose Elevation is Elevated is unreadable regardless of Scope and Source.Name (§manager-powershell). Here Source.Name is Internal, a plain source name that is not PSGallery. The file's catch-all Allow rule applies to the request, so the Deny comes only from the request being unreadable. Controls: read-powershell7-update-nonelevated-source-other, which differs in Elevation and in the Scope member, as far as well-formedness forces since Machine needs Elevated, and is readable; read-powershell7-scope-update-machine, which differs in Source.Name only, apart from its policy, which an unreadable request ignores, and is also unreadable; and read-powershell-update-elevated-scope-machine-source-other, which differs in the manager only, apart from its policy, which an unreadable request ignores, and is also unreadable because every Elevated PowerShell request is.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "PowerShell7",
+        "Source": {
+          "Name": "Internal"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Scope": "Machine",
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell7-install-nonelevated-source-other",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "A NonElevated PowerShell7 Install names any plain source name, so Internal is readable and the catch-all allows it (§manager-powershell). Control for read-powershell7-install-elevated-source-other, which differs in Elevation only, and for read-powershell7-install-elevated-scope-machine-source-other, which differs in Elevation and in the Scope member as far as well-formedness forces, since Machine needs Elevated.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "PowerShell7",
+        "Source": {
+          "Name": "Internal"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-powershell7-update-nonelevated-source-other",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-powershell",
+      "note": "A NonElevated PowerShell7 Update names any plain source name, so Internal is readable and the catch-all allows it (§manager-powershell). Control for read-powershell7-update-elevated-source-other, which differs in Elevation only, and for read-powershell7-update-elevated-scope-machine-source-other, which differs in Elevation and in the Scope member as far as well-formedness forces, since Machine needs Elevated.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "PowerShell7",
+        "Source": {
+          "Name": "Internal"
+        },
+        "Package": {
+          "Id": "PSReadLine",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
           }
         ],
         "optIns": [],
@@ -8119,7 +11908,7 @@
     {
       "name": "read-scoop-elevated-unreadable",
       "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
-      "note": "Elevation Elevated through Scoop: the broker builds no Scoop command. Control: read-scoop-plain.",
+      "note": "Elevation Elevated through Scoop: the broker builds no Scoop command. Scope is Machine, because without Scope the scope is User, and that with Elevated is unreadable on its own (§reading). Control: read-scoop-plain, which is NonElevated without Scope, since Scope Machine with NonElevated is not well-formed.",
       "request": {
         "Operation": "Install",
         "Manager": "Scoop",
@@ -8129,6 +11918,7 @@
         "Package": {
           "Id": "git"
         },
+        "Scope": "Machine",
         "Elevation": "Elevated"
       },
       "expect": {
@@ -8314,7 +12104,7 @@
     {
       "name": "read-vcpkg-elevated-unreadable",
       "oracle": "contract policies/CONTRACT.policy.md §manager-vcpkg",
-      "note": "Elevation Elevated through Vcpkg: the broker builds no Vcpkg command. Control: read-vcpkg-plain.",
+      "note": "Elevation Elevated through Vcpkg: the broker builds no Vcpkg command. Scope is Machine, because without Scope the scope is User, and that with Elevated is unreadable on its own (§reading). Control: read-vcpkg-plain, which is NonElevated without Scope, since Scope Machine with NonElevated is not well-formed.",
       "request": {
         "Operation": "Install",
         "Manager": "Vcpkg",
@@ -8324,6 +12114,7 @@
         "Package": {
           "Id": "zlib"
         },
+        "Scope": "Machine",
         "Elevation": "Elevated"
       },
       "expect": {
@@ -8579,7 +12370,7 @@
     {
       "name": "read-npm-elevated-unreadable",
       "oracle": "contract policies/CONTRACT.policy.md §manager-npm",
-      "note": "Elevation Elevated through Npm: the broker builds no Npm command. Control: read-npm-plain.",
+      "note": "Elevation Elevated through Npm: the broker builds no Npm command. Scope is Machine, because without Scope the scope is User, and that with Elevated is unreadable on its own (§reading). Control: read-npm-plain, which is NonElevated without Scope, since Scope Machine with NonElevated is not well-formed.",
       "request": {
         "Operation": "Install",
         "Manager": "Npm",
@@ -8590,6 +12381,7 @@
           "Id": "left-pad",
           "Version": "1.2.3"
         },
+        "Scope": "Machine",
         "Elevation": "Elevated"
       },
       "expect": {
@@ -8757,7 +12549,7 @@
     {
       "name": "read-bun-elevated-unreadable",
       "oracle": "contract policies/CONTRACT.policy.md §manager-bun",
-      "note": "Bun takes the Npm reading, so Elevation Elevated is unreadable (§manager-npm). Control: read-bun-plain.",
+      "note": "Bun takes the Npm reading, so Elevation Elevated is unreadable (§manager-npm). Scope is Machine, because without Scope the scope is User, and that with Elevated is unreadable on its own (§reading). Control: read-bun-plain, which is NonElevated without Scope, since Scope Machine with NonElevated is not well-formed.",
       "request": {
         "Operation": "Install",
         "Manager": "Bun",
@@ -8768,6 +12560,7 @@
           "Id": "left-pad",
           "Version": "1.2.3"
         },
+        "Scope": "Machine",
         "Elevation": "Elevated"
       },
       "expect": {
@@ -8933,7 +12726,7 @@
     {
       "name": "read-cargo-elevated-unreadable",
       "oracle": "contract policies/CONTRACT.policy.md §manager-cargo",
-      "note": "Elevation Elevated through Cargo: the broker builds no Cargo command. Control: read-cargo-plain.",
+      "note": "Elevation Elevated through Cargo: the broker builds no Cargo command. Scope is Machine, because without Scope the scope is User, and that with Elevated is unreadable on its own (§reading). Control: read-cargo-plain, which is NonElevated without Scope, since Scope Machine with NonElevated is not well-formed.",
       "request": {
         "Operation": "Install",
         "Manager": "Cargo",
@@ -8944,6 +12737,7 @@
           "Id": "serde",
           "Version": "1.2.3"
         },
+        "Scope": "Machine",
         "Elevation": "Elevated"
       },
       "expect": {
@@ -9664,7 +13458,7 @@
     {
       "name": "read-pip-elevated-unreadable",
       "oracle": "contract policies/CONTRACT.policy.md §manager-pip",
-      "note": "Elevation Elevated through Pip: the broker builds no Pip command. Control: read-pip-plain.",
+      "note": "Elevation Elevated through Pip: the broker builds no Pip command. Scope is Machine, because without Scope the scope is User, and that with Elevated is unreadable on its own (§reading). Control: read-pip-plain, which is NonElevated without Scope, since Scope Machine with NonElevated is not well-formed.",
       "request": {
         "Operation": "Install",
         "Manager": "Pip",
@@ -9675,6 +13469,7 @@
           "Id": "requests",
           "Version": "1.2.3"
         },
+        "Scope": "Machine",
         "Elevation": "Elevated"
       },
       "expect": {
@@ -9985,6 +13780,132 @@
             "id": "allow-all"
           }
         ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-dotnet-scope-install-absent-elevated",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "Dotnet's scope is User when Scope is absent (§managers), and a User scope with Elevation Elevated is unreadable whatever its operation (§reading). Control: read-dotnet-plain, which is NonElevated.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "dotnet-ef",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-dotnet-scope-update-absent",
+      "oracle": "contract policies/CONTRACT.policy.md §managers",
+      "note": "A readable Dotnet Update with Scope absent and NonElevated. Control for read-dotnet-scope-update-absent-elevated.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "dotnet-ef",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-dotnet-scope-update-absent-elevated",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "Dotnet's scope is User when Scope is absent (§managers), and a User scope with Elevation Elevated is unreadable whatever its operation (§reading). Control: read-dotnet-scope-update-absent, which is NonElevated.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "dotnet-ef",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-dotnet-scope-uninstall-absent",
+      "oracle": "contract policies/CONTRACT.policy.md §managers",
+      "note": "A readable Dotnet Uninstall with Scope absent and NonElevated. Control for read-dotnet-scope-uninstall-absent-elevated.",
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "dotnet-ef"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-dotnet-scope-uninstall-absent-elevated",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "Dotnet's scope is User when Scope is absent (§managers), and a User scope with Elevation Elevated is unreadable whatever its operation (§reading). Control: read-dotnet-scope-uninstall-absent, which is NonElevated.",
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "dotnet-ef"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
         "optIns": [],
         "audited": false
       }
@@ -10440,6 +14361,916 @@
             "id": "allow-all"
           }
         ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-cygwin",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "An Install whose source name is `cygwin` is unreadable: Chocolatey runs the Cygwin setup for that name instead of a configured source, and the name is a plain source name, so only the alternative source rule makes it unreadable. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "cygwin"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-python",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "An Install whose source name is `python` is unreadable: Chocolatey runs pip for that name instead of a configured source, and the name is a plain source name, so only the alternative source rule makes it unreadable. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "python"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-ruby",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "An Install whose source name is `ruby` is unreadable: Chocolatey runs gem for that name instead of a configured source, and the name is a plain source name, so only the alternative source rule makes it unreadable. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "ruby"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-webpi",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "An Install whose source name is `webpi` is unreadable: Chocolatey runs the Web Platform Installer for that name instead of a configured source, and the name is a plain source name, so only the alternative source rule makes it unreadable. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "webpi"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-windowsfeature",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "An Install whose source name is `windowsfeature` is unreadable: Chocolatey runs DISM for that name instead of a configured source, and the name is a plain source name, so only the alternative source rule makes it unreadable. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "windowsfeature"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-windowsfeatures",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "An Install whose source name is `windowsfeatures` is unreadable: Chocolatey runs DISM for that name instead of a configured source, and the name is a plain source name, so only the alternative source rule makes it unreadable. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "windowsfeatures"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-case-windowsfeatures",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A listed name is matched ignoring ASCII case, so `WindowsFeatures` is unreadable on an Install. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "WindowsFeatures"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-case-python-upper",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A listed name is matched ignoring ASCII case, so `PYTHON` is unreadable on an Install. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "PYTHON"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-case-webpi-mixed",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A listed name is matched ignoring ASCII case, so `WebPI` is unreadable on an Install. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "WebPI"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-digit-zero",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A source name of ASCII digits and nothing else names an alternative source, so `0` is unreadable on an Install. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "0"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-digit-one",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A source name of ASCII digits and nothing else names an alternative source, so `1` is unreadable on an Install. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "1"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-digits-several",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A source name of ASCII digits and nothing else names an alternative source, so a name of several digits (`12345`) is unreadable on an Install. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "12345"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-digits-leading-zeros",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A source name of ASCII digits and nothing else names an alternative source, so a name of several digits that starts with zeros (`007`) is unreadable on an Install. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "007"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-update-python",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "An Update whose source name is a listed name is unreadable like an Install, because the rule names an Install or Update. Control: read-chocolatey-source-alternative-near-miss-update-pythons.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "python"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-update-digits",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "An Update whose source name is digits and nothing else is unreadable like an Install. Control: read-chocolatey-source-alternative-near-miss-update-pythons.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "42"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-pythons",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: `pythons` is not `python`, since the name is compared whole. Control for read-chocolatey-source-alternative-python.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "pythons"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-cygwin-mirror",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: `cygwin-mirror` only starts with a listed name. Control for read-chocolatey-source-alternative-cygwin.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "cygwin-mirror"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-prefix",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: `my-python` ends with a listed name but is not one. Control for read-chocolatey-source-alternative-python.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "my-python"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-inner-space",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: the name is compared whole, so `python 3`, a listed name, a space and a suffix, is neither a listed name nor digits and nothing else. Control for read-chocolatey-source-alternative-python.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "python 3"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-digit-letter",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: digits followed by a letter are not digits and nothing else. Control for read-chocolatey-source-alternative-digit-one.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "1a"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-digit-dot",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: a `.` is not an ASCII digit, so `1.0` is not digits and nothing else. Control for read-chocolatey-source-alternative-digit-one.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "1.0"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-digit-inner-space",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: `1 2` contains a space, so it is not digits and nothing else. Control for read-chocolatey-source-alternative-digits-several.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "1 2"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-letter-digit",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: a letter before a digit makes `v1` not digits and nothing else. Control for read-chocolatey-source-alternative-digit-one.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "v1"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-normal",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: `normal` is neither a listed name nor digits. It differs from read-chocolatey-plain in `Source.Name` only.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "normal"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-near-miss-update-pythons",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A near miss stays readable and is allowed by the rule that allows read-chocolatey-plain: `pythons` on an Update. Control for read-chocolatey-source-alternative-update-python and read-chocolatey-source-alternative-update-digits.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "pythons"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-uninstall-python",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "The alternative source rule names an Install or Update, because the broker passes no source to Chocolatey on an Uninstall, so an Uninstall whose `Source.Name` is a listed name stays readable. Control: read-chocolatey-uninstall-plain.",
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "python"
+        },
+        "Package": {
+          "Id": "git"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-uninstall-digits",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "The alternative source rule names an Install or Update, so an Uninstall whose `Source.Name` is digits and nothing else stays readable. Control: read-chocolatey-uninstall-plain.",
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "7"
+        },
+        "Package": {
+          "Id": "git"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-digits-all-ten",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "A source name made of all ten ASCII digits is one or more ASCII digits and nothing else, so it names an alternative source and is unreadable on an Install. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "0123456789"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-spelling-sign-plus-digit",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "`+3` is not a plain source name, since a plain source name starts with an ASCII letter or digit (§managers), so an Install is unreadable under the plain source name rule of §manager-chocolatey. It is not digits and nothing else, so the alternative source rule does not name it. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "+3"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-spelling-sign-minus-digit",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "`-3` is not a plain source name, since a plain source name starts with an ASCII letter or digit (§managers), so an Install is unreadable under the plain source name rule of §manager-chocolatey. It is not digits and nothing else, so the alternative source rule does not name it. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "-3"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-spelling-list-comma",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "`ruby,python` contains `,`, which a plain source name does not (§managers), so an Install is unreadable under the plain source name rule of §manager-chocolatey. It is not one listed name, so the alternative source rule does not name it. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "ruby,python"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-spelling-list-comma-space",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "`ruby, python` contains `,`, which a plain source name does not (§managers), so an Install is unreadable under the plain source name rule of §manager-chocolatey. It is not one listed name, so the alternative source rule does not name it. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "ruby, python"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-spelling-trailing-space-name",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "A source name that ends with U+0020, which has the `White_Space` property, is unreadable under every manager, so the Install is unreadable under §reading. `python ` is a plain source name and is not `python`, since the name is compared whole, so the alternative source rule does not name it and §reading is the only rule that applies. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "python "
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-spelling-trailing-space-digit",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "A source name that ends with U+0020, which has the `White_Space` property, is unreadable under every manager, so the Install is unreadable under §reading. `3 ` is a plain source name and is not digits and nothing else, so the alternative source rule does not name it and §reading is the only rule that applies. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "3 "
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-spelling-leading-space-name",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "A source name that starts with U+0020, which has the `White_Space` property, is unreadable under every manager, so the Install is unreadable under §reading. It is also not a plain source name, which starts with an ASCII letter or digit (§managers), so the plain source name rule of §manager-chocolatey applies too; two rules make it unreadable. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": " python"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-chocolatey-source-alternative-spelling-dotless-i",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-chocolatey",
+      "note": "`cygwın` has U+0131 LATIN SMALL LETTER DOTLESS I in place of `i`, a character outside ASCII, which a plain source name does not contain (§managers), so an Install is unreadable under the plain source name rule of §manager-chocolatey. It is not `cygwin` ignoring ASCII case, so the alternative source rule does not name it. Control: read-chocolatey-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Chocolatey",
+        "Source": {
+          "Name": "cygwın"
+        },
+        "Package": {
+          "Id": "git",
+          "Version": "1.2.3"
+        },
+        "Elevation": "Elevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
         "optIns": [],
         "audited": false
       }
