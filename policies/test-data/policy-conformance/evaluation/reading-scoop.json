@@ -6153,15 +6153,38 @@
     {
       "name": "read-scoop-manifest-host-after-first-scheme",
       "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
-      "note": "The host part is the text after the first '://' and before the next '/', 'example.test'; the later 'https://10.0.0.5' is in segments after it, none of them ending with '.', so the request stays readable. Near miss of read-scoop-manifest-host-numeric-ipv4.",
+      "note": "The host part is the text after the first '://' and before the next '/', 'example.test', which meets none of the host rules. The segments after it are 'x', 'https:', an empty one, 'other.test' and 'app.json', and the empty one makes the request unreadable (§manager-scoop). A reader that took the host part from the last '://' would read 'other.test' and the segments 'app.json', and find the request readable, so the case separates the two readings. Control: read-scoop-manifest-single-colon-segment-before-host-like, which has one '/' fewer after 'https:' and no empty segment.",
       "request": {
         "Operation": "Install",
         "Manager": "Scoop",
         "Source": {
-          "Name": "https://example.test/x/https://10.0.0.5/app.json"
+          "Name": "https://example.test/x/https://other.test/app.json"
         },
         "Package": {
-          "Id": "https://example.test/x/https://10.0.0.5/app.json"
+          "Id": "https://example.test/x/https://other.test/app.json"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-single-colon-segment-before-host-like",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "The segments after the host part 'example.test' are 'x', 'https:', 'other.test' and 'app.json', none empty and none ending with '.', so the request is readable (§manager-scoop). Control for read-scoop-manifest-host-after-first-scheme, which has a second '/' after 'https:'.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "https://example.test/x/https:/other.test/app.json"
+        },
+        "Package": {
+          "Id": "https://example.test/x/https:/other.test/app.json"
         },
         "Elevation": "NonElevated"
       },
@@ -7851,7 +7874,7 @@
     {
       "name": "read-scoop-manifest-segment-trailing-dot-last",
       "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
-      "note": "The last segment 'app.json.' ends with '.', so the request is unreadable (§manager-scoop). A request whose Package.Id ends with '.' is unreadable too, so this case does not isolate the segment rule; read-scoop-manifest-segment-trailing-dot-before-slash does. Control: read-scoop-manifest-id-without-at.",
+      "note": "The last segment 'app.json.' ends with '.', so the request is unreadable (§manager-scoop). A request whose Package.Id ends with '.' is unreadable too, so this case does not isolate the segment rule, and no case isolates it for a last segment: a final '/' after it makes an empty segment, which another rule refuses. read-scoop-manifest-segment-trailing-dot isolates the rule for a segment in the middle. Control: read-scoop-manifest-id-without-at.",
       "request": {
         "Operation": "Install",
         "Manager": "Scoop",
@@ -7874,7 +7897,7 @@
     {
       "name": "read-scoop-manifest-trailing-slash",
       "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
-      "note": "The text ends with '/', and no segment after the host part ends with '.', so the request is readable (§manager-scoop). Control for read-scoop-manifest-segment-trailing-dot-before-slash.",
+      "note": "After the host part 'example.test' the text has the segments 'a' and an empty one, which is not the one segment of the path '/', so the request is unreadable: a server may treat repeated '/' as one and ignore a trailing '/', so 'a/' may fetch what 'a' names (§manager-scoop). No segment ends with '.', so no other rule applies. Controls: read-scoop-manifest-single-segment, which differs in the final '/' only, and read-scoop-manifest-slash-only-https, whose path is '/' alone.",
       "request": {
         "Operation": "Install",
         "Manager": "Scoop",
@@ -7883,33 +7906,6 @@
         },
         "Package": {
           "Id": "https://example.test/a/"
-        },
-        "Elevation": "NonElevated"
-      },
-      "expect": {
-        "outcome": "Allow",
-        "check": "AllowRules",
-        "rules": [
-          {
-            "id": "allow-all"
-          }
-        ],
-        "optIns": [],
-        "audited": false
-      }
-    },
-    {
-      "name": "read-scoop-manifest-segment-trailing-dot-before-slash",
-      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
-      "note": "The segment 'a.' ends with '.', so the request is unreadable (§manager-scoop); the text ends with '/', so the rule on Package.Id and Source.Name that end with '.' does not apply. Control: read-scoop-manifest-trailing-slash.",
-      "request": {
-        "Operation": "Install",
-        "Manager": "Scoop",
-        "Source": {
-          "Name": "https://example.test/a./"
-        },
-        "Package": {
-          "Id": "https://example.test/a./"
         },
         "Elevation": "NonElevated"
       },
@@ -7967,6 +7963,390 @@
             "id": "allow-all"
           }
         ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-nested-path-https",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "Two non-empty segments follow the host part and none ends with '.', so the request is readable (§manager-scoop). Control for read-scoop-manifest-empty-segment-middle-https and read-scoop-manifest-empty-segment-last-https, which add an empty segment.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "https://example.test/a/app.json"
+        },
+        "Package": {
+          "Id": "https://example.test/a/app.json"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-nested-path-http",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "Two non-empty segments follow the host part and none ends with '.', so the request is readable (§manager-scoop). Control for read-scoop-manifest-empty-segment-middle-http and read-scoop-manifest-empty-segment-last-http, which add an empty segment.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "http://example.test/a/app.json"
+        },
+        "Package": {
+          "Id": "http://example.test/a/app.json"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-nested-path-scheme-upper",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "Two non-empty segments follow the host part and none ends with '.', so the request is readable (§manager-scoop). Control for read-scoop-manifest-empty-segment-middle-scheme-upper and read-scoop-manifest-empty-segment-last-scheme-upper, which add an empty segment.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "HTTPS://EXAMPLE.TEST/a/app.json"
+        },
+        "Package": {
+          "Id": "HTTPS://EXAMPLE.TEST/a/app.json"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-single-segment",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "One non-empty segment follows the host part, so the request is readable (§manager-scoop). Control for read-scoop-manifest-trailing-slash, which adds a final '/'.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "https://example.test/a"
+        },
+        "Package": {
+          "Id": "https://example.test/a"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-empty-segment-middle-https",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "The segments after the host part 'example.test' are 'a', an empty one and 'app.json', and an empty segment other than the one of the path '/' makes the request unreadable: a server may treat repeated '/' as one, so 'a//app.json' may fetch what 'a/app.json' names (§manager-scoop). No segment ends with '.', the host part is not empty, has no ':' and does not end with '.', its last label does not start with a digit, a '/' follows it, and the text has no '%', '#' or '@', so no other rule applies. Control: read-scoop-manifest-nested-path-https, which has the same URL without the empty segment.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "https://example.test/a//app.json"
+        },
+        "Package": {
+          "Id": "https://example.test/a//app.json"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-empty-segment-middle-http",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "The segments after the host part 'example.test' are 'a', an empty one and 'app.json', and an empty segment other than the one of the path '/' makes the request unreadable: a server may treat repeated '/' as one, so 'a//app.json' may fetch what 'a/app.json' names (§manager-scoop). No segment ends with '.', the host part is not empty, has no ':' and does not end with '.', its last label does not start with a digit, a '/' follows it, and the text has no '%', '#' or '@', so no other rule applies. Control: read-scoop-manifest-nested-path-http, which has the same URL without the empty segment.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "http://example.test/a//app.json"
+        },
+        "Package": {
+          "Id": "http://example.test/a//app.json"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-empty-segment-middle-scheme-upper",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "The segments after the host part 'EXAMPLE.TEST' are 'a', an empty one and 'app.json', and an empty segment other than the one of the path '/' makes the request unreadable: a server may treat repeated '/' as one, so 'a//app.json' may fetch what 'a/app.json' names (§manager-scoop). No segment ends with '.', the host part is not empty, has no ':' and does not end with '.', its last label does not start with a digit, a '/' follows it, and the text has no '%', '#' or '@', so no other rule applies. Control: read-scoop-manifest-nested-path-scheme-upper, which has the same URL without the empty segment.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "HTTPS://EXAMPLE.TEST/a//app.json"
+        },
+        "Package": {
+          "Id": "HTTPS://EXAMPLE.TEST/a//app.json"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-empty-segment-first-https",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "The segments after the host part 'example.test' are an empty one and 'app.json', and an empty segment other than the one of the path '/' makes the request unreadable: a server may treat repeated '/' as one, so '//app.json' may fetch what '/app.json' names (§manager-scoop). No segment ends with '.', the host part is not empty, has no ':' and does not end with '.', its last label does not start with a digit, a '/' follows it, and the text has no '%', '#' or '@', so no other rule applies. Control: read-scoop-manifest-id-without-at, which has the same URL without the empty segment.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "https://example.test//app.json"
+        },
+        "Package": {
+          "Id": "https://example.test//app.json"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-empty-segment-first-http",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "The segments after the host part 'example.test' are an empty one and 'app.json', and an empty segment other than the one of the path '/' makes the request unreadable: a server may treat repeated '/' as one, so '//app.json' may fetch what '/app.json' names (§manager-scoop). No segment ends with '.', the host part is not empty, has no ':' and does not end with '.', its last label does not start with a digit, a '/' follows it, and the text has no '%', '#' or '@', so no other rule applies. Control: read-scoop-manifest-path-http, which has the same URL without the empty segment.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "http://example.test//app.json"
+        },
+        "Package": {
+          "Id": "http://example.test//app.json"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-empty-segment-first-scheme-upper",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "The segments after the host part 'EXAMPLE.TEST' are an empty one and 'app.json', and an empty segment other than the one of the path '/' makes the request unreadable: a server may treat repeated '/' as one, so '//app.json' may fetch what '/app.json' names (§manager-scoop). No segment ends with '.', the host part is not empty, has no ':' and does not end with '.', its last label does not start with a digit, a '/' follows it, and the text has no '%', '#' or '@', so no other rule applies. Control: read-scoop-manifest-path-scheme-upper, which has the same URL without the empty segment.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "HTTPS://EXAMPLE.TEST//app.json"
+        },
+        "Package": {
+          "Id": "HTTPS://EXAMPLE.TEST//app.json"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-empty-segment-last-https",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "The segments after the host part 'example.test' are 'a', 'app.json' and an empty one, and an empty segment other than the one of the path '/' makes the request unreadable: a server may ignore a trailing '/', so 'a/app.json/' may fetch what 'a/app.json' names (§manager-scoop). No segment ends with '.', the host part is not empty, has no ':' and does not end with '.', its last label does not start with a digit, a '/' follows it, and the text has no '%', '#' or '@', so no other rule applies. Control: read-scoop-manifest-nested-path-https, which has the same URL without the empty segment.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "https://example.test/a/app.json/"
+        },
+        "Package": {
+          "Id": "https://example.test/a/app.json/"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-empty-segment-last-http",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "The segments after the host part 'example.test' are 'a', 'app.json' and an empty one, and an empty segment other than the one of the path '/' makes the request unreadable: a server may ignore a trailing '/', so 'a/app.json/' may fetch what 'a/app.json' names (§manager-scoop). No segment ends with '.', the host part is not empty, has no ':' and does not end with '.', its last label does not start with a digit, a '/' follows it, and the text has no '%', '#' or '@', so no other rule applies. Control: read-scoop-manifest-nested-path-http, which has the same URL without the empty segment.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "http://example.test/a/app.json/"
+        },
+        "Package": {
+          "Id": "http://example.test/a/app.json/"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-empty-segment-last-scheme-upper",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "The segments after the host part 'EXAMPLE.TEST' are 'a', 'app.json' and an empty one, and an empty segment other than the one of the path '/' makes the request unreadable: a server may ignore a trailing '/', so 'a/app.json/' may fetch what 'a/app.json' names (§manager-scoop). No segment ends with '.', the host part is not empty, has no ':' and does not end with '.', its last label does not start with a digit, a '/' follows it, and the text has no '%', '#' or '@', so no other rule applies. Control: read-scoop-manifest-nested-path-scheme-upper, which has the same URL without the empty segment.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "HTTPS://EXAMPLE.TEST/a/app.json/"
+        },
+        "Package": {
+          "Id": "HTTPS://EXAMPLE.TEST/a/app.json/"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-empty-segment-only-https",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "Both segments after the host part 'example.test' are empty and the path is '//', not '/' alone, so the request is unreadable (§manager-scoop). No segment ends with '.', the host part is not empty, has no ':' and does not end with '.', its last label does not start with a digit, a '/' follows it, and the text has no '%', '#' or '@', so no other rule applies. Control: read-scoop-manifest-slash-only-https, whose path is '/' alone.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "https://example.test//"
+        },
+        "Package": {
+          "Id": "https://example.test//"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-empty-segment-only-http",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "Both segments after the host part 'example.test' are empty and the path is '//', not '/' alone, so the request is unreadable (§manager-scoop). No segment ends with '.', the host part is not empty, has no ':' and does not end with '.', its last label does not start with a digit, a '/' follows it, and the text has no '%', '#' or '@', so no other rule applies. Control: read-scoop-manifest-slash-only-http, whose path is '/' alone.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "http://example.test//"
+        },
+        "Package": {
+          "Id": "http://example.test//"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-scoop-manifest-empty-segment-only-scheme-upper",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-scoop",
+      "note": "Both segments after the host part 'EXAMPLE.TEST' are empty and the path is '//', not '/' alone, so the request is unreadable (§manager-scoop). No segment ends with '.', the host part is not empty, has no ':' and does not end with '.', its last label does not start with a digit, a '/' follows it, and the text has no '%', '#' or '@', so no other rule applies. Control: read-scoop-manifest-slash-only-scheme-upper, whose path is '/' alone.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Scoop",
+        "Source": {
+          "Name": "HTTPS://EXAMPLE.TEST//"
+        },
+        "Package": {
+          "Id": "HTTPS://EXAMPLE.TEST//"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
         "optIns": [],
         "audited": false
       }

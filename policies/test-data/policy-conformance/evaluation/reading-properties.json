@@ -1667,7 +1667,7 @@
     {
       "name": "read-scope-default-machine-field",
       "oracle": "contract policies/CONTRACT.policy.md §managers",
-      "note": "Under the default reading the scope is Scope (§managers). The observer has one Allow rule per value and a catch-all.",
+      "note": "Chocolatey's reading changes the scope only when Scope is absent (§manager-chocolatey), so with Scope Machine the default reading applies and the scope is Scope, Machine (§managers); the request is Elevated, so a Machine scope is readable. The observer has one Allow rule per value and a catch-all. Every other manager that keeps the default scope reading refuses an Elevated request or a Machine scope, or states its own scope.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -1781,12 +1781,12 @@
       },
       "request": {
         "Operation": "Install",
-        "Manager": "PowerShell",
+        "Manager": "Chocolatey",
         "Source": {
-          "Name": "PSGallery"
+          "Name": "chocolatey"
         },
         "Package": {
-          "Id": "Contoso.Tool",
+          "Id": "git",
           "Version": "1.2.3"
         },
         "Scope": "Machine",
