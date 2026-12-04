@@ -472,8 +472,7 @@ It is read in the same way, with the `Source.Name` this list gives it, or with n
 - in every other case, the request has no `Source.Name`, and the broker passes no source to the manager, which uses the sources configured for it.
 
 An Install or Update without `Source` whose `Elevation` is `Elevated` is unreadable unless its manager is `Winget` or `Chocolatey`, because a run as administrator uses only sources from machine-wide configuration that only an administrator can change, and the sources that those two managers are configured with are such sources.
-This includes such a request under `PowerShell`.
-The broker runs an `Elevated` Install or Update under `PowerShell` with a repository store that only administrators can change, but [CONTRACT.policy.md §manager-powershell](CONTRACT.policy.md#manager-powershell) makes such a run readable only for a request that names `PSGallery`, and a request without `Source` names no source.
+Under `PowerShell`, an `Elevated` bypass request is unreadable with or without `Source`, whatever its operation, as [CONTRACT.policy.md §manager-powershell](CONTRACT.policy.md#manager-powershell) states for every `Elevated` request.
 
 <a id="operations"></a>
 ## Operations

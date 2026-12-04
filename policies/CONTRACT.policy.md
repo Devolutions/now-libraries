@@ -704,16 +704,15 @@ An identifier names itself and selects no version, because the broker passes it 
 Under `PowerShell`, `Update-Module` updates a module from the repository recorded when it was installed, so the broker checks that record ([§managers](#managers)); under `PowerShell7`, the broker passes `Source.Name` as `-Repository` to `Update-PSResource`, which searches only that repository.
 Under `PowerShell7`, a `Package.Version` may also contain `[`, `]`, `(`, `)`, `,`, `*` and spaces.
 An Install or Update under `PowerShell7` whose `Elevation` is `Elevated` is unreadable, because PSResourceGet resolves a repository name only through the registrations in the user's profile, which the user's non-elevated processes can change, and the broker cannot give it other registrations.
-The broker runs an `Elevated` Install or Update under `PowerShell` with a repository store that only administrators can change, which PowerShellGet uses in place of the registrations in the user's profile and in which the only registration is the `PSGallery` that PowerShellGet creates by itself, so the user's non-elevated processes cannot change where a repository name of that run points.
-So an Install or Update under `PowerShell` whose `Elevation` is `Elevated` is unreadable when its `Source.Name` does not equal `PSGallery` ignoring ASCII case, because that store registers no other name.
+A request under `PowerShell` whose `Elevation` is `Elevated` is unreadable, whatever its operation, because PowerShellGet runs each of its commands through PackageManagement, which in Windows PowerShell loads package provider assemblies from a folder in the user's profile and from paths that the user's registry settings name, both of which the user's non-elevated processes can change, without checking who signed them, so those processes could choose code that the run loads as administrator.
 Under `PowerShell` and under `PowerShell7`, the broker starts the shell without the user's profile scripts, with `-NoProfile`.
-Under both, it gives an `Elevated` run the machine's environment in place of the user's and, because Windows PowerShell and PowerShell 7 each add the user's module folders to their module path when they start, sets that path, before the run loads a module, to folders that the user's non-elevated processes can neither replace nor change the content of.
+Under `PowerShell7`, it gives an `Elevated` run the machine's environment in place of the user's and, because PowerShell 7 adds the user's module folders to its module path when it starts, sets that path, before the run loads a module, to folders that the user's non-elevated processes can neither replace nor change the content of.
 The architecture is always `Neutral`.
-When `Scope` is absent and `Elevation` is `Elevated`, the broker passes `-Scope AllUsers` on an Install or Update under `PowerShell` and on an Uninstall under `PowerShell7`, so the scope is `Machine`.
+When `Scope` is absent and `Elevation` is `Elevated`, the broker passes `-Scope AllUsers` on an Uninstall under `PowerShell7`, so the scope is `Machine`.
 Under `PowerShell7`, when `Scope` is present, the broker passes `-Scope AllUsers` for `Machine` or `-Scope CurrentUser` for `User` to `Uninstall-PSResource`, so the scope of an Uninstall is `Scope`.
 Under `PowerShell7`, when `Scope` is absent and `Elevation` is `NonElevated`, the broker passes no `-Scope` to `Uninstall-PSResource`, so the command names no scope and the scope of an Uninstall is unknown.
 Under `PowerShell`, the scope of an Uninstall is unknown whatever its `Scope` member, because `Uninstall-Module` takes no scope, so the command cannot say that it removes the machine-wide copy of a module.
-So every `Elevated` Uninstall under `PowerShell` is unreadable ([§reading](#reading)); `PowerShell7` can remove a machine-wide module, because its Uninstall passes `-Scope`.
+`PowerShell7` can remove a machine-wide module, because its Uninstall passes `-Scope`.
 
 <a id="install-location"></a>
 ### Install location check
