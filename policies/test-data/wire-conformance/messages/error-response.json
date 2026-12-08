@@ -1,0 +1,308 @@
+{
+  "cases": [
+    {
+      "name": "error-brokerbusy-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "BrokerBusy", "Message": "m"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-unknownendpoint-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "UnknownEndpoint", "Message": "m"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-unsupportedmediatype-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "UnsupportedMediaType", "Message": "m"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-unauthenticated-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "Unauthenticated", "Message": "m"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-administratorrequired-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "AdministratorRequired", "Message": "m"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-requesttoolarge-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "RequestTooLarge", "Message": "m"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-badrequest-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "BadRequest", "Message": "m"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-policyunavailable-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "PolicyUnavailable", "Message": "m"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-requestidconflict-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "RequestIdConflict", "Message": "m"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-notrunnable-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "NotRunnable", "Message": "m", "Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso"}], "OptIns": [], "Audited": false}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-bypasstokenrejected-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "BypassTokenRejected", "Message": "m"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-protectedpackage-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "ProtectedPackage", "Message": "m"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-bypassrequestunreadable-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "BypassRequestUnreadable", "Message": "m"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-operationnotfound-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "OperationNotFound", "Message": "m"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-stalestoretoken-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "StaleStoreToken", "Message": "m", "Management": {"State": "Active", "Path": "C:\\ProgramData\\Devolutions\\Agent\\policy.json", "StoreToken": "a1B2.c3_d4~e5:f6-g7", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-policynotwritable-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "PolicyNotWritable", "Message": "m", "Management": {"State": "Active", "Path": "C:\\ProgramData\\Devolutions\\Agent\\policy.json", "StoreToken": "a1B2.c3_d4~e5:f6-g7", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}", "ReadOnlyReason": "UnsafePath"}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-invalidpolicy-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "InvalidPolicy", "Message": "m", "Errors": [{"Code": "MissingKey", "Pointer": "/Metadata"}]},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-revisionnothigher-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "RevisionNotHigher", "Message": "m", "Management": {"State": "Active", "Path": "C:\\ProgramData\\Devolutions\\Agent\\policy.json", "StoreToken": "a1B2.c3_d4~e5:f6-g7", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-persistencefailed-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "PersistenceFailed", "Message": "m"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-activationfailed-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "ActivationFailed", "Message": "m", "Management": {"State": "Active", "Path": "C:\\ProgramData\\Devolutions\\Agent\\policy.json", "StoreToken": "a1B2.c3_d4~e5:f6-g7", "Document": "{\"PolicyFormatVersion\": \"2.0.0\"}"}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-internalerror-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Each code of the closed set, with the members its presence conditions require.",
+      "type": "ErrorResponse",
+      "input": {"Code": "InternalError", "Message": "m"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-message-empty-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "`Message` is at most 2048 bytes and has no lower bound.",
+      "type": "ErrorResponse",
+      "input": {"Code": "BadRequest", "Message": ""},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-message-2048-bytes-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "1024 two-byte characters: 2048 bytes in UTF-8, the upper bound.",
+      "type": "ErrorResponse",
+      "input": {"Code": "BadRequest", "Message": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "error-message-2049-bytes-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Control: error-message-2048-bytes-valid plus `a`: 2049 bytes in 1025 characters.",
+      "type": "ErrorResponse",
+      "input": {"Code": "BadRequest", "Message": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééa"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "error-missing-message-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Control: error-badrequest-valid without `Message`, which is always present.",
+      "type": "ErrorResponse",
+      "input": {"Code": "BadRequest"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "error-missing-code-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Control: error-badrequest-valid without `Code`.",
+      "type": "ErrorResponse",
+      "input": {"Message": "m"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "error-code-lowercase-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: error-badrequest-valid with `badRequest`.",
+      "type": "ErrorResponse",
+      "input": {"Code": "badRequest", "Message": "m"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "error-code-unknown-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Control: error-badrequest-valid with a code not in the closed set.",
+      "type": "ErrorResponse",
+      "input": {"Code": "NotFound", "Message": "m"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "error-code-http-status-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Control: error-badrequest-valid with the HTTP status 400 in place of the code string.",
+      "type": "ErrorResponse",
+      "input": {"Code": 400, "Message": "m"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "error-not-runnable-without-decision-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Control: error-notrunnable-valid without `Decision`, which is present when `Code` is `NotRunnable`.",
+      "type": "ErrorResponse",
+      "input": {"Code": "NotRunnable", "Message": "m"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "error-not-runnable-deny-decision-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §not-runnable",
+      "note": "Control: error-notrunnable-valid with its decision replaced by the `Deny` decision of eval-resp-deny-valid, itself coherent; the `NotRunnable` error carries a decision whose `Outcome` is `Allow`.",
+      "type": "ErrorResponse",
+      "input": {"Code": "NotRunnable", "Message": "m", "Decision": {"Outcome": "Deny", "Check": "DefaultDeny", "Rules": [], "OptIns": ["Interactive", "NoUpgrade"], "Audited": false}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "error-stalestoretoken-without-management-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Control: error-stalestoretoken-valid without `Management`, which is present for this code.",
+      "type": "ErrorResponse",
+      "input": {"Code": "StaleStoreToken", "Message": "m"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "error-policynotwritable-without-management-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Control: error-policynotwritable-valid without `Management`, which is present for this code.",
+      "type": "ErrorResponse",
+      "input": {"Code": "PolicyNotWritable", "Message": "m"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "error-revisionnothigher-without-management-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Control: error-revisionnothigher-valid without `Management`, which is present for this code.",
+      "type": "ErrorResponse",
+      "input": {"Code": "RevisionNotHigher", "Message": "m"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "error-activationfailed-without-management-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Control: error-activationfailed-valid without `Management`, which is present for this code.",
+      "type": "ErrorResponse",
+      "input": {"Code": "ActivationFailed", "Message": "m"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "error-invalidpolicy-without-errors-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Control: error-invalidpolicy-valid without `Errors`.",
+      "type": "ErrorResponse",
+      "input": {"Code": "InvalidPolicy", "Message": "m"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "error-invalidpolicy-empty-errors-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §errors",
+      "note": "Control: error-invalidpolicy-valid with `Errors` empty; it is a non-empty list.",
+      "type": "ErrorResponse",
+      "input": {"Code": "InvalidPolicy", "Message": "m", "Errors": []},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "error-unknown-member-ignored",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "error-badrequest-valid plus `TraceId`, which the client ignores.",
+      "type": "ErrorResponse",
+      "input": {"Code": "BadRequest", "Message": "m", "TraceId": "abc"},
+      "expect": {"accepted": true, "serializesAs": {"Code": "BadRequest", "Message": "m"}}
+    }
+  ]
+}

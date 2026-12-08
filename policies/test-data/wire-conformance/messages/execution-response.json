@@ -1,0 +1,283 @@
+{
+  "cases": [
+    {
+      "name": "exec-resp-allow-full-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "An allowed response with every member; the control for this file.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "exec-resp-allow-without-event-pipe-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "`EventPipe` is present only when the broker created an event channel, which the body does not decide.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "exec-resp-deny-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "A denied response has no `OperationId` and no `Status`.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Deny", "Check": "DefaultDeny", "Rules": [], "OptIns": ["Interactive", "NoUpgrade"], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "exec-resp-audited-allow-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "An audited decision's `Outcome` is `Allow`, so `OperationId` and `Status` are present.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "DefaultDeny", "Rules": [], "OptIns": [], "Audited": true}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "exec-resp-allow-missing-operationid-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "Control: exec-resp-allow-full-valid without `OperationId`, which is present when `Decision.Outcome` is `Allow`.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "Status": "Starting", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-allow-missing-status-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "Control: exec-resp-allow-full-valid without `Status`, which is present when `Decision.Outcome` is `Allow`.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-missing-decision-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "Control: exec-resp-deny-valid without `Decision`, which is always present.",
+      "type": "ExecutionResponse",
+      "input": {"Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-missing-policy-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "Control: exec-resp-deny-valid without `Policy`, which is always present.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Deny", "Check": "DefaultDeny", "Rules": [], "OptIns": ["Interactive", "NoUpgrade"], "Audited": false}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-missing-evaluatedat-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "Control: exec-resp-deny-valid without `EvaluatedAt`, which is always present.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Deny", "Check": "DefaultDeny", "Rules": [], "OptIns": ["Interactive", "NoUpgrade"], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-status-starting-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §operations",
+      "note": "Each status of the closed set in §operations.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "exec-resp-status-running-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §operations",
+      "note": "Each status of the closed set in §operations.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Running", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "exec-resp-status-canceling-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §operations",
+      "note": "Each status of the closed set in §operations.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Canceling", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "exec-resp-status-completed-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §operations",
+      "note": "Each status of the closed set in §operations.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Completed", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "exec-resp-status-failed-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §operations",
+      "note": "Each status of the closed set in §operations.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Failed", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "exec-resp-status-canceled-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §operations",
+      "note": "Each status of the closed set in §operations.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Canceled", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "exec-resp-status-lowercase-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: exec-resp-allow-full-valid with `Status` `starting`.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "starting", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-status-unknown-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §operations",
+      "note": "Control: exec-resp-allow-full-valid with a status not in the closed set.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Queued", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-status-integer-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §operations",
+      "note": "Control: exec-resp-allow-full-valid with `Status` the integer 0 instead of a string.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": 0, "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-operation-id-dash-first-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: exec-resp-allow-full-valid. `OperationId` is an identifier, which starts with a letter or digit.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "-op-1", "Status": "Starting", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-operation-id-129-characters-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: exec-resp-allow-full-valid with a 129-character `OperationId`.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo", "Status": "Starting", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-operation-id-128-characters-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo", "Status": "Starting", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "exec-resp-event-pipe-null-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "Control: exec-resp-allow-without-event-pipe-valid plus `EventPipe` `null`, which is not a string.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": null},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-event-pipe-dash-first-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "The pipe name starts with `-`; an event pipe name has no first-character rule.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": "-pipe"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "exec-resp-event-pipe-dot-first-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "The pipe name starts with `.`.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": ".pipe"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "exec-resp-event-pipe-underscore-first-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "The pipe name starts with `_`.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": "_pipe"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "exec-resp-event-pipe-256-characters-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "The pipe name has 256 characters, the upper bound.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "exec-resp-event-pipe-every-character-kind-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "The pipe name uses every kind of character it allows.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": "a.b_c-D9"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "exec-resp-event-pipe-257-characters-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "Control: exec-resp-allow-full-valid with an `EventPipe` that has 257 characters (control: exec-resp-event-pipe-256-characters-valid).",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-event-pipe-empty-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "Control: exec-resp-allow-full-valid with an `EventPipe` that is empty.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": ""},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-event-pipe-colon-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "Control: exec-resp-allow-full-valid with an `EventPipe` that contains `:`, which an identifier allows but a pipe name does not.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": "pipe:1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-event-pipe-backslash-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "Control: exec-resp-allow-full-valid with an `EventPipe` that contains `\\`.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": "pipe\\1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-event-pipe-tilde-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "Control: exec-resp-allow-full-valid with an `EventPipe` that contains `~`.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": "pipe~1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-event-pipe-space-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "Control: exec-resp-allow-full-valid with an `EventPipe` that contains a space.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": "pipe 1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-event-pipe-non-ascii-letter-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "Control: exec-resp-allow-full-valid with an `EventPipe` that contains a non-ASCII letter.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": "pïpe"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "exec-resp-unknown-member-ignored",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "exec-resp-allow-full-valid plus `QueuePosition`, which the client ignores.",
+      "type": "ExecutionResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1", "QueuePosition": 2},
+      "expect": {"accepted": true, "serializesAs": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z", "OperationId": "op-1", "Status": "Starting", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-1"}}
+    }
+  ]
+}

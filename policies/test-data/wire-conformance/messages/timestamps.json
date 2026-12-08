@@ -1,0 +1,180 @@
+{
+  "cases": [
+    {
+      "name": "time-seconds-valid",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "A timestamp with no fraction, written with `Z` and in its shortest form, without trailing fraction zeros.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "time-fraction-1-digit-valid",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "A timestamp with a 1-digit fraction, written with `Z` and in its shortest form, without trailing fraction zeros.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56.5Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "time-fraction-9-digits-valid",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "A timestamp with a 9-digit fraction, written with `Z` and in its shortest form, without trailing fraction zeros.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56.123456789Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "time-leap-day-valid",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "A timestamp with 29 February of a leap year, written with `Z` and in its shortest form, without trailing fraction zeros.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2024-02-29T00:00:00Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "time-first-year-valid",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "A timestamp with the earliest year, 0001, written with `Z` and in its shortest form, without trailing fraction zeros.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "0001-01-01T00:00:00Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "time-last-instant-valid",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "A timestamp with the latest year, 9999, and the largest hour, minute and second, written with `Z` and in its shortest form, without trailing fraction zeros.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "9999-12-31T23:59:59Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "time-midnight-valid",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "Hour 00; the control for time-hour-24-rejected.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T00:00:00Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "time-lowercase-t-rejected",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "Control: time-seconds-valid with `T` written lowercase; the string is not a timestamp, so `EvaluatedAt` is outside its domain.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01t12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "time-lowercase-z-rejected",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "Control: time-seconds-valid with `Z` written lowercase; the string is not a timestamp, so `EvaluatedAt` is outside its domain.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "time-february-30-rejected",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "Control: time-leap-day-valid with the day 30 in February, a date that does not exist; the string is not a timestamp, so `EvaluatedAt` is outside its domain.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2024-02-30T00:00:00Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "time-february-29-non-leap-rejected",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "Control: time-leap-day-valid with the year 2025, which is not a leap year; the string is not a timestamp, so `EvaluatedAt` is outside its domain.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2025-02-29T00:00:00Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "time-hour-24-rejected",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "Control: time-midnight-valid with the hour 24; the string is not a timestamp, so `EvaluatedAt` is outside its domain.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T24:00:00Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "time-minute-60-rejected",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "Control: time-seconds-valid with the minute 60; the string is not a timestamp, so `EvaluatedAt` is outside its domain.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:60:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "time-second-60-rejected",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "Control: time-last-instant-valid with the second 60, a leap second; the string is not a timestamp, so `EvaluatedAt` is outside its domain.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "9999-12-31T23:59:60Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "time-offset-24-00-rejected",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "Control: time-seconds-valid with the offset `+24:00` in place of `Z`; an offset is at most 23:59; the string is not a timestamp, so `EvaluatedAt` is outside its domain.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56+24:00"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "time-no-offset-rejected",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "Control: time-seconds-valid with no offset; the string is not a timestamp, so `EvaluatedAt` is outside its domain.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "time-fraction-10-digits-rejected",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "Control: time-fraction-9-digits-valid with a tenth fraction digit; the string is not a timestamp, so `EvaluatedAt` is outside its domain.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56.1234567890Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "time-fraction-no-digits-rejected",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "Control: time-seconds-valid with a `.` with no digit after it; the string is not a timestamp, so `EvaluatedAt` is outside its domain.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01T12:34:56.Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "time-space-separator-rejected",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "Control: time-seconds-valid with a space in place of `T`; the string is not a timestamp, so `EvaluatedAt` is outside its domain.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-03-01 12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "time-year-0000-rejected",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "Control: time-first-year-valid with the year 0000; the string is not a timestamp, so `EvaluatedAt` is outside its domain.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "0000-01-01T00:00:00Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "time-short-date-rejected",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "Control: time-seconds-valid with a month and day of one digit; the string is not a timestamp, so `EvaluatedAt` is outside its domain.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": "2026-3-1T12:34:56Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "time-integer-rejected",
+      "oracle": "contract policies/CONTRACT.policy.md §timestamps",
+      "note": "Control: time-seconds-valid written as Unix seconds; a timestamp is a string.",
+      "type": "EvaluationResponse",
+      "input": {"Decision": {"Outcome": "Allow", "Check": "AllowRules", "Rules": [{"Id": "allow-contoso", "Reason": "Approved tools"}, {"Id": "allow-all-winget"}], "OptIns": [], "Audited": false}, "Policy": {"Id": "contoso-policy", "Revision": 3}, "EvaluatedAt": 1772368496},
+      "expect": {"rejected": true}
+    }
+  ]
+}

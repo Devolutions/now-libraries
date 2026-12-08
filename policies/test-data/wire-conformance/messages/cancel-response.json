@@ -1,0 +1,68 @@
+{
+  "cases": [
+    {
+      "name": "cancel-canceling-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §cancel",
+      "note": "`Canceling` for an operation that was not terminal, or the operation's terminal status.",
+      "type": "CancelResponse",
+      "input": {"Status": "Canceling"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "cancel-completed-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §cancel",
+      "note": "`Canceling` for an operation that was not terminal, or the operation's terminal status.",
+      "type": "CancelResponse",
+      "input": {"Status": "Completed"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "cancel-failed-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §cancel",
+      "note": "`Canceling` for an operation that was not terminal, or the operation's terminal status.",
+      "type": "CancelResponse",
+      "input": {"Status": "Failed"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "cancel-canceled-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §cancel",
+      "note": "`Canceling` for an operation that was not terminal, or the operation's terminal status.",
+      "type": "CancelResponse",
+      "input": {"Status": "Canceled"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "cancel-starting-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §cancel",
+      "note": "Control: cancel-canceling-valid with `Starting`; the status after a cancel request is `Canceling` or terminal.",
+      "type": "CancelResponse",
+      "input": {"Status": "Starting"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "cancel-running-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §cancel",
+      "note": "Control: cancel-canceling-valid with `Running`; the status after a cancel request is `Canceling` or terminal.",
+      "type": "CancelResponse",
+      "input": {"Status": "Running"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "cancel-missing-status-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §cancel",
+      "note": "Control: cancel-canceling-valid without `Status`.",
+      "type": "CancelResponse",
+      "input": {},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "cancel-unknown-member-ignored",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "cancel-canceling-valid plus `Accepted`, which the client ignores.",
+      "type": "CancelResponse",
+      "input": {"Status": "Canceling", "Accepted": true},
+      "expect": {"accepted": true, "serializesAs": {"Status": "Canceling"}}
+    }
+  ]
+}

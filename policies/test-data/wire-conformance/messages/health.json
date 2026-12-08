@@ -1,0 +1,58 @@
+{
+  "cases": [
+    {
+      "name": "health-ready-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §health",
+      "type": "HealthResponse",
+      "input": {"Status": "Ready"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "health-paused-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §health",
+      "type": "HealthResponse",
+      "input": {"Status": "Paused"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "health-lowercase-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: health-ready-valid with `ready`.",
+      "type": "HealthResponse",
+      "input": {"Status": "ready"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "health-integer-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §health",
+      "note": "Control: health-ready-valid with the integer 0 instead of a string.",
+      "type": "HealthResponse",
+      "input": {"Status": 0},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "health-object-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §health",
+      "note": "Control: health-ready-valid with the object `{\"Ready\": null}` instead of a string.",
+      "type": "HealthResponse",
+      "input": {"Status": {"Ready": null}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "health-missing-status-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §health",
+      "note": "Control: health-ready-valid without `Status`.",
+      "type": "HealthResponse",
+      "input": {},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "health-unknown-member-ignored",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "health-ready-valid plus `Version`, which the client ignores.",
+      "type": "HealthResponse",
+      "input": {"Status": "Ready", "Version": "2.0"},
+      "expect": {"accepted": true, "serializesAs": {"Status": "Ready"}}
+    }
+  ]
+}
