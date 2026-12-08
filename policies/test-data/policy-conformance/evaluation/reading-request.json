@@ -1821,7 +1821,7 @@
     {
       "name": "read-request-scope-field-and-parameter",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "Set by a field and by a custom parameter, even to the same value: unknown. The observer has one Allow rule per value and a catch-all; an unknown property matches no value rule (§applicability), so only the catch-all applies. Elevated, because a scope a custom parameter makes unknown is unreadable with NonElevated (§reading).",
+      "note": "Scope User and '--scope user' set the scope twice, even to the same value, so a custom parameter makes it unknown and the request is unreadable (§reading). NonElevated, because Scope User with Elevated is not well-formed. Control: read-request-scope-from-field, which has no custom parameter.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -1944,6 +1944,294 @@
           "Version": "1.2.3"
         },
         "Scope": "User",
+        "Elevation": "NonElevated",
+        "OptIns": {
+          "CustomParameters": {
+            "Values": [
+              "--scope",
+              "user"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-scope-field-and-parameter-elevated",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "Scope Machine and '--scope machine' set the scope twice, even to the same value, so a custom parameter makes it unknown and the request is unreadable whatever its Elevation (§reading). Control: read-input-scope-machine, which has no custom parameter.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {},
+            "Grants": {
+              "CustomParameters": {
+                "Patterns": [
+                  "*"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Install",
+        "Manager": "Winget",
+        "Source": {
+          "Name": "winget"
+        },
+        "Package": {
+          "Id": "Contoso.Tool",
+          "Version": "1.2.3"
+        },
+        "Scope": "Machine",
+        "Elevation": "Elevated",
+        "OptIns": {
+          "CustomParameters": {
+            "Values": [
+              "--scope",
+              "machine"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-scope-field-and-parameter-different-elevated",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "Scope Machine and '--scope user' set the scope twice to different values, so a custom parameter makes it unknown and the request is unreadable whatever its Elevation (§reading). Control: read-input-scope-machine, which has no custom parameter.",
+      "policy": {
+        "PolicyFormatVersion": "2.0.0",
+        "Metadata": {
+          "Id": "conformance-reading",
+          "Publisher": "Policy conformance suite",
+          "Revision": 1,
+          "PublishedAt": "2026-01-01T00:00:00Z"
+        },
+        "TrustedSources": [
+          {
+            "Manager": "Winget",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell",
+            "AnySource": true
+          },
+          {
+            "Manager": "PowerShell7",
+            "AnySource": true
+          },
+          {
+            "Manager": "Apt",
+            "AnySource": true
+          },
+          {
+            "Manager": "Bun",
+            "AnySource": true
+          },
+          {
+            "Manager": "Cargo",
+            "AnySource": true
+          },
+          {
+            "Manager": "Chocolatey",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dnf",
+            "AnySource": true
+          },
+          {
+            "Manager": "Dotnet",
+            "AnySource": true
+          },
+          {
+            "Manager": "Flatpak",
+            "AnySource": true
+          },
+          {
+            "Manager": "Homebrew",
+            "AnySource": true
+          },
+          {
+            "Manager": "Npm",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pacman",
+            "AnySource": true
+          },
+          {
+            "Manager": "Pip",
+            "AnySource": true
+          },
+          {
+            "Manager": "Scoop",
+            "AnySource": true
+          },
+          {
+            "Manager": "Snap",
+            "AnySource": true
+          },
+          {
+            "Manager": "Vcpkg",
+            "AnySource": true
+          }
+        ],
+        "Rules": [
+          {
+            "Id": "allow-user",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "User"
+              ]
+            }
+          },
+          {
+            "Id": "allow-machine",
+            "Decision": "Allow",
+            "Select": {
+              "Scopes": [
+                "Machine"
+              ]
+            }
+          },
+          {
+            "Id": "allow-any",
+            "Decision": "Allow",
+            "Select": {},
+            "Grants": {
+              "CustomParameters": {
+                "Patterns": [
+                  "*"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "request": {
+        "Operation": "Install",
+        "Manager": "Winget",
+        "Source": {
+          "Name": "winget"
+        },
+        "Package": {
+          "Id": "Contoso.Tool",
+          "Version": "1.2.3"
+        },
+        "Scope": "Machine",
         "Elevation": "Elevated",
         "OptIns": {
           "CustomParameters": {
@@ -1955,13 +2243,9 @@
         }
       },
       "expect": {
-        "outcome": "Allow",
-        "check": "AllowRules",
-        "rules": [
-          {
-            "id": "allow-any"
-          }
-        ],
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
         "optIns": [],
         "audited": false
       }
@@ -1969,7 +2253,7 @@
     {
       "name": "read-request-scope-two-parameters-same",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "Set by two custom parameters: unknown. The observer has one Allow rule per value and a catch-all; an unknown property matches no value rule (§applicability), so only the catch-all applies. Elevated, because a scope a custom parameter makes unknown is unreadable with NonElevated (§reading).",
+      "note": "A scope set by two custom parameters, even to the same value, is unknown, and a custom parameter that makes the scope unknown makes the request unreadable whatever its Elevation (§reading). Control: read-winget-scope-machine, which sets it once.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -2096,21 +2380,17 @@
           "CustomParameters": {
             "Values": [
               "--scope",
-              "user",
+              "machine",
               "--scope",
-              "user"
+              "machine"
             ]
           }
         }
       },
       "expect": {
-        "outcome": "Allow",
-        "check": "AllowRules",
-        "rules": [
-          {
-            "id": "allow-any"
-          }
-        ],
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
         "optIns": [],
         "audited": false
       }
@@ -2118,7 +2398,7 @@
     {
       "name": "read-request-scope-two-parameters-different",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "The observer has one Allow rule per value and a catch-all; an unknown property matches no value rule (§applicability), so only the catch-all applies. Elevated, because a scope a custom parameter makes unknown is unreadable with NonElevated (§reading).",
+      "note": "A scope set by two custom parameters to different values is unknown, and a custom parameter that makes the scope unknown makes the request unreadable whatever its Elevation (§reading). Control: read-winget-scope-machine, which has only the second pair.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -2253,13 +2533,9 @@
         }
       },
       "expect": {
-        "outcome": "Allow",
-        "check": "AllowRules",
-        "rules": [
-          {
-            "id": "allow-any"
-          }
-        ],
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
         "optIns": [],
         "audited": false
       }
@@ -3065,6 +3341,433 @@
         },
         "Package": {
           "Id": "-Tool",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-leading-at-dotnet-install",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "A Dotnet Package.Id that starts with '@' is unreadable, because dotnet reads an argument that starts with '@' as the name of a response file (§reading); the id '@Contoso' does, and the rule applies whatever the operation, here Install. Controls: read-request-id-inner-at-dotnet-install, whose id has the '@' inside it, and read-request-id-leading-at-winget-install, which differs in the manager only.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "@Contoso",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-leading-at-dotnet-update",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "A Dotnet Package.Id that starts with '@' is unreadable, because dotnet reads an argument that starts with '@' as the name of a response file (§reading); the id '@Contoso' does, and the rule applies whatever the operation, here Update. Controls: read-request-id-inner-at-dotnet-update, whose id has the '@' inside it, and read-request-id-leading-at-winget-update, which differs in the manager only.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "@Contoso",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-leading-at-dotnet-uninstall",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "A Dotnet Package.Id that starts with '@' is unreadable, because dotnet reads an argument that starts with '@' as the name of a response file (§reading); the id '@Contoso' does, and the rule applies whatever the operation, here Uninstall. Controls: read-request-id-inner-at-dotnet-uninstall, whose id has the '@' inside it, and read-request-id-leading-at-winget-uninstall, which differs in the manager only.",
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "@Contoso"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-leading-at-alone-dotnet-install",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "A Dotnet Package.Id that starts with '@' is unreadable, because dotnet reads an argument that starts with '@' as the name of a response file (§reading); the id '@' alone does, and the rule applies whatever the operation, here Install. Control: read-request-id-inner-at-dotnet-install, whose id has the '@' inside it.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "@",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-leading-at-alone-dotnet-update",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "A Dotnet Package.Id that starts with '@' is unreadable, because dotnet reads an argument that starts with '@' as the name of a response file (§reading); the id '@' alone does, and the rule applies whatever the operation, here Update. Control: read-request-id-inner-at-dotnet-update, whose id has the '@' inside it.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "@",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-leading-at-alone-dotnet-uninstall",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "A Dotnet Package.Id that starts with '@' is unreadable, because dotnet reads an argument that starts with '@' as the name of a response file (§reading); the id '@' alone does, and the rule applies whatever the operation, here Uninstall. Control: read-request-id-inner-at-dotnet-uninstall, whose id has the '@' inside it.",
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "@"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-leading-at-rsp-dotnet-install",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "A Dotnet Package.Id that starts with '@' is unreadable, because dotnet reads an argument that starts with '@' as the name of a response file (§reading); the id '@args.rsp' does, and the rule applies whatever the operation, here Install. Control: read-request-id-inner-at-dotnet-install, whose id has the '@' inside it.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "@args.rsp",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-leading-at-rsp-dotnet-update",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "A Dotnet Package.Id that starts with '@' is unreadable, because dotnet reads an argument that starts with '@' as the name of a response file (§reading); the id '@args.rsp' does, and the rule applies whatever the operation, here Update. Control: read-request-id-inner-at-dotnet-update, whose id has the '@' inside it.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "@args.rsp",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-leading-at-rsp-dotnet-uninstall",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "A Dotnet Package.Id that starts with '@' is unreadable, because dotnet reads an argument that starts with '@' as the name of a response file (§reading); the id '@args.rsp' does, and the rule applies whatever the operation, here Uninstall. Control: read-request-id-inner-at-dotnet-uninstall, whose id has the '@' inside it.",
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "@args.rsp"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-inner-at-dotnet-install",
+      "oracle": "contract policies/CONTRACT.policy.md §missing-version",
+      "note": "A '@' that is not the first character of a Dotnet Package.Id is not the leading-'@' rule: the request is readable, and 'Contoso@1.2.3' names 'Contoso' and selects the version, so Package.Version is not concrete and the request is missing its version (§package-identity, §missing-version). The decision is MissingVersion, not UnreadableRequest. Control for read-request-id-leading-at-dotnet-install; the readable plain request is read-dotnet-plain.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "Contoso@1.2.3",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "MissingVersion",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-inner-at-dotnet-update",
+      "oracle": "contract policies/CONTRACT.policy.md §missing-version",
+      "note": "A '@' that is not the first character of a Dotnet Package.Id is not the leading-'@' rule: the request is readable, and 'Contoso@1.2.3' names 'Contoso' and selects the version, so Package.Version is not concrete and the request is missing its version (§package-identity, §missing-version). The decision is MissingVersion, not UnreadableRequest. Control for read-request-id-leading-at-dotnet-update; the readable plain request is read-dotnet-scope-update-absent.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "Contoso@1.2.3",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "MissingVersion",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-inner-at-dotnet-uninstall",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "A '@' that is not the first character of a Dotnet Package.Id leaves the leading-'@' rule unapplied: the identifier names 'Contoso' and selects a version (§package-identity), and an Uninstall is never missing its version (§missing-version), so the request is readable and allowed. Control for read-request-id-leading-at-dotnet-uninstall.",
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "Contoso@1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-leading-at-winget-install",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "The leading '@' rule names only Dotnet, so a WinGet Package.Id may start with '@', and the identifier names itself (§manager-winget). Differs from read-request-id-leading-at-dotnet-install in the manager and its source name only.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Winget",
+        "Source": {
+          "Name": "winget"
+        },
+        "Package": {
+          "Id": "@Contoso",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-leading-at-winget-update",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "The leading '@' rule names only Dotnet, so a WinGet Update of an id that starts with '@' is readable. Differs from read-request-id-leading-at-dotnet-update in the manager and its source name only.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "Winget",
+        "Source": {
+          "Name": "winget"
+        },
+        "Package": {
+          "Id": "@Contoso",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-leading-at-winget-uninstall",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "The leading '@' rule names only Dotnet, so a WinGet Uninstall of an id that starts with '@' is readable. Differs from read-request-id-leading-at-dotnet-uninstall in the manager and its source name only.",
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "Winget",
+        "Source": {
+          "Name": "winget"
+        },
+        "Package": {
+          "Id": "@Contoso"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-leading-at-powershell",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "The leading '@' rule names only Dotnet, so a PowerShell Package.Id may start with '@', and the identifier names itself (§manager-powershell). Differs from read-request-id-leading-at-dotnet-install in the manager and its source name only.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "@Contoso",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated"
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-request-id-leading-at-npm-scope",
+      "oracle": "contract policies/CONTRACT.policy.md §reading",
+      "note": "The leading '@' rule names only Dotnet: under Npm an id that starts with '@' and has the form '@scope/name' is a registry name (§manager-npm), so it is readable and names itself.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Npm",
+        "Source": {
+          "Name": "npm"
+        },
+        "Package": {
+          "Id": "@contoso/tool",
           "Version": "1.2.3"
         },
         "Elevation": "NonElevated"
