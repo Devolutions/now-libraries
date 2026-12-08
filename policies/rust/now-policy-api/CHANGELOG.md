@@ -11,22 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### <!-- 1 -->Features
 
-- [**breaking**] Add BrokerBusy error code ([#136](https://github.com/Devolutions/now-libraries/issues/136)) ([4b672ee9c7](https://github.com/Devolutions/now-libraries/commit/4b672ee9c7c04aa913dc7a739bd941b49e1ee9f6)) 
-
-  A broker at its connection limit answered 503 `BrokerPaused`, the code
-  also used when no valid active policy is available. Grant clients do not
-  read response headers, so they could not tell a busy reply, which starts
-  no work, from a paused broker.
-  
-  Add `ErrorCode::BrokerBusy` to the Rust and .NET API models and the
-  OpenAPI schema, appended so existing .NET numeric values do not change.
-  The server template maps it to HTTP 503 and lets it through the grant
-  route, whose OpenAPI now documents 503. The .NET grant client treats a
-  503 `BrokerBusy` reply as a rejection that started no work; any other
-  503 still leaves the outcome unknown. Brokers must send `BrokerBusy` for
-  busy replies for clients to benefit.
-
-
+- [**breaking**] Add `ErrorCode::BrokerBusy` for connection-limit rejections that start no work ([#136](https://github.com/Devolutions/now-libraries/issues/136)) ([4b672ee9c7](https://github.com/Devolutions/now-libraries/commit/4b672ee9c7c04aa913dc7a739bd941b49e1ee9f6))
+- Document HTTP `503` error responses on `POST /v1/package-operations/execute-grant` in the published OpenAPI schema ([#136](https://github.com/Devolutions/now-libraries/issues/136)) ([4b672ee9c7](https://github.com/Devolutions/now-libraries/commit/4b672ee9c7c04aa913dc7a739bd941b49e1ee9f6))
 
 ## [[0.7.1](https://github.com/Devolutions/now-libraries/compare/now-policy-api-v0.7.0...now-policy-api-v0.7.1)] - 2026-11-15
 
