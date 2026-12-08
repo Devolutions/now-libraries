@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [[0.8.0](https://github.com/Devolutions/now-libraries/compare/now-policy-server-template-v0.7.1...now-policy-server-template-v0.8.0)] - 2026-12-03
+
+### <!-- 1 -->Features
+
+- [**breaking**] Update `now-policy-api` to 0.8, re-exporting `ErrorCode::BrokerBusy` ([#136](https://github.com/Devolutions/now-libraries/issues/136)) ([4b672ee9c7](https://github.com/Devolutions/now-libraries/commit/4b672ee9c7c04aa913dc7a739bd941b49e1ee9f6))
+- Map `ErrorCode::BrokerBusy` to `503 Service Unavailable` ([#136](https://github.com/Devolutions/now-libraries/issues/136)) ([4b672ee9c7](https://github.com/Devolutions/now-libraries/commit/4b672ee9c7c04aa913dc7a739bd941b49e1ee9f6))
+- Pass `ErrorCode::BrokerBusy` from `PackageBrokerServer::execute_grant` through `POST /v1/package-operations/execute-grant` ([#136](https://github.com/Devolutions/now-libraries/issues/136)) ([4b672ee9c7](https://github.com/Devolutions/now-libraries/commit/4b672ee9c7c04aa913dc7a739bd941b49e1ee9f6))
+- Document HTTP `503` error responses on `POST /v1/package-operations/execute-grant` in generated OpenAPI documents ([#136](https://github.com/Devolutions/now-libraries/issues/136)) ([4b672ee9c7](https://github.com/Devolutions/now-libraries/commit/4b672ee9c7c04aa913dc7a739bd941b49e1ee9f6))
+
 ## [[0.7.1](https://github.com/Devolutions/now-libraries/compare/now-policy-server-template-v0.7.0...now-policy-server-template-v0.7.1)] - 2026-11-15
 
 ### <!-- 1 -->Features

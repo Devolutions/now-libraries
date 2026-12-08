@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [[0.8.0](https://github.com/Devolutions/now-libraries/compare/now-policy-api-v0.7.1...now-policy-api-v0.8.0)] - 2026-12-03
+
+### <!-- 1 -->Features
+
+- [**breaking**] Add `ErrorCode::BrokerBusy` for connection-limit rejections that start no work ([#136](https://github.com/Devolutions/now-libraries/issues/136)) ([4b672ee9c7](https://github.com/Devolutions/now-libraries/commit/4b672ee9c7c04aa913dc7a739bd941b49e1ee9f6))
+- Document HTTP `503` error responses on `POST /v1/package-operations/execute-grant` in the published OpenAPI schema ([#136](https://github.com/Devolutions/now-libraries/issues/136)) ([4b672ee9c7](https://github.com/Devolutions/now-libraries/commit/4b672ee9c7c04aa913dc7a739bd941b49e1ee9f6))
+
 ## [[0.7.1](https://github.com/Devolutions/now-libraries/compare/now-policy-api-v0.7.0...now-policy-api-v0.7.1)] - 2026-11-15
 
 ### <!-- 1 -->Features
