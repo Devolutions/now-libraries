@@ -57,9 +57,7 @@ pub(crate) fn request(operation: &str, manager: &str, source: &str, id: &str) ->
     Request {
         operation: Operation::from_name(operation).expect("test operation"),
         manager: Manager::from_name(manager).expect("test manager"),
-        source: Source {
-            name: source.to_owned(),
-        },
+        source: source_named(source),
         package: Package {
             id: id.to_owned(),
             version: None,
@@ -69,6 +67,11 @@ pub(crate) fn request(operation: &str, manager: &str, source: &str, id: &str) ->
         elevation: Elevation::NonElevated,
         opt_ins: OptIns::default(),
     }
+}
+
+/// Returns the source named `name`, as a request names it.
+pub(crate) fn source_named(name: &str) -> Option<Source> {
+    Some(Source { name: name.to_owned() })
 }
 
 /// Returns `request` with the custom parameters `values`.

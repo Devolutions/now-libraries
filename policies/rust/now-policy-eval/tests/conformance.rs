@@ -457,9 +457,9 @@ fn read_request(value: &Value) -> Result<Request, String> {
     Ok(Request {
         operation: enum_value(object, "Operation", Operation::from_name)?,
         manager: enum_value(object, "Manager", Manager::from_name)?,
-        source: Source {
+        source: Some(Source {
             name: bounded_string(source, "Name", 1, 128)?,
-        },
+        }),
         package: Package {
             id,
             version: optional_bounded_string(package, "Version", 1, 128)?,

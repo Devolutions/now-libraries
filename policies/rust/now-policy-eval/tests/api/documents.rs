@@ -2,7 +2,7 @@
 
 use rstest::rstest;
 
-use crate::common::{METADATA, document, error, errors};
+use crate::common::{METADATA, document, error, errors, policy};
 
 const MAX_SIZE: usize = 4_194_304;
 
@@ -240,6 +240,27 @@ fn revision_in_range_is_valid(#[case] revision: &str) {
         r#"{{"Id":"test","Publisher":"Contoso","Revision":{revision},"PublishedAt":"2026-01-01T00:00:00Z"}}"#
     ));
     assert_eq!(errors(text.as_bytes()), []);
+}
+
+#[rstest]
+// oracle: contract policies/CONTRACT.policy.md §metadata
+#[case::lowest("1", 1)]
+#[case::highest("2147483647", 2_147_483_647)]
+fn policy_keeps_its_revision(#[case] text: &str, #[case] revision: u32) {
+    let text = with_metadata(&format!(
+        r#"{{"Id":"test","Publisher":"Contoso","Revision":{text},"PublishedAt":"2026-01-01T00:00:00Z"}}"#
+    ));
+    assert_eq!(policy(&text).revision(), revision);
+}
+
+#[test]
+fn policy_keeps_its_id_with_escapes_decoded() {
+    // oracle: contract policies/CONTRACT.policy.md §metadata
+    // oracle: spec RFC 8259 §7
+    let text = with_metadata(
+        r#"{"Id":"Contoso\u002EBaseline \u00FC","Publisher":"Contoso","Revision":1,"PublishedAt":"2026-01-01T00:00:00Z"}"#,
+    );
+    assert_eq!(policy(&text).id(), "Contoso.Baseline ü");
 }
 
 #[rstest]
