@@ -556,9 +556,13 @@ public sealed class BrokerClient : IDisposable
 
         if (request.Package?.Id is null
             || request.Options?.CustomParameters is null
-            || request.Options.KillBeforeOperation is null)
+            || request.Options.CustomParameters.Any(static parameter => parameter is null)
+            || request.Options.KillBeforeOperation is null
+            || request.Options.KillBeforeOperation.Any(static process => process is null))
         {
-            throw GrantRequestRejected("Grant execution requires package and request options.", endpoint);
+            throw GrantRequestRejected(
+                "Grant execution requires non-null Package.Id, Options.CustomParameters, and Options.KillBeforeOperation values.",
+                endpoint);
         }
 
         return requestId;
@@ -795,17 +799,7 @@ public sealed class BrokerClient : IDisposable
     private async Task<CapabilitiesResponse> FetchCapabilities(CancellationToken cancellationToken)
     {
         var response = await SendRequest("GET", "/v1/capabilities", null, null, cancellationToken).ConfigureAwait(false);
-        var capabilities = DeserializeResponse<CapabilitiesResponse>(response, "capabilities", "/v1/capabilities");
-        if (capabilities.Managers.Any(static manager => manager is null))
-        {
-            throw new BrokerClientException(
-                BrokerClientErrorKind.InvalidResponse,
-                "Broker returned a null manager capability entry.",
-                "/v1/capabilities",
-                response.StatusCode);
-        }
-
-        return capabilities;
+        return DeserializeResponse<CapabilitiesResponse>(response, "capabilities", "/v1/capabilities");
     }
 
     private async Task<CapabilitiesResponse> GetCachedCapabilities(CancellationToken cancellationToken)
@@ -831,7 +825,7 @@ public sealed class BrokerClient : IDisposable
         {
             var kind = ex switch
             {
-                OperationCanceledException => BrokerClientErrorKind.Timeout,
+                OperationCanceledException or TimeoutException => BrokerClientErrorKind.Timeout,
                 BrokerClientException { Kind: not BrokerClientErrorKind.BrokerError } brokerException => brokerException.Kind,
                 _ => BrokerClientErrorKind.BrokerUnavailable,
             };

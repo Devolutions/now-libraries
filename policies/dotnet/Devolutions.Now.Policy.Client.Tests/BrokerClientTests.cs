@@ -942,13 +942,45 @@ public class BrokerClientTests
     }
 
     // oracle: contract Devolutions/devolutions-gateway@f0830096073ee42d4f191bac3f90877d100a01af:crates/agent-channel-proto/CONTRACT.package-management.md §operations
+    // oracle: reference policies/rust/now-policy-api/openapi/now-policy-api.yaml
+    [Theory]
+    [InlineData("{\"ResponseKind\":\"CapabilitiesResponse\",\"ResponseVersion\":\"1.0\",\"Server\":{\"ServerVersion\":\"impostor text\",\"Transport\":\"HttpNamedPipe\"},\"Transports\":[\"HttpNamedPipe\"],\"Managers\":[{\"Manager\":\"Scoop\",\"Scopes\":[\"User\"],\"Architectures\":[\"X64\"],\"SupportsCustomParameters\":true,\"SupportsCustomInstallLocation\":false,\"SupportsCaptureOutput\":true,\"SupportsDetails\":false}],\"MaxRequestBodyBytes\":262144}")]
+    [InlineData("{\"ResponseKind\":\"CapabilitiesResponse\",\"ResponseVersion\":\"1.0\",\"Server\":{\"ServerVersion\":\"impostor text\",\"Transport\":\"HttpNamedPipe\"},\"Transports\":[\"HttpNamedPipe\"],\"Managers\":[{\"Manager\":\"Scoop\",\"Operations\":[\"Install\",\"Uninstall\"],\"Scopes\":[\"User\"],\"Architectures\":[\"X64\"],\"SupportsCustomParameters\":true,\"SupportsCustomInstallLocation\":false,\"SupportsCaptureOutput\":true,\"SupportsDetails\":false}],\"MaxRequestBodyBytes\":-1}")]
+    public async Task ExecuteGrant_rejects_malformed_capabilities_response_before_sending(string body)
+    {
+        var transport = new FakeAuthenticatedTransport(
+            capabilitiesResponse: new BrokerTransportResponse { StatusCode = 200, Body = body });
+        using var client = CreateGrantClient(transport);
+        var request = new PackageOperationRequest
+        {
+            RequestId = GrantRequestId,
+            Operation = Operation.Update,
+            Manager = ManagerName.Scoop,
+            Source = new RequestSource { Name = "main" },
+            Package = new RequestPackage { Id = "7zip" },
+            Options = new RequestOptions { Scope = Scope.User },
+            CaptureOutput = true,
+        };
+
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(request, Grant));
+
+        Assert.Equal(BrokerClientErrorKind.InvalidResponse, ex.Kind);
+        Assert.Equal(BrokerApi.ExecuteGrantPath, ex.Endpoint);
+        Assert.True(ex.NoWorkStarted);
+        Assert.DoesNotContain("impostor", ex.ToString());
+        Assert.Empty(transport.GrantRequests);
+    }
+
+    // oracle: contract Devolutions/devolutions-gateway@f0830096073ee42d4f191bac3f90877d100a01af:crates/agent-channel-proto/CONTRACT.package-management.md §operations
     // oracle: mutant allowing null grant request members to throw NullReferenceException or send malformed JSON
     [Theory]
     [InlineData("null-package")]
     [InlineData("null-package-id")]
     [InlineData("null-options")]
     [InlineData("null-custom-parameters")]
+    [InlineData("null-custom-parameter-entry")]
     [InlineData("null-kill-before-operation")]
+    [InlineData("null-kill-before-operation-entry")]
     public async Task ExecuteGrant_sends_nothing_and_marks_no_work_started_for_null_request_members(string member)
     {
         var transport = new FakeAuthenticatedTransport();
@@ -993,6 +1025,16 @@ public class BrokerClientTests
                 Options = new RequestOptions { CustomParameters = null! },
                 CaptureOutput = true,
             },
+            "null-custom-parameter-entry" => new PackageOperationRequest
+            {
+                RequestId = GrantRequestId,
+                Operation = Operation.Install,
+                Manager = ManagerName.Winget,
+                Source = new RequestSource { Name = "winget" },
+                Package = new RequestPackage { Id = "Microsoft.VisualStudioCode" },
+                Options = new RequestOptions { CustomParameters = [null!] },
+                CaptureOutput = true,
+            },
             "null-kill-before-operation" => new PackageOperationRequest
             {
                 RequestId = GrantRequestId,
@@ -1001,6 +1043,16 @@ public class BrokerClientTests
                 Source = new RequestSource { Name = "winget" },
                 Package = new RequestPackage { Id = "Microsoft.VisualStudioCode" },
                 Options = new RequestOptions { KillBeforeOperation = null! },
+                CaptureOutput = true,
+            },
+            "null-kill-before-operation-entry" => new PackageOperationRequest
+            {
+                RequestId = GrantRequestId,
+                Operation = Operation.Install,
+                Manager = ManagerName.Winget,
+                Source = new RequestSource { Name = "winget" },
+                Package = new RequestPackage { Id = "Microsoft.VisualStudioCode" },
+                Options = new RequestOptions { KillBeforeOperation = [null!] },
                 CaptureOutput = true,
             },
             _ => throw new ArgumentOutOfRangeException(nameof(member), member, "Unknown member."),
@@ -1015,12 +1067,19 @@ public class BrokerClientTests
     }
 
     // oracle: contract Devolutions/devolutions-gateway@f0830096073ee42d4f191bac3f90877d100a01af:crates/agent-channel-proto/CONTRACT.package-management.md §broker-grant-errors
-    // oracle: mutant letting unrequested capabilities TaskCanceledException escape without NoWorkStarted
-    [Fact]
-    public async Task ExecuteGrant_maps_unrequested_capabilities_cancellation_to_timeout_with_no_work_started()
+    // oracle: mutant mapping a preflight timeout exception to BrokerUnavailable or letting it escape without NoWorkStarted
+    [Theory]
+    [InlineData("task-canceled")]
+    [InlineData("timeout")]
+    public async Task ExecuteGrant_maps_capabilities_timeout_to_timeout_with_no_work_started(string kind)
     {
-        var transport = new FakeAuthenticatedTransport(
-            capabilitiesException: new TaskCanceledException("impostor timeout"));
+        Exception exception = kind switch
+        {
+            "task-canceled" => new TaskCanceledException("impostor timeout"),
+            "timeout" => new TimeoutException("impostor timeout"),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown timeout kind."),
+        };
+        var transport = new FakeAuthenticatedTransport(capabilitiesException: exception);
         using var client = CreateGrantClient(transport);
 
         var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(GrantRequest(), Grant));

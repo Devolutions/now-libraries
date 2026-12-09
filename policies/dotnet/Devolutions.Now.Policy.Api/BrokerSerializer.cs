@@ -71,6 +71,9 @@ public static class BrokerSerializer
             case PolicyResponse response:
                 PolicySerializer.ValidateRequiredCollectionElements(response.Policy, "$.Policy");
                 break;
+            case CapabilitiesResponse capabilities:
+                ValidateCapabilities(capabilities);
+                break;
             case PolicyManagementResponse response:
                 ValidateManagement(response.Management, "$.Management");
                 break;
@@ -198,6 +201,15 @@ public static class BrokerSerializer
         if (error.Validation is { } validation)
         {
             ValidateValidation(validation, "$.Validation");
+        }
+    }
+
+    private static void ValidateCapabilities(CapabilitiesResponse capabilities)
+    {
+        RejectNullElements(capabilities.Managers, "$.Managers");
+        if (capabilities.MaxRequestBodyBytes < 0)
+        {
+            throw new JsonException("$.MaxRequestBodyBytes must be non-negative.");
         }
     }
 
@@ -332,7 +344,8 @@ public static class BrokerSerializer
         options.Converters.Add(new DuplicatePropertyNameRejectingConverter<HealthResponse>(
             BrokerSerializerContext.Default.HealthResponse));
         options.Converters.Add(new DuplicatePropertyNameRejectingConverter<CapabilitiesResponse>(
-            BrokerSerializerContext.Default.CapabilitiesResponse));
+            BrokerSerializerContext.Default.CapabilitiesResponse,
+            static value => ValidateSemanticValue(value)));
         options.Converters.Add(new DuplicatePropertyNameRejectingConverter<ManagerCapability>(
             BrokerSerializerContext.Default.ManagerCapability));
         options.Converters.Add(new DuplicatePropertyNameRejectingConverter<PolicyResponse>(
@@ -426,6 +439,7 @@ public static class BrokerSerializer
             || typeInfo.Type == typeof(PolicyDraftDocument)
             || typeInfo.Type == typeof(PolicyMetadata)
             || typeInfo.Type == typeof(PolicyDraftMetadata)
+            || typeInfo.Type == typeof(CapabilitiesResponse)
             || typeInfo.Type == typeof(PolicyManagementSnapshot)
             || typeInfo.Type == typeof(PolicyValidationResult))
         {
