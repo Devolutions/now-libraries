@@ -45,18 +45,23 @@ public sealed class CapabilitiesResponse
     }
 
     [JsonPropertyName("ResponseVersion")]
+    [JsonRequired]
     public string ResponseVersion { get; set; } = BrokerApi.Version;
 
     [JsonPropertyName("Server")]
+    [JsonRequired]
     public ServerContext Server { get; set; } = new();
 
     [JsonPropertyName("Transports")]
+    [JsonRequired]
     public List<Transport> Transports { get; set; } = [];
 
     [JsonPropertyName("Managers")]
+    [JsonRequired]
     public List<ManagerCapability> Managers { get; set; } = [];
 
     [JsonPropertyName("MaxRequestBodyBytes")]
+    [JsonRequired]
     public long MaxRequestBodyBytes { get; set; }
 
     /// <summary>Capability entry advertised for <paramref name="manager"/>, if any.</summary>
@@ -70,27 +75,35 @@ public sealed class CapabilitiesResponse
 public sealed class ManagerCapability
 {
     [JsonPropertyName("Manager")]
+    [JsonRequired]
     public ManagerName Manager { get; set; }
 
     [JsonPropertyName("Operations")]
+    [JsonRequired]
     public List<Operation> Operations { get; set; } = [];
 
     [JsonPropertyName("Scopes")]
+    [JsonRequired]
     public List<Scope> Scopes { get; set; } = [];
 
     [JsonPropertyName("Architectures")]
+    [JsonRequired]
     public List<Architecture> Architectures { get; set; } = [];
 
     [JsonPropertyName("SupportsCustomParameters")]
+    [JsonRequired]
     public bool SupportsCustomParameters { get; set; }
 
     [JsonPropertyName("SupportsCustomInstallLocation")]
+    [JsonRequired]
     public bool SupportsCustomInstallLocation { get; set; }
 
     [JsonPropertyName("SupportsCaptureOutput")]
+    [JsonRequired]
     public bool SupportsCaptureOutput { get; set; }
 
     [JsonPropertyName("SupportsDetails")]
+    [JsonRequired]
     public bool SupportsDetails { get; set; }
 
     [JsonPropertyName("MaxOperationTimeoutSeconds")]
