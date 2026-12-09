@@ -588,6 +588,109 @@ public class BrokerClientTests
         Assert.False(body.RootElement.GetProperty("Source").TryGetProperty("Url", out _));
     }
 
+    private const string ScoopSelfServiceCapabilitiesResponse = """
+        {"ResponseKind":"CapabilitiesResponse","ResponseVersion":"1.0","Server":{"ServerVersion":"mock","Transport":"HttpNamedPipe"},"Transports":["HttpNamedPipe"],"Managers":[{"Manager":"Scoop","Operations":["Install","Uninstall"],"Scopes":["User"],"Architectures":["X86","X64","Arm64"],"SupportsCustomParameters":true,"SupportsCustomInstallLocation":false,"SupportsCaptureOutput":true,"SupportsDetails":false,"MaxOperationTimeoutSeconds":1800}],"MaxRequestBodyBytes":262144}
+        """;
+
+    // oracle: regression DGW-557
+    // oracle: contract Devolutions/devolutions-gateway@f0830096073ee42d4f191bac3f90877d100a01af:crates/agent-channel-proto/CONTRACT.package-management.md §operations
+    // oracle: reference Devolutions/devolutions-gateway@f0830096073ee42d4f191bac3f90877d100a01af:crates/now-package-broker/src/server/responses.rs
+    [Fact]
+    public async Task ExecuteGrant_allows_scoop_update_when_capabilities_omit_self_service_update()
+    {
+        var transport = new FakeAuthenticatedTransport(
+            capabilitiesResponse: new BrokerTransportResponse { StatusCode = 200, Body = ScoopSelfServiceCapabilitiesResponse });
+        using var client = CreateGrantClient(transport);
+        var request = new PackageOperationRequest
+        {
+            RequestId = GrantRequestId,
+            Operation = Operation.Update,
+            Manager = ManagerName.Scoop,
+            Source = new RequestSource { Name = "main" },
+            Package = new RequestPackage { Id = "7zip" },
+            Options = new RequestOptions { Scope = Scope.User },
+            CaptureOutput = true,
+            IncludeCommandPreview = false,
+        };
+
+        var response = await client.ExecuteGrant(request, Grant);
+        var sent = Assert.Single(transport.GrantRequests);
+        using var body = JsonDocument.Parse(sent.Body!);
+
+        Assert.Equal(GrantRequestId, response.RequestId);
+        Assert.Equal("Scoop", body.RootElement.GetProperty("Manager").GetString());
+        Assert.Equal("Update", body.RootElement.GetProperty("Operation").GetString());
+        Assert.Equal("7zip", body.RootElement.GetProperty("Package").GetProperty("Id").GetString());
+    }
+
+    // oracle: mutant allowing Scoop updates on self-service Execute when capabilities omit Update
+    // oracle: reference Devolutions/devolutions-gateway@f0830096073ee42d4f191bac3f90877d100a01af:crates/now-package-broker/src/server/responses.rs
+    [Fact]
+    public async Task Execute_still_rejects_self_service_scoop_update_when_capabilities_omit_update()
+    {
+        var transport = new FakeBrokerTransport(ScoopSelfServiceCapabilitiesResponse);
+        using var client = CreateClient(transport);
+
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.Execute(new PackageOperationRequest
+        {
+            Operation = Operation.Update,
+            Manager = ManagerName.Scoop,
+            Source = new RequestSource { Name = "main" },
+            Package = new RequestPackage { Id = "7zip" },
+            Options = new RequestOptions { Scope = Scope.User },
+        }));
+
+        Assert.Equal(BrokerClientErrorKind.UnsupportedCapability, ex.Kind);
+        Assert.Single(transport.Requests);
+        Assert.Equal("/v1/capabilities", transport.Requests[0].Path);
+    }
+
+    // oracle: contract Devolutions/devolutions-gateway@f0830096073ee42d4f191bac3f90877d100a01af:crates/agent-channel-proto/CONTRACT.package-management.md §operations
+    // oracle: mutant dropping noWorkStarted on an EnsurePackageRequestSupported branch
+    [Theory]
+    [InlineData("unsupported-transport")]
+    [InlineData("unadvertised-manager")]
+    [InlineData("unsupported-operation-winget-update")]
+    [InlineData("unsupported-operation-scoop-uninstall")]
+    [InlineData("unsupported-scope")]
+    [InlineData("unsupported-architecture")]
+    [InlineData("unsupported-custom-parameters")]
+    [InlineData("unsupported-custom-install-location")]
+    [InlineData("unsupported-capture-output")]
+    public async Task ExecuteGrant_sends_nothing_and_marks_no_work_started_for_unsupported_capability(string scenario)
+    {
+        var (capabilitiesBody, request) = CreateUnsupportedGrantCapabilityScenario(scenario);
+        var transport = new FakeAuthenticatedTransport(
+            capabilitiesResponse: new BrokerTransportResponse { StatusCode = 200, Body = capabilitiesBody });
+        using var client = CreateGrantClient(transport);
+
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(request, Grant));
+
+        Assert.Equal(BrokerClientErrorKind.UnsupportedCapability, ex.Kind);
+        Assert.Equal(BrokerApi.ExecuteGrantPath, ex.Endpoint);
+        Assert.True(ex.NoWorkStarted);
+        Assert.Empty(transport.GrantRequests);
+    }
+
+    // oracle: regression DGW-557
+    [Fact]
+    public async Task ExecuteGrant_sends_nothing_and_marks_no_work_started_when_request_exceeds_max_body_bytes()
+    {
+        const string tinyBodyLimitCapabilities = """
+            {"ResponseKind":"CapabilitiesResponse","ResponseVersion":"1.0","Server":{"ServerVersion":"mock","Transport":"HttpNamedPipe"},"Transports":["HttpNamedPipe"],"Managers":[{"Manager":"Winget","Operations":["Install","Update","Uninstall"],"Scopes":["User","Machine"],"Architectures":["X64"],"SupportsCustomParameters":true,"SupportsCustomInstallLocation":true,"SupportsCaptureOutput":true,"SupportsDetails":false}],"MaxRequestBodyBytes":64}
+            """;
+        var transport = new FakeAuthenticatedTransport(
+            capabilitiesResponse: new BrokerTransportResponse { StatusCode = 200, Body = tinyBodyLimitCapabilities });
+        using var client = CreateGrantClient(transport);
+
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(GrantRequest(), Grant));
+
+        Assert.Equal(BrokerClientErrorKind.RequestTooLarge, ex.Kind);
+        Assert.Equal(BrokerApi.ExecuteGrantPath, ex.Endpoint);
+        Assert.True(ex.NoWorkStarted);
+        Assert.Empty(transport.GrantRequests);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData(".leading-dot")]
@@ -814,10 +917,13 @@ public class BrokerClientTests
     }
 
     // The capabilities preflight runs before the server is authenticated, so its text is untrusted.
+    // oracle: contract Devolutions/devolutions-gateway@f0830096073ee42d4f191bac3f90877d100a01af:crates/agent-channel-proto/CONTRACT.package-management.md §broker-grant-errors
+    // oracle: mutant mapping a capabilities preflight HTTP error to a grant-route BrokerError
     [Theory]
     [InlineData(500, "{\"ResponseKind\":\"ErrorResponse\",\"ResponseVersion\":\"1.0\",\"Server\":{\"ServerVersion\":\"x\",\"Transport\":\"HttpNamedPipe\"},\"Code\":\"InternalError\",\"Message\":\"impostor text\"}")]
     [InlineData(500, "impostor text")]
     [InlineData(200, "{\"impostor text\"")]
+    [InlineData(200, "{\"ResponseKind\":\"CapabilitiesResponse\",\"ResponseVersion\":\"1.0\",\"Server\":{\"ServerVersion\":\"impostor text\",\"Transport\":\"HttpNamedPipe\"},\"Transports\":[\"HttpNamedPipe\"],\"Managers\":[null],\"MaxRequestBodyBytes\":262144}")]
     public async Task ExecuteGrant_never_copies_capabilities_preflight_text_into_exception(int status, string body)
     {
         var transport = new FakeAuthenticatedTransport(
@@ -828,10 +934,102 @@ public class BrokerClientTests
         var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(GrantRequest(), Grant));
 
         Assert.DoesNotContain("impostor", ex.ToString());
+        Assert.NotEqual(BrokerClientErrorKind.BrokerError, ex.Kind);
         Assert.Null(ex.BrokerError);
         Assert.True(ex.NoWorkStarted);
         Assert.Empty(transport.GrantRequests);
         Assert.DoesNotContain(trace, line => line.Contains("impostor"));
+    }
+
+    // oracle: contract Devolutions/devolutions-gateway@f0830096073ee42d4f191bac3f90877d100a01af:crates/agent-channel-proto/CONTRACT.package-management.md §operations
+    // oracle: mutant allowing null grant request members to throw NullReferenceException or send malformed JSON
+    [Theory]
+    [InlineData("null-package")]
+    [InlineData("null-package-id")]
+    [InlineData("null-options")]
+    [InlineData("null-custom-parameters")]
+    [InlineData("null-kill-before-operation")]
+    public async Task ExecuteGrant_sends_nothing_and_marks_no_work_started_for_null_request_members(string member)
+    {
+        var transport = new FakeAuthenticatedTransport();
+        using var client = CreateGrantClient(transport);
+        var request = member switch
+        {
+            "null-package" => new PackageOperationRequest
+            {
+                RequestId = GrantRequestId,
+                Operation = Operation.Install,
+                Manager = ManagerName.Winget,
+                Source = new RequestSource { Name = "winget" },
+                Package = null!,
+                CaptureOutput = true,
+            },
+            "null-package-id" => new PackageOperationRequest
+            {
+                RequestId = GrantRequestId,
+                Operation = Operation.Install,
+                Manager = ManagerName.Winget,
+                Source = new RequestSource { Name = "winget" },
+                Package = new RequestPackage { Id = null! },
+                CaptureOutput = true,
+            },
+            "null-options" => new PackageOperationRequest
+            {
+                RequestId = GrantRequestId,
+                Operation = Operation.Install,
+                Manager = ManagerName.Winget,
+                Source = new RequestSource { Name = "winget" },
+                Package = new RequestPackage { Id = "Microsoft.VisualStudioCode" },
+                Options = null!,
+                CaptureOutput = true,
+            },
+            "null-custom-parameters" => new PackageOperationRequest
+            {
+                RequestId = GrantRequestId,
+                Operation = Operation.Install,
+                Manager = ManagerName.Winget,
+                Source = new RequestSource { Name = "winget" },
+                Package = new RequestPackage { Id = "Microsoft.VisualStudioCode" },
+                Options = new RequestOptions { CustomParameters = null! },
+                CaptureOutput = true,
+            },
+            "null-kill-before-operation" => new PackageOperationRequest
+            {
+                RequestId = GrantRequestId,
+                Operation = Operation.Install,
+                Manager = ManagerName.Winget,
+                Source = new RequestSource { Name = "winget" },
+                Package = new RequestPackage { Id = "Microsoft.VisualStudioCode" },
+                Options = new RequestOptions { KillBeforeOperation = null! },
+                CaptureOutput = true,
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(member), member, "Unknown member."),
+        };
+
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(request, Grant));
+
+        Assert.Equal(BrokerClientErrorKind.InvalidRequest, ex.Kind);
+        Assert.Equal(BrokerApi.ExecuteGrantPath, ex.Endpoint);
+        Assert.True(ex.NoWorkStarted);
+        Assert.Empty(transport.AllRequests);
+    }
+
+    // oracle: contract Devolutions/devolutions-gateway@f0830096073ee42d4f191bac3f90877d100a01af:crates/agent-channel-proto/CONTRACT.package-management.md §broker-grant-errors
+    // oracle: mutant letting unrequested capabilities TaskCanceledException escape without NoWorkStarted
+    [Fact]
+    public async Task ExecuteGrant_maps_unrequested_capabilities_cancellation_to_timeout_with_no_work_started()
+    {
+        var transport = new FakeAuthenticatedTransport(
+            capabilitiesException: new TaskCanceledException("impostor timeout"));
+        using var client = CreateGrantClient(transport);
+
+        var ex = await Assert.ThrowsAsync<BrokerClientException>(() => client.ExecuteGrant(GrantRequest(), Grant));
+
+        Assert.Equal(BrokerClientErrorKind.Timeout, ex.Kind);
+        Assert.Equal(BrokerApi.ExecuteGrantPath, ex.Endpoint);
+        Assert.True(ex.NoWorkStarted);
+        Assert.DoesNotContain("impostor", ex.ToString());
+        Assert.Empty(transport.GrantRequests);
     }
 
     [Fact]
@@ -984,6 +1182,101 @@ public class BrokerClientTests
             CaptureOutput = captureOutput,
             IncludeCommandPreview = includeCommandPreview,
         };
+
+    private static (string CapabilitiesBody, PackageOperationRequest Request) CreateUnsupportedGrantCapabilityScenario(string scenario)
+    {
+        const string installOnlyWingetCapabilities = """
+            {"ResponseKind":"CapabilitiesResponse","ResponseVersion":"1.0","Server":{"ServerVersion":"mock","Transport":"HttpNamedPipe"},"Transports":["HttpNamedPipe"],"Managers":[{"Manager":"Winget","Operations":["Install"],"Scopes":["User","Machine"],"Architectures":["X64"],"SupportsCustomParameters":false,"SupportsCustomInstallLocation":true,"SupportsCaptureOutput":true,"SupportsDetails":false}],"MaxRequestBodyBytes":1048576}
+            """;
+        const string installOnlyScoopCapabilities = """
+            {"ResponseKind":"CapabilitiesResponse","ResponseVersion":"1.0","Server":{"ServerVersion":"mock","Transport":"HttpNamedPipe"},"Transports":["HttpNamedPipe"],"Managers":[{"Manager":"Scoop","Operations":["Install"],"Scopes":["User"],"Architectures":["X64"],"SupportsCustomParameters":true,"SupportsCustomInstallLocation":false,"SupportsCaptureOutput":true,"SupportsDetails":false}],"MaxRequestBodyBytes":1048576}
+            """;
+        const string loopbackOnlyCapabilities = """
+            {"ResponseKind":"CapabilitiesResponse","ResponseVersion":"1.0","Server":{"ServerVersion":"mock","Transport":"HttpNamedPipe"},"Transports":["HttpLoopbackSimulator"],"Managers":[{"Manager":"Winget","Operations":["Install","Update","Uninstall"],"Scopes":["User","Machine"],"Architectures":["X64"],"SupportsCustomParameters":true,"SupportsCustomInstallLocation":true,"SupportsCaptureOutput":true,"SupportsDetails":false}],"MaxRequestBodyBytes":1048576}
+            """;
+        const string noCaptureCapabilities = """
+            {"ResponseKind":"CapabilitiesResponse","ResponseVersion":"1.0","Server":{"ServerVersion":"mock","Transport":"HttpNamedPipe"},"Transports":["HttpNamedPipe"],"Managers":[{"Manager":"Winget","Operations":["Install","Update","Uninstall"],"Scopes":["User","Machine"],"Architectures":["X64"],"SupportsCustomParameters":true,"SupportsCustomInstallLocation":true,"SupportsCaptureOutput":false,"SupportsDetails":false}],"MaxRequestBodyBytes":1048576}
+            """;
+
+        return scenario switch
+        {
+            "unsupported-transport" => (loopbackOnlyCapabilities, GrantRequest()),
+            "unadvertised-manager" => (
+                CapabilitiesResponse,
+                new PackageOperationRequest
+                {
+                    RequestId = GrantRequestId,
+                    Operation = Operation.Install,
+                    Manager = ManagerName.Chocolatey,
+                    Source = new RequestSource { Name = "chocolatey" },
+                    Package = new RequestPackage { Id = "git" },
+                    CaptureOutput = true,
+                }),
+            "unsupported-operation-winget-update" => (
+                installOnlyWingetCapabilities,
+                GrantRequest(operation: Operation.Update)),
+            "unsupported-operation-scoop-uninstall" => (
+                installOnlyScoopCapabilities,
+                new PackageOperationRequest
+                {
+                    RequestId = GrantRequestId,
+                    Operation = Operation.Uninstall,
+                    Manager = ManagerName.Scoop,
+                    Source = new RequestSource { Name = "" },
+                    Package = new RequestPackage { Id = "7zip" },
+                    CaptureOutput = true,
+                }),
+            "unsupported-scope" => (
+                CapabilitiesResponse,
+                new PackageOperationRequest
+                {
+                    RequestId = GrantRequestId,
+                    Operation = Operation.Install,
+                    Manager = ManagerName.PowerShell,
+                    Source = new RequestSource { Name = "PSGallery" },
+                    Package = new RequestPackage { Id = "Pester" },
+                    Options = new RequestOptions { Scope = Scope.User },
+                    CaptureOutput = true,
+                }),
+            "unsupported-architecture" => (
+                CapabilitiesResponse,
+                new PackageOperationRequest
+                {
+                    RequestId = GrantRequestId,
+                    Operation = Operation.Install,
+                    Manager = ManagerName.PowerShell,
+                    Source = new RequestSource { Name = "PSGallery" },
+                    Package = new RequestPackage { Id = "Pester", Architecture = Architecture.Arm64 },
+                    CaptureOutput = true,
+                }),
+            "unsupported-custom-parameters" => (
+                installOnlyWingetCapabilities,
+                new PackageOperationRequest
+                {
+                    RequestId = GrantRequestId,
+                    Operation = Operation.Install,
+                    Manager = ManagerName.Winget,
+                    Source = new RequestSource { Name = "winget" },
+                    Package = new RequestPackage { Id = "Microsoft.VisualStudioCode" },
+                    Options = new RequestOptions { CustomParameters = ["--silent"] },
+                    CaptureOutput = true,
+                }),
+            "unsupported-custom-install-location" => (
+                CapabilitiesResponse,
+                new PackageOperationRequest
+                {
+                    RequestId = GrantRequestId,
+                    Operation = Operation.Install,
+                    Manager = ManagerName.PowerShell,
+                    Source = new RequestSource { Name = "PSGallery" },
+                    Package = new RequestPackage { Id = "Pester" },
+                    Options = new RequestOptions { CustomInstallLocation = "C:\\Tools" },
+                    CaptureOutput = true,
+                }),
+            "unsupported-capture-output" => (noCaptureCapabilities, GrantRequest()),
+            _ => throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "Unknown scenario."),
+        };
+    }
 
     internal static string GrantResponseJson(string? eventChannelPath = null)
     {
@@ -1182,15 +1475,18 @@ internal sealed class FakeAuthenticatedTransport : IAuthenticatedBrokerTransport
 {
     private readonly BrokerTransportResponse _grantResponse;
     private readonly BrokerTransportResponse _capabilitiesResponse;
+    private readonly Exception? _capabilitiesException;
     private readonly BrokerPipeServerIdentity _server;
 
     public FakeAuthenticatedTransport(
         BrokerTransportResponse? grantResponse = null,
         BrokerPipeServerIdentity? server = null,
-        BrokerTransportResponse? capabilitiesResponse = null)
+        BrokerTransportResponse? capabilitiesResponse = null,
+        Exception? capabilitiesException = null)
     {
         _grantResponse = grantResponse ?? new BrokerTransportResponse { StatusCode = 200, Body = BrokerClientTests.GrantResponseJson() };
         _capabilitiesResponse = capabilitiesResponse ?? new BrokerTransportResponse { StatusCode = 200, Body = BrokerClientTests.CapabilitiesResponse };
+        _capabilitiesException = capabilitiesException;
         _server = server ?? new BrokerPipeServerIdentity(Environment.ProcessId, 0);
     }
 
@@ -1205,9 +1501,14 @@ internal sealed class FakeAuthenticatedTransport : IAuthenticatedBrokerTransport
     public Task<BrokerTransportResponse> Send(BrokerTransportRequest request, CancellationToken cancellationToken = default)
     {
         LegacyRequests.Add(request);
-        return request.Path == "/v1/capabilities"
-            ? Task.FromResult(_capabilitiesResponse)
-            : throw new InvalidOperationException($"Unexpected legacy request to {request.Path}.");
+        if (request.Path != "/v1/capabilities")
+        {
+            throw new InvalidOperationException($"Unexpected legacy request to {request.Path}.");
+        }
+
+        return _capabilitiesException is not null
+            ? Task.FromException<BrokerTransportResponse>(_capabilitiesException)
+            : Task.FromResult(_capabilitiesResponse);
     }
 
     public Task<AuthenticatedBrokerTransportResponse> SendAuthenticated(
