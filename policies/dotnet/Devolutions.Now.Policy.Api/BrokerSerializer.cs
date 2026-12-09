@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -369,8 +370,13 @@ public static class BrokerSerializer
             BrokerPolicySerializerContext.Default.PolicyReplacementRequest));
         options.Converters.Add(new DuplicatePropertyNameRejectingConverter<HealthResponse>(
             BrokerSerializerContext.Default.HealthResponse));
-        options.Converters.Add(new CapabilitiesResponseConverter());
-        options.Converters.Add(new ManagerCapabilityConverter());
+        options.Converters.Add(new CapabilitiesJsonConverter<CapabilitiesResponse>(
+            BrokerCapabilitiesSerializerContext.Default.CapabilitiesResponse,
+            BrokerCapabilitiesStrictSerializerContext.Default.CapabilitiesResponse,
+            ValidateCapabilities));
+        options.Converters.Add(new CapabilitiesJsonConverter<ManagerCapability>(
+            BrokerCapabilitiesSerializerContext.Default.ManagerCapability,
+            BrokerCapabilitiesStrictSerializerContext.Default.ManagerCapability));
         options.Converters.Add(new DuplicatePropertyNameRejectingConverter<PolicyResponse>(
             BrokerPolicySerializerContext.Default.PolicyResponse));
         options.Converters.Add(new DuplicatePropertyNameRejectingConverter<PolicyManagementResponse>(
@@ -587,71 +593,70 @@ internal sealed partial class BrokerCapabilitiesSerializerContext : JsonSerializ
 [JsonSerializable(typeof(ManagerCapability))]
 internal sealed partial class BrokerCapabilitiesStrictSerializerContext : JsonSerializerContext;
 
-internal sealed class CapabilitiesResponseConverter : JsonConverter<CapabilitiesResponse>
+internal sealed class CapabilitiesJsonConverter<T>(
+    JsonTypeInfo<T> fallbackTypeInfo,
+    JsonTypeInfo<T> strictFallbackTypeInfo,
+    Action<T>? validate = null)
+    : JsonConverter<T>, IDuplicatePropertyNameRejectingConverter
+    where T : class
 {
-    public override bool HandleNull => true;
+    private readonly ConditionalWeakTable<JsonSerializerOptions, JsonTypeInfo<T>> _effectiveTypeInfos = new();
 
-    public override CapabilitiesResponse? Read(
+    public override T? Read(
         ref Utf8JsonReader reader,
         Type typeToConvert,
         JsonSerializerOptions options)
     {
-        if (reader.TokenType == JsonTokenType.Null)
+        PolicyJsonInput.RejectDuplicatePropertyNames(ref reader);
+        var value = JsonSerializer.Deserialize(ref reader, EffectiveTypeInfo(options));
+        if (value is not null)
         {
-            throw new JsonException("CapabilitiesResponse must be a JSON object, not null.");
+            validate?.Invoke(value);
         }
 
-        using var document = JsonDocument.ParseValue(ref reader);
-        var json = document.RootElement.GetRawText();
-        PolicyJsonInput.RejectDuplicatePropertyNames(json, BrokerCapabilitiesSerializerContext.Default.Options);
-        var value = JsonSerializer.Deserialize(json, BrokerCapabilitiesSerializerContext.Default.CapabilitiesResponse)
-            ?? throw new JsonException("CapabilitiesResponse must not be null.");
-        BrokerSerializer.ValidateCapabilities(value);
         return value;
     }
 
     public override void Write(
         Utf8JsonWriter writer,
-        CapabilitiesResponse value,
+        T value,
         JsonSerializerOptions options)
     {
         ArgumentNullException.ThrowIfNull(value);
-        BrokerSerializer.ValidateCapabilities(value);
-        var json = JsonSerializer.Serialize(value, BrokerCapabilitiesSerializerContext.Default.CapabilitiesResponse);
-        using var document = JsonDocument.Parse(json);
-        document.RootElement.WriteTo(writer);
+        validate?.Invoke(value);
+        JsonSerializer.Serialize(writer, value, EffectiveTypeInfo(options));
     }
-}
 
-internal sealed class ManagerCapabilityConverter : JsonConverter<ManagerCapability>
-{
-    public override bool HandleNull => true;
+    private JsonTypeInfo<T> EffectiveTypeInfo(JsonSerializerOptions options)
+        => _effectiveTypeInfos.GetValue(options, CreateEffectiveTypeInfo);
 
-    public override ManagerCapability? Read(
-        ref Utf8JsonReader reader,
-        Type typeToConvert,
-        JsonSerializerOptions options)
+    private JsonTypeInfo<T> CreateEffectiveTypeInfo(JsonSerializerOptions options)
     {
-        if (reader.TokenType == JsonTokenType.Null)
+        if (options.TypeInfoResolver is null)
         {
-            throw new JsonException("ManagerCapability must be a JSON object, not null.");
+            return options.UnmappedMemberHandling == JsonUnmappedMemberHandling.Disallow
+                ? strictFallbackTypeInfo
+                : fallbackTypeInfo;
         }
 
-        using var document = JsonDocument.ParseValue(ref reader);
-        var json = document.RootElement.GetRawText();
-        PolicyJsonInput.RejectDuplicatePropertyNames(json, BrokerCapabilitiesSerializerContext.Default.Options);
-        return JsonSerializer.Deserialize(json, BrokerCapabilitiesSerializerContext.Default.ManagerCapability)
-            ?? throw new JsonException("ManagerCapability must not be null.");
-    }
+        var innerOptions = new JsonSerializerOptions(options)
+        {
+            TypeInfoResolver = BrokerCapabilitiesSerializerContext.Default,
+        };
+        for (var index = innerOptions.Converters.Count - 1; index >= 0; index--)
+        {
+            if (innerOptions.Converters[index] is IDuplicatePropertyNameRejectingConverter)
+            {
+                innerOptions.Converters.RemoveAt(index);
+            }
+        }
 
-    public override void Write(
-        Utf8JsonWriter writer,
-        ManagerCapability value,
-        JsonSerializerOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(value);
-        var json = JsonSerializer.Serialize(value, BrokerCapabilitiesSerializerContext.Default.ManagerCapability);
-        using var document = JsonDocument.Parse(json);
-        document.RootElement.WriteTo(writer);
+        innerOptions.Converters.Insert(0, new ExactCaseTransportConverter());
+        innerOptions.Converters.Insert(0, new ExactCaseManagerNameConverter());
+        innerOptions.Converters.Insert(0, new ExactCaseOperationConverter());
+        innerOptions.Converters.Insert(0, new ExactCaseScopeConverter());
+        innerOptions.Converters.Insert(0, new ExactCaseArchitectureConverter());
+
+        return (JsonTypeInfo<T>)innerOptions.GetTypeInfo(typeof(T));
     }
 }
