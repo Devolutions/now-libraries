@@ -945,6 +945,9 @@ public class BrokerClientTests
     // oracle: reference policies/rust/now-policy-api/openapi/now-policy-api.yaml
     [Theory]
     [InlineData("{\"ResponseKind\":\"CapabilitiesResponse\",\"ResponseVersion\":\"1.0\",\"Server\":{\"ServerVersion\":\"impostor text\",\"Transport\":\"HttpNamedPipe\"},\"Transports\":[\"HttpNamedPipe\"],\"Managers\":[{\"Manager\":\"Scoop\",\"Scopes\":[\"User\"],\"Architectures\":[\"X64\"],\"SupportsCustomParameters\":true,\"SupportsCustomInstallLocation\":false,\"SupportsCaptureOutput\":true,\"SupportsDetails\":false}],\"MaxRequestBodyBytes\":262144}")]
+    [InlineData("{\"ResponseKind\":\"CapabilitiesResponse\",\"ResponseVersion\":\"1.0\",\"Server\":{\"ServerVersion\":\"impostor text\",\"Transport\":\"HttpNamedPipe\"},\"Transports\":[\"HttpNamedPipe\"],\"Managers\":[{\"Manager\":\"Scoop\",\"Operations\":[123],\"Scopes\":[\"User\"],\"Architectures\":[\"X64\"],\"SupportsCustomParameters\":true,\"SupportsCustomInstallLocation\":false,\"SupportsCaptureOutput\":true,\"SupportsDetails\":false}],\"MaxRequestBodyBytes\":262144}")]
+    [InlineData("{\"ResponseKind\":\"CapabilitiesResponse\",\"ResponseVersion\":\"1.0\",\"Server\":{\"ServerVersion\":\"impostor text\",\"Transport\":\"HttpNamedPipe\"},\"Transports\":[\"HttpNamedPipe\"],\"Managers\":[{\"Manager\":\"scoop\",\"Operations\":[\"Install\",\"Uninstall\"],\"Scopes\":[\"User\"],\"Architectures\":[\"X64\"],\"SupportsCustomParameters\":true,\"SupportsCustomInstallLocation\":false,\"SupportsCaptureOutput\":true,\"SupportsDetails\":false}],\"MaxRequestBodyBytes\":262144}")]
+    [InlineData("{\"ResponseKind\":\"CapabilitiesResponse\",\"ResponseVersion\":\"1.0\",\"Server\":{\"ServerVersion\":\"impostor text\",\"Transport\":0},\"Transports\":[\"HttpNamedPipe\"],\"Managers\":[{\"Manager\":\"Scoop\",\"Operations\":[\"Install\",\"Uninstall\"],\"Scopes\":[\"User\"],\"Architectures\":[\"X64\"],\"SupportsCustomParameters\":true,\"SupportsCustomInstallLocation\":false,\"SupportsCaptureOutput\":true,\"SupportsDetails\":false}],\"MaxRequestBodyBytes\":262144}")]
     [InlineData("{\"ResponseKind\":\"CapabilitiesResponse\",\"ResponseVersion\":\"1.0\",\"Server\":{\"ServerVersion\":\"impostor text\",\"Transport\":\"HttpNamedPipe\"},\"Transports\":[\"HttpNamedPipe\"],\"Managers\":[{\"Manager\":\"Scoop\",\"Operations\":[\"Install\",\"Uninstall\"],\"Scopes\":[\"User\"],\"Architectures\":[\"X64\"],\"SupportsCustomParameters\":true,\"SupportsCustomInstallLocation\":false,\"SupportsCaptureOutput\":true,\"SupportsDetails\":false}],\"MaxRequestBodyBytes\":-1}")]
     public async Task ExecuteGrant_rejects_malformed_capabilities_response_before_sending(string body)
     {
@@ -976,11 +979,14 @@ public class BrokerClientTests
     [Theory]
     [InlineData("null-package")]
     [InlineData("null-package-id")]
+    [InlineData("empty-package-id")]
     [InlineData("null-options")]
     [InlineData("null-custom-parameters")]
     [InlineData("null-custom-parameter-entry")]
+    [InlineData("empty-custom-parameter-entry")]
     [InlineData("null-kill-before-operation")]
     [InlineData("null-kill-before-operation-entry")]
+    [InlineData("empty-kill-before-operation-entry")]
     public async Task ExecuteGrant_sends_nothing_and_marks_no_work_started_for_null_request_members(string member)
     {
         var transport = new FakeAuthenticatedTransport();
@@ -1003,6 +1009,15 @@ public class BrokerClientTests
                 Manager = ManagerName.Winget,
                 Source = new RequestSource { Name = "winget" },
                 Package = new RequestPackage { Id = null! },
+                CaptureOutput = true,
+            },
+            "empty-package-id" => new PackageOperationRequest
+            {
+                RequestId = GrantRequestId,
+                Operation = Operation.Install,
+                Manager = ManagerName.Winget,
+                Source = new RequestSource { Name = "winget" },
+                Package = new RequestPackage(),
                 CaptureOutput = true,
             },
             "null-options" => new PackageOperationRequest
@@ -1035,6 +1050,16 @@ public class BrokerClientTests
                 Options = new RequestOptions { CustomParameters = [null!] },
                 CaptureOutput = true,
             },
+            "empty-custom-parameter-entry" => new PackageOperationRequest
+            {
+                RequestId = GrantRequestId,
+                Operation = Operation.Install,
+                Manager = ManagerName.Winget,
+                Source = new RequestSource { Name = "winget" },
+                Package = new RequestPackage { Id = "Microsoft.VisualStudioCode" },
+                Options = new RequestOptions { CustomParameters = [""] },
+                CaptureOutput = true,
+            },
             "null-kill-before-operation" => new PackageOperationRequest
             {
                 RequestId = GrantRequestId,
@@ -1053,6 +1078,16 @@ public class BrokerClientTests
                 Source = new RequestSource { Name = "winget" },
                 Package = new RequestPackage { Id = "Microsoft.VisualStudioCode" },
                 Options = new RequestOptions { KillBeforeOperation = [null!] },
+                CaptureOutput = true,
+            },
+            "empty-kill-before-operation-entry" => new PackageOperationRequest
+            {
+                RequestId = GrantRequestId,
+                Operation = Operation.Install,
+                Manager = ManagerName.Winget,
+                Source = new RequestSource { Name = "winget" },
+                Package = new RequestPackage { Id = "Microsoft.VisualStudioCode" },
+                Options = new RequestOptions { KillBeforeOperation = [""] },
                 CaptureOutput = true,
             },
             _ => throw new ArgumentOutOfRangeException(nameof(member), member, "Unknown member."),

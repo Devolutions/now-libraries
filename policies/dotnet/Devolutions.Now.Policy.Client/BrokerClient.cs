@@ -554,14 +554,14 @@ public sealed class BrokerClient : IDisposable
                 endpoint);
         }
 
-        if (request.Package?.Id is null
+        if (string.IsNullOrEmpty(request.Package?.Id)
             || request.Options?.CustomParameters is null
-            || request.Options.CustomParameters.Any(static parameter => parameter is null)
+            || request.Options.CustomParameters.Any(string.IsNullOrEmpty)
             || request.Options.KillBeforeOperation is null
-            || request.Options.KillBeforeOperation.Any(static process => process is null))
+            || request.Options.KillBeforeOperation.Any(string.IsNullOrEmpty))
         {
             throw GrantRequestRejected(
-                "Grant execution requires non-null Package.Id, Options.CustomParameters, and Options.KillBeforeOperation values.",
+                "Grant execution requires a non-empty Package.Id and non-null, non-empty Options.CustomParameters and Options.KillBeforeOperation values.",
                 endpoint);
         }
 
