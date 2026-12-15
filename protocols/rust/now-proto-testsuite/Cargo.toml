@@ -20,6 +20,7 @@ workspace = true
 
 [dependencies]
 now-proto-pdu = { path = "../now-proto-pdu" }
+now-browser-pdu = { path = "../now-browser-pdu" }
 expect-test = "1"
 
 [dev-dependencies]

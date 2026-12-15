@@ -18,6 +18,7 @@ categories = ["network-programming"]
 
 [workspace.dependencies]
 now-proto-pdu = { version = "0.5", path = "protocols/rust/now-proto-pdu" }
+now-browser-pdu = { version = "0.1", path = "protocols/rust/now-browser-pdu" }
 now-proto-fuzzing = { version = "0.1", path = "protocols/rust/now-proto-fuzzing" }
 
 [profile.test.package.proptest]

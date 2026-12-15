@@ -641,6 +641,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d5848f5a9e8117cf94f2f90faac24a87ff81600ff8628c1e3deaab572e76bfa1"
 
 [[package]]
+name = "now-browser-pdu"
+version = "0.1.0"
+dependencies = [
+ "bitflags",
+ "ironrdp-core",
+ "now-proto-pdu",
+]
+
+[[package]]
 name = "now-client"
 version = "0.2.1"
 dependencies = [
@@ -723,6 +732,7 @@ name = "now-proto-testsuite"
 version = "0.0.0"
 dependencies = [
  "expect-test",
+ "now-browser-pdu",
  "now-proto-pdu",
  "rstest",
 ]

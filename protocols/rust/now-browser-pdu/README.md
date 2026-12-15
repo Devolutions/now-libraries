@@ -1,0 +1,16 @@
+NOW-BROWSER PDU encoding/decoding library
+=========================================
+
+This crate encodes and decodes messages of NOW-BROWSER, the protocol a remote browser uses to hand
+its user interface to the RDP client on the "Devolutions::Now::Browser" dynamic channel
+([specification](../../docs/NOW-BROWSER-spec.md)).
+
+NOW-BROWSER shares NOW-PROTO's message header, variable-length encodings, status structure and
+channel heartbeat and close messages, which this crate takes from `now-proto-pdu`.
+
+The crate implements the channel class (capabilities and resynchronization) and the prompt class
+(permission prompts, JavaScript dialogs, HTTP sign-in and confirmations). Messages of other classes
+decode as [`NowBrowserMessage::Unknown`], so a peer that sends them does not break the channel.
+
+- `#[no_std]` compatible. Requires `alloc`.
+- Messages own their data.

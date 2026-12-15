@@ -145,7 +145,7 @@ specification ([NOW-spec.md](./NOW-spec.md)):
 |-----------|--------------------|
 | NOW_HEADER | Header of every message. |
 | NOW_VARU32 | Counts, lengths and small enumerations. |
-| NOW_VARSTR | All text. Text is UTF-8 and never null-terminated. |
+| NOW_VARSTR | All text: UTF-8, encoded with its null terminator exactly as NOW-PROTO encodes it. |
 | NOW_GUID | Identifiers that outlive a channel, such as notification identifiers. |
 | NOW_VARBUF | Binary data: images, file data, certificates, signatures. |
 | NOW_STATUS | The outcome of every request. |
