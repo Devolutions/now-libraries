@@ -323,7 +323,7 @@ impl core::error::Error for NowStatusError {}
 ///
 /// NOW-PROTO: NOW_STATUS
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct NowStatus<'a> {
+pub struct NowStatus<'a> {
     flags: NowStatusFlags,
     kind: RawNowStatusKind,
     code: u32,
@@ -348,7 +348,7 @@ impl NowStatus<'_> {
     const FIXED_PART_SIZE: usize = 8;
 
     /// Create a new success status.
-    pub(crate) fn new_success() -> Self {
+    pub fn new_success() -> Self {
         Self {
             flags: NowStatusFlags::empty(),
             kind: RawNowStatusKind::GENERIC,
@@ -358,7 +358,7 @@ impl NowStatus<'_> {
     }
 
     /// Create a new status with error.
-    pub(crate) fn new_error(error: impl Into<NowStatusError>) -> Self {
+    pub fn new_error(error: impl Into<NowStatusError>) -> Self {
         let error: NowStatusError = error.into();
 
         let flags = if error.message.is_empty() {
@@ -376,7 +376,7 @@ impl NowStatus<'_> {
     }
 
     /// Convert status to result with 'static error.
-    pub(crate) fn to_result(&self) -> Result<(), NowStatusError> {
+    pub fn to_result(&self) -> Result<(), NowStatusError> {
         if !self.flags.contains(NowStatusFlags::ERROR) {
             return Ok(());
         }

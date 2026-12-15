@@ -14,7 +14,7 @@ use crate::VarU32;
 ///
 /// NOW-PROTO: NOW_VARBUF
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub(crate) struct NowVarBuf<'a>(Cow<'a, [u8]>);
+pub struct NowVarBuf<'a>(Cow<'a, [u8]>);
 
 impl IntoOwned for NowVarBuf<'_> {
     type Owned = NowVarBuf<'static>;
@@ -28,7 +28,7 @@ impl<'a> NowVarBuf<'a> {
     const NAME: &'static str = "NOW_VARBUF";
 
     /// Create a new `NowVarBuf` instance. Returns an error if the provided value is too large.
-    pub(crate) fn new(value: impl Into<Cow<'a, [u8]>>) -> EncodeResult<Self> {
+    pub fn new(value: impl Into<Cow<'a, [u8]>>) -> EncodeResult<Self> {
         let value = value.into();
 
         let _: u32 = value
