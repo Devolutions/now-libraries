@@ -7,6 +7,8 @@ Devolutions::Now::Agent RDP virtual channel protocol libraries and clients.
 
 Current protocol specification: [read](./docs/NOW-spec.md)
 
+NOW-BROWSER, the browser interface extension on the "Devolutions::Now::Browser" channel, which reuses NOW-PROTO's core structures: [read](./docs/NOW-BROWSER-spec.md)
+
 ### Updating protocol
 
 In order to update the protocol, the following steps should be followed:
