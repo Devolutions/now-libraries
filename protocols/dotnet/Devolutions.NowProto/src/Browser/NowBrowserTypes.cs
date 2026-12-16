@@ -114,6 +114,31 @@ namespace Devolutions.NowProto.Browser
     }
 
     /// <summary>
+    /// Tab class capabilities.
+    /// </summary>
+    [Flags]
+    public enum NowBrowserTabCaps : uint
+    {
+        None = 0,
+
+        /// <summary>
+        /// The client draws the tab strip, toolbar and address bar; the remote desktop is the page viewport.
+        /// </summary>
+        ClientChrome = 0x0000_0001,
+        Indicators = 0x0000_0002,
+        Fullscreen = 0x0000_0004,
+        StatusText = 0x0000_0008,
+        Find = 0x0000_0010,
+        Omnibox = 0x0000_0020,
+        History = 0x0000_0040,
+
+        /// <summary>
+        /// The client follows tab states without drawing any tab interface.
+        /// </summary>
+        State = 0x0000_0080,
+    }
+
+    /// <summary>
     /// The capability flags of one message class.
     ///
     /// NOW-BROWSER: NOW_BROWSER_CAPABILITY

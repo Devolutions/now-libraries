@@ -502,3 +502,109 @@ fn truncated_message_is_rejected() {
     let bytes = [0x05, 0x00, 0x00, 0x00, 0x22, 0x03, 0x00, 0x00, 0x05];
     assert!(decode::<NowBrowserMessage>(&bytes).is_err());
 }
+
+fn tab_state() -> NowBrowserTabStateMsg {
+    let mut state = NowBrowserTabStateMsg::new(NowBrowserContext {
+        tab_id: 3,
+        document_id: 7,
+    });
+    state.state = NowBrowserTabFlags::ACTIVE | NowBrowserTabFlags::CAN_GO_BACK;
+    state.index = 1;
+    state.load_progress = 1000;
+    state.security = NowBrowserSecurity::SECURE;
+    state.title = "T".to_owned();
+    state.url = "a.b".to_owned();
+    state.origin = NowBrowserOrigin::new("https://a.b", "a.b");
+    state
+}
+
+#[test]
+fn tab_state_roundtrip() {
+    roundtrip(
+        tab_state(),
+        expect!["[41, 00, 00, 00, 21, 01, 00, 00, 03, 00, 00, 00, 07, 00, 00, 00, FF, 01, 00, 00, 05, 00, 00, 00, 01, 00, 00, 00, 00, 00, 00, 00, E8, 03, 00, 00, 64, 00, 00, 00, 01, 00, 00, 00, 00, 01, 54, 00, 03, 61, 2E, 62, 00, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00, 00, 00]"],
+    );
+}
+
+#[test]
+fn tab_state_names_only_the_fields_that_changed() {
+    let previous = tab_state();
+    let mut next = previous.clone();
+    // oracle: the spec's `changed` table pairs each field with one flag; url and origin share one.
+    assert_eq!(next.changes_since(&previous), NowBrowserTabChanged::empty());
+    next.title = "U".to_owned();
+    next.origin = NowBrowserOrigin::new("https://c.d", "c.d");
+    next.state.remove(NowBrowserTabFlags::ACTIVE);
+    next.context.document_id = 8;
+    // mutant: comparing origin under TITLE, or ignoring document_id, fails here.
+    assert_eq!(
+        next.changes_since(&previous),
+        NowBrowserTabChanged::TITLE
+            | NowBrowserTabChanged::URL
+            | NowBrowserTabChanged::STATE
+            | NowBrowserTabChanged::DOCUMENT
+    );
+}
+
+#[test]
+fn tab_state_skips_fields_a_newer_version_appends() {
+    let mut encoded = encode_vec(&NowBrowserMessage::from(tab_state())).unwrap();
+    encoded.extend_from_slice(&[0xAA, 0xBB]);
+    encoded[0] += 2;
+    let decoded: NowBrowserMessage = decode(&encoded).unwrap();
+    assert_eq!(decoded, NowBrowserMessage::TabState(tab_state()));
+}
+
+#[test]
+fn truncated_tab_state_is_rejected() {
+    let encoded = encode_vec(&NowBrowserMessage::from(tab_state())).unwrap();
+    let mut truncated = encoded[..encoded.len() - 1].to_vec();
+    truncated[0] -= 1;
+    assert!(decode::<NowBrowserMessage>(&truncated).is_err());
+}
+
+#[test]
+fn tab_closed_roundtrip() {
+    roundtrip(
+        NowBrowserTabClosedMsg { tab_id: 3 },
+        expect!["[04, 00, 00, 00, 21, 02, 00, 00, 03, 00, 00, 00]"],
+    );
+}
+
+#[test]
+fn tab_command_roundtrip() {
+    roundtrip(
+        NowBrowserTabCommandMsg::new(3, NowBrowserTabCommand::NAVIGATE)
+            .with_value(NowBrowserTabCommandMsg::DISPOSITION_FOREGROUND_TAB)
+            .with_text("a.b"),
+        expect!["[0F, 00, 00, 00, 21, 03, 00, 00, 03, 00, 00, 00, 01, 00, 01, 00, 00, 00, 03, 61, 2E, 62, 00]"],
+    );
+}
+
+#[test]
+fn unknown_tab_command_is_decoded_for_the_server_to_ignore() {
+    let bytes = [
+        0x0C, 0x00, 0x00, 0x00, 0x21, 0x03, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x34, 0x12, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00,
+    ];
+    let decoded: NowBrowserMessage = decode(&bytes).unwrap();
+    let NowBrowserMessage::TabCommand(command) = decoded else {
+        panic!("not a tab command: {decoded:?}");
+    };
+    assert_eq!(command.command, NowBrowserTabCommand(0x1234));
+}
+
+#[test]
+fn capset_negotiation_grants_client_chrome_only_when_both_sides_set_it() {
+    let client =
+        NowBrowserCapsetMsg::new("client").with_tab_caps(NowBrowserTabCaps::CLIENT_CHROME | NowBrowserTabCaps::STATE);
+    let server = NowBrowserCapsetMsg::new("server").with_tab_caps(NowBrowserTabCaps::STATE);
+    assert_eq!(client.negotiate(&server).unwrap().tab_caps(), NowBrowserTabCaps::STATE);
+    let server = server.with_tab_caps(NowBrowserTabCaps::all());
+    let reply = client.negotiate(&server).unwrap();
+    assert_eq!(
+        reply.tab_caps(),
+        NowBrowserTabCaps::CLIENT_CHROME | NowBrowserTabCaps::STATE
+    );
+    client.check_reply(&reply).unwrap();
+}

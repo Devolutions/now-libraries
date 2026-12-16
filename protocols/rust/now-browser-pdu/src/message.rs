@@ -12,6 +12,7 @@ use now_proto_pdu::{
 use crate::{
     NowBrowserCancelMsg, NowBrowserCapsetMsg, NowBrowserChannelMsgKind, NowBrowserPromptCancelMsg,
     NowBrowserPromptMsgKind, NowBrowserPromptReqMsg, NowBrowserPromptRspMsg, NowBrowserResyncMsg,
+    NowBrowserTabClosedMsg, NowBrowserTabCommandMsg, NowBrowserTabMsgKind, NowBrowserTabStateMsg,
 };
 
 /// NOW-BROWSER message classes. Their values do not overlap NOW-PROTO's.
@@ -43,6 +44,9 @@ pub enum NowBrowserMessage {
     Capset(NowBrowserCapsetMsg),
     Resync(NowBrowserResyncMsg),
     Cancel(NowBrowserCancelMsg),
+    TabState(NowBrowserTabStateMsg),
+    TabClosed(NowBrowserTabClosedMsg),
+    TabCommand(NowBrowserTabCommandMsg),
     PromptReq(NowBrowserPromptReqMsg),
     PromptRsp(NowBrowserPromptRspMsg),
     PromptCancel(NowBrowserPromptCancelMsg),
@@ -83,6 +87,15 @@ impl NowBrowserMessage {
             (NowBrowserMessageClass::CHANNEL, NowBrowserChannelMsgKind::CANCEL) => {
                 Self::Cancel(NowBrowserCancelMsg::decode_body(src)?)
             }
+            (NowBrowserMessageClass::TAB, NowBrowserTabMsgKind::STATE) => {
+                Self::TabState(NowBrowserTabStateMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::TAB, NowBrowserTabMsgKind::CLOSED) => {
+                Self::TabClosed(NowBrowserTabClosedMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::TAB, NowBrowserTabMsgKind::COMMAND) => {
+                Self::TabCommand(NowBrowserTabCommandMsg::decode_body(src)?)
+            }
             (NowBrowserMessageClass::PROMPT, NowBrowserPromptMsgKind::REQ) => {
                 Self::PromptReq(NowBrowserPromptReqMsg::decode_body(header.flags, src)?)
             }
@@ -111,6 +124,9 @@ impl Encode for NowBrowserMessage {
             Self::Capset(message) => message.encode(dst),
             Self::Resync(message) => message.encode(dst),
             Self::Cancel(message) => message.encode(dst),
+            Self::TabState(message) => message.encode(dst),
+            Self::TabClosed(message) => message.encode(dst),
+            Self::TabCommand(message) => message.encode(dst),
             Self::PromptReq(message) => message.encode(dst),
             Self::PromptRsp(message) => message.encode(dst),
             Self::PromptCancel(message) => message.encode(dst),
@@ -141,6 +157,9 @@ impl Encode for NowBrowserMessage {
             Self::Capset(message) => message.name(),
             Self::Resync(message) => message.name(),
             Self::Cancel(message) => message.name(),
+            Self::TabState(message) => message.name(),
+            Self::TabClosed(message) => message.name(),
+            Self::TabCommand(message) => message.name(),
             Self::PromptReq(message) => message.name(),
             Self::PromptRsp(message) => message.name(),
             Self::PromptCancel(message) => message.name(),
@@ -155,6 +174,9 @@ impl Encode for NowBrowserMessage {
             Self::Capset(message) => message.size(),
             Self::Resync(message) => message.size(),
             Self::Cancel(message) => message.size(),
+            Self::TabState(message) => message.size(),
+            Self::TabClosed(message) => message.size(),
+            Self::TabCommand(message) => message.size(),
             Self::PromptReq(message) => message.size(),
             Self::PromptRsp(message) => message.size(),
             Self::PromptCancel(message) => message.size(),
@@ -194,6 +216,9 @@ impl_from_message!(Close, OwnedNowChannelCloseMsg);
 impl_from_message!(Capset, NowBrowserCapsetMsg);
 impl_from_message!(Resync, NowBrowserResyncMsg);
 impl_from_message!(Cancel, NowBrowserCancelMsg);
+impl_from_message!(TabState, NowBrowserTabStateMsg);
+impl_from_message!(TabClosed, NowBrowserTabClosedMsg);
+impl_from_message!(TabCommand, NowBrowserTabCommandMsg);
 impl_from_message!(PromptReq, NowBrowserPromptReqMsg);
 impl_from_message!(PromptRsp, NowBrowserPromptRspMsg);
 impl_from_message!(PromptCancel, NowBrowserPromptCancelMsg);

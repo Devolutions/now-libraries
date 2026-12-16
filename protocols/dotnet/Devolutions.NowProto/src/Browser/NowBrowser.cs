@@ -69,6 +69,24 @@
     }
 
     /// <summary>
+    /// Message types of the NOW-BROWSER tab class.
+    /// </summary>
+    public enum BrowserTabMessageKind : byte
+    {
+        State = 0x01,
+        Closed = 0x02,
+        Command = 0x03,
+        Indicators = 0x04,
+        Fullscreen = 0x05,
+        StatusText = 0x06,
+        FindResult = 0x07,
+        HistoryReq = 0x08,
+        HistoryRsp = 0x09,
+        OmniboxQuery = 0x0A,
+        OmniboxResult = 0x0B,
+    }
+
+    /// <summary>
     /// Message types of the NOW-BROWSER prompt class.
     /// </summary>
     public enum BrowserPromptMessageKind : byte

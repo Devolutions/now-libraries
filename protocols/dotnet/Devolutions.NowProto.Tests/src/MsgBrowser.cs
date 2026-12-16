@@ -519,6 +519,76 @@ namespace Devolutions.NowProto.Tests
             Assert.Contains("ada", answer.ToString());
         }
 
+        private static NowMsgBrowserTabState SampleTabState() => new(new NowBrowserContext(3, 7))
+        {
+            State = NowBrowserTabFlags.Active | NowBrowserTabFlags.CanGoBack,
+            Index = 1,
+            LoadProgress = 1000,
+            Security = NowBrowserSecurity.Secure,
+            Title = "T",
+            Url = "a.b",
+            Origin = new NowBrowserOrigin("https://a.b", "a.b"),
+        };
+
+        [Fact]
+        public void TabState()
+        {
+            var encoded = new byte[]
+            {
+                0x41, 0x00, 0x00, 0x00, 0x21, 0x01, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00,
+                0xFF, 0x01, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0xE8, 0x03, 0x00, 0x00, 0x64, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x01, 0x54, 0x00,
+                0x03, 0x61, 0x2E, 0x62, 0x00, 0x0B, 0x68, 0x74, 0x74, 0x70, 0x73, 0x3A, 0x2F, 0x2F, 0x61, 0x2E,
+                0x62, 0x00, 0x03, 0x61, 0x2E, 0x62, 0x00, 0x00, 0x00
+            };
+
+            var decoded = NowTest.MessageRoundtrip(SampleTabState(), encoded);
+
+            Assert.Equal("a.b", decoded.Url);
+            Assert.Equal(NowBrowserTabFlags.Active | NowBrowserTabFlags.CanGoBack, decoded.State);
+        }
+
+        [Fact]
+        public void TabClosed()
+        {
+            var msg = new NowMsgBrowserTabClosed(3);
+
+            var encoded = new byte[] { 0x04, 0x00, 0x00, 0x00, 0x21, 0x02, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00 };
+
+            Assert.Equal(msg, NowTest.MessageRoundtrip(msg, encoded));
+        }
+
+        [Fact]
+        public void TabCommand()
+        {
+            var msg = new NowMsgBrowserTabCommand(3, NowBrowserTabCommand.Navigate)
+            {
+                Value = NowMsgBrowserTabCommand.DispositionForegroundTab,
+                Text = "a.b",
+            };
+
+            var encoded = new byte[]
+            {
+                0x0F, 0x00, 0x00, 0x00, 0x21, 0x03, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
+                0x00, 0x00, 0x03, 0x61, 0x2E, 0x62, 0x00
+            };
+
+            Assert.Equal(msg, NowTest.MessageRoundtrip(msg, encoded));
+        }
+
+        [Fact]
+        public void CapsetNegotiationGrantsClientChromeOnlyWhenBothSidesSetIt()
+        {
+            var client = new NowMsgBrowserCapset("client").WithTabCaps(NowBrowserTabCaps.ClientChrome | NowBrowserTabCaps.State);
+            var server = new NowMsgBrowserCapset("server").WithTabCaps(NowBrowserTabCaps.State);
+
+            Assert.Equal(NowBrowserTabCaps.State, client.Negotiate(server).TabCaps);
+            Assert.Equal(
+                NowBrowserTabCaps.ClientChrome | NowBrowserTabCaps.State,
+                client.Negotiate(server.WithTabCaps((NowBrowserTabCaps)0xFF)).TabCaps
+            );
+        }
+
         [Fact]
         public void Cancel()
         {

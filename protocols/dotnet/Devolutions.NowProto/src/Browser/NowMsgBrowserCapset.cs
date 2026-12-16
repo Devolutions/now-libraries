@@ -166,6 +166,11 @@ namespace Devolutions.NowProto.Browser
             return WithCapability(NowBrowserMessageClass.Prompt, (uint)caps);
         }
 
+        public NowMsgBrowserCapset WithTabCaps(NowBrowserTabCaps caps)
+        {
+            return WithCapability(NowBrowserMessageClass.Tab, (uint)caps);
+        }
+
         /// <summary>
         /// The flags announced for the class, 0 if none.
         /// </summary>
@@ -186,6 +191,11 @@ namespace Devolutions.NowProto.Browser
         /// The prompt class flags, with unknown ones dropped.
         /// </summary>
         public NowBrowserPromptCaps PromptCaps => (NowBrowserPromptCaps)(FlagsOf(NowBrowserMessageClass.Prompt) & KnownPromptCaps);
+
+        /// <summary>
+        /// The tab class flags, with unknown ones dropped.
+        /// </summary>
+        public NowBrowserTabCaps TabCaps => (NowBrowserTabCaps)(FlagsOf(NowBrowserMessageClass.Tab) & KnownTabCaps);
 
         /// <summary>
         /// The server's reply to this capset from a client: the client's major version and the
@@ -323,6 +333,7 @@ namespace Devolutions.NowProto.Browser
         ];
 
         private const uint KnownPromptCaps = 0x0000_0FFF;
+        private const uint KnownTabCaps = 0x0000_00FF;
     }
 
     /// <summary>

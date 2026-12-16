@@ -8,7 +8,7 @@ use ironrdp_core::{ensure_size, invalid_field_err, DecodeResult, EncodeResult, R
 use now_proto_pdu::{NowMessageClass, NowProtoError};
 
 use crate::wire::{count_size, impl_encode_via_body, read_count, read_str, str_size, write_count, write_str, Body};
-use crate::{NowBrowserCancelReason, NowBrowserMessageClass};
+use crate::{NowBrowserCancelReason, NowBrowserMessageClass, NowBrowserTabCaps};
 
 /// The protocol version this crate implements.
 pub const NOW_BROWSER_VERSION_MAJOR: u16 = 1;
@@ -104,6 +104,11 @@ impl NowBrowserCapsetMsg {
     }
 
     #[must_use]
+    pub fn with_tab_caps(self, caps: NowBrowserTabCaps) -> Self {
+        self.with_capability(NowBrowserMessageClass::TAB, caps.bits())
+    }
+
+    #[must_use]
     pub fn with_languages(mut self, languages: impl Into<String>) -> Self {
         self.languages = languages.into();
         self
@@ -120,6 +125,11 @@ impl NowBrowserCapsetMsg {
     /// The prompt class flags, with unknown ones dropped.
     pub fn prompt_caps(&self) -> NowBrowserPromptCaps {
         NowBrowserPromptCaps::from_bits_truncate(self.flags(NowBrowserMessageClass::PROMPT))
+    }
+
+    /// The tab class flags, with unknown ones dropped.
+    pub fn tab_caps(&self) -> NowBrowserTabCaps {
+        NowBrowserTabCaps::from_bits_truncate(self.flags(NowBrowserMessageClass::TAB))
     }
 
     /// The server's reply to this capset from a client: the client's major version and the smaller
