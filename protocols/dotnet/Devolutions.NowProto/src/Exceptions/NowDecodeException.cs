@@ -22,6 +22,10 @@ namespace Devolutions.NowProto.Exceptions
             InvalidApartmentStateFlags,
             InvalidKbdLayoutFlags,
             InvalidWindowRecEventFlags,
+            ListCountExceedsMessage,
+            DuplicateCapability,
+            InvalidDecision,
+            UnexpectedAnswerPayload,
         }
 
         private static string KindToMessage(ErrorKind kind)
@@ -35,6 +39,10 @@ namespace Devolutions.NowProto.Exceptions
                 ErrorKind.InvalidApartmentStateFlags => "Invalid apartment state flags.",
                 ErrorKind.InvalidKbdLayoutFlags => "Invalid keyboard layout flags.",
                 ErrorKind.InvalidWindowRecEventFlags => "Invalid window recording event flags.",
+                ErrorKind.ListCountExceedsMessage => "List count exceeds the message.",
+                ErrorKind.DuplicateCapability => "A message class is listed twice in the capabilities.",
+                ErrorKind.InvalidDecision => "Unknown decision.",
+                ErrorKind.UnexpectedAnswerPayload => "Unexpected prompt answer payload.",
                 _ => throw new UnreachableException("Should not be constructed with invalid kind."),
             };
         }

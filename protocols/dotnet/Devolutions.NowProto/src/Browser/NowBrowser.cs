@@ -1,0 +1,79 @@
+﻿namespace Devolutions.NowProto.Browser
+{
+    /// <summary>
+    /// NOW-BROWSER channel constants.
+    ///
+    /// NOW-BROWSER: the browser interface extension of NOW-PROTO
+    /// </summary>
+    public static class NowBrowser
+    {
+        /// <summary>
+        /// The name of the dynamic virtual channel NOW-BROWSER runs on.
+        /// </summary>
+        public const string ChannelName = "Devolutions::Now::Browser";
+
+        /// <summary>
+        /// The protocol version this library implements.
+        /// </summary>
+        public const ushort VersionMajor = 1;
+
+        public const ushort VersionMinor = 0;
+
+        /// <summary>
+        /// The largest message a side accepts unless it says otherwise.
+        /// </summary>
+        public const uint DefaultMaxMessageSize = 1024 * 1024;
+
+        /// <summary>
+        /// The smallest maxMessageSize a side may announce, so a 64 KiB transfer chunk always fits.
+        /// </summary>
+        public const uint MinMaxMessageSize = 128 * 1024;
+
+        /// <summary>
+        /// The bit set in identifiers the client allocates, so that they never collide with the server's.
+        ///
+        /// NOW-BROWSER: NOW_BROWSER_ID
+        /// </summary>
+        public const uint ClientAllocatedId = 0x8000_0000;
+    }
+
+    /// <summary>
+    /// NOW-BROWSER message classes. Their values do not overlap NOW-PROTO's, whose channel heartbeat
+    /// and close messages the channel reuses unchanged.
+    /// </summary>
+    public static class NowBrowserMessageClass
+    {
+        public const byte Channel = 0x20;
+        public const byte Tab = 0x21;
+        public const byte Prompt = 0x22;
+        public const byte Popup = 0x23;
+        public const byte Picker = 0x24;
+        public const byte Transfer = 0x25;
+        public const byte Download = 0x26;
+        public const byte Notification = 0x27;
+        public const byte Handoff = 0x28;
+        public const byte Media = 0x29;
+        public const byte Env = 0x2A;
+        public const byte Text = 0x2B;
+        public const byte Cred = 0x2C;
+    }
+
+    /// <summary>
+    /// Message types of the NOW-BROWSER channel class.
+    /// </summary>
+    public enum BrowserChannelMessageKind : byte
+    {
+        Capset = 0x01,
+        Resync = 0x02,
+    }
+
+    /// <summary>
+    /// Message types of the NOW-BROWSER prompt class.
+    /// </summary>
+    public enum BrowserPromptMessageKind : byte
+    {
+        Req = 0x01,
+        Rsp = 0x02,
+        Cancel = 0x03,
+    }
+}

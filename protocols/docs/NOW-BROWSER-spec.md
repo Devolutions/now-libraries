@@ -2794,13 +2794,13 @@ corresponding permission.
 
 This section is informative.
 
-**Code reuse.** The structures this protocol shares with NOW-PROTO are implemented in the `core`
-module of `now-proto-pdu` (Rust) and in `Devolutions.NowProto` (.NET), where they are private to
-each library. A shared core library, holding NOW_HEADER, NOW_VARU32, NOW_VARSTR, NOW_GUID,
-NOW_VARBUF, NOW_STATUS and the channel heartbeat and close messages, lets `now-proto-pdu` and a
-`now-browser-pdu` crate (with a matching `Devolutions.NowBrowser` .NET library) share one
-implementation. The structures NOW-BROWSER adds (NOW_BROWSER_LIST, NOW_BROWSER_RECT,
-NOW_BROWSER_F64 and the others) belong in the browser library unless NOW-PROTO adopts them.
+**Code reuse.** The structures this protocol shares with NOW-PROTO (NOW_HEADER, NOW_VARU32,
+NOW_VARSTR, NOW_GUID, NOW_VARBUF, NOW_STATUS and the channel heartbeat and close messages) have one
+implementation per language. In Rust, the `now-browser-pdu` crate uses the public `core` module of
+`now-proto-pdu`. In .NET, NOW-BROWSER lives in the `Devolutions.NowProto.Browser` namespace of
+`Devolutions.NowProto`, whose message interfaces and encodings are internal to that library. The
+structures NOW-BROWSER adds (NOW_BROWSER_LIST, NOW_BROWSER_RECT, NOW_BROWSER_F64 and the others)
+belong with the browser messages unless NOW-PROTO adopts them.
 
 **Mapping to a Chromium Embedded Framework server.** A server built on CEF finds most entry points
 in CEF's handlers:
