@@ -112,7 +112,8 @@ namespace Devolutions.NowProto
                 return false;
             }
             var header = NowHeader.Deserialize(new NowReadCursor(input));
-            return input.Count >= NowHeader.FixedPartSize + header.Size;
+            // In 64 bits, so that a size close to uint.MaxValue does not wrap to a small total.
+            return (ulong)input.Count >= (ulong)NowHeader.FixedPartSize + header.Size;
         }
 
         /// <summary>
