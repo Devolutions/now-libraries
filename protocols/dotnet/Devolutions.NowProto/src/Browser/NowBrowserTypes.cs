@@ -1,4 +1,6 @@
-﻿using Devolutions.NowProto.Exceptions;
+﻿using System.Text;
+
+using Devolutions.NowProto.Exceptions;
 using Devolutions.NowProto.Types;
 
 namespace Devolutions.NowProto.Browser
@@ -272,12 +274,20 @@ namespace Devolutions.NowProto.Browser
         }
 
         /// <summary>
-        /// Reads a NOW_VARSTR. NOW-BROWSER text never contains U+0000, so that a receiver handing it
-        /// to a C string API does not see it truncated.
+        /// Reads a NOW_VARSTR, checking the 0x00 terminator that NOW-PROTO decoders skip.
+        /// NOW-BROWSER text never contains U+0000, so that a receiver handing it to a C string API
+        /// does not see it truncated.
         /// </summary>
         public static string ReadBrowserStr(this NowReadCursor cursor)
         {
-            var value = cursor.ReadVarStr();
+            var length = cursor.ReadVarU32();
+            var data = cursor.ReadBytes(length);
+            if (cursor.ReadByte() != 0)
+            {
+                throw new NowDecodeException(NowDecodeException.ErrorKind.InvalidStringTerminator);
+            }
+
+            var value = Encoding.UTF8.GetString(data);
             if (value.Contains('\0'))
             {
                 throw new NowDecodeException(NowDecodeException.ErrorKind.StringContainsNull);

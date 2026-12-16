@@ -3,7 +3,8 @@
 use alloc::string::String;
 
 use ironrdp_core::{
-    ensure_size, invalid_field_err, Decode as _, DecodeResult, Encode as _, EncodeResult, ReadCursor, WriteCursor,
+    cast_length, ensure_size, invalid_field_err, Decode as _, DecodeResult, Encode as _, EncodeResult, ReadCursor,
+    WriteCursor,
 };
 use now_proto_pdu::{NowHeader, NowMessageClass, NowVarStr, VarU32};
 
@@ -25,12 +26,21 @@ pub(crate) fn write_str(dst: &mut WriteCursor<'_>, value: &str) -> EncodeResult<
     NowVarStr::new(value)?.encode(dst)
 }
 
+/// Reads a NOW_VARSTR, checking the 0x00 terminator that NOW-PROTO decoders skip, and refusing text
+/// that contains U+0000.
 pub(crate) fn read_str(src: &mut ReadCursor<'_>) -> DecodeResult<String> {
-    let value = NowVarStr::decode(src)?;
+    let len: usize = cast_length!("len", VarU32::decode(src)?.value())?;
+    ensure_size!(in: src, size: len);
+    let bytes = src.read_slice(len);
+    ensure_size!(in: src, size: 1);
+    if src.read_u8() != 0 {
+        return Err(invalid_field_err!("null", "string terminator is not 0x00"));
+    }
+    let value = core::str::from_utf8(bytes).map_err(|_| invalid_field_err!("string value", "invalid utf-8"))?;
     if value.contains('\0') {
         return Err(invalid_field_err!("string value", "contains U+0000"));
     }
-    Ok(String::from(&*value))
+    Ok(String::from(value))
 }
 
 /// The encoded size of a payload of `len` bytes, which travels as a NOW_VARBUF. A payload too long

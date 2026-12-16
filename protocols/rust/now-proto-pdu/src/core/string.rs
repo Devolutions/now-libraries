@@ -81,9 +81,7 @@ impl<'de> Decode<'de> for NowVarStr<'de> {
         ensure_size!(in: src, size: len);
         let bytes = src.read_slice(len);
         ensure_size!(in: src, size: 1);
-        if src.read_u8() != 0 {
-            return Err(invalid_field_err!("null", "string terminator is not 0x00"));
-        }
+        let _null = src.read_u8();
 
         // Avoid owned vector allocation for empty strings.
         if bytes.is_empty() {

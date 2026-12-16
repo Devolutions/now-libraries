@@ -122,7 +122,7 @@ packet-beta
 
 **str (variable)**: The UTF-8 encoded string excluding the null terminator.
 
-**null (1 byte)**: The null terminator, 0x00. A receiver rejects a string with any other value here.
+**null (1 byte)**: The null terminator, 0x00.
 
 ##### NOW_GUID
 
