@@ -25,7 +25,9 @@ TOC is generated in [Obsidian](obsidian.md) via
 		- [Message Classes](#message-classes)
 	- [Channel Messages](#channel-messages)
 		- [NOW_BROWSER_CAPSET_MSG](#now_browser_capset_msg)
+		- [Capability Dependencies](#capability-dependencies)
 		- [NOW_BROWSER_RESYNC_MSG](#now_browser_resync_msg)
+		- [NOW_BROWSER_CANCEL_MSG](#now_browser_cancel_msg)
 	- [Tab Messages](#tab-messages)
 	- [Prompt Messages](#prompt-messages)
 	- [Popup Messages](#popup-messages)
@@ -299,7 +301,19 @@ The client sends this message first, listing what it can render. The server repl
 message, keeping only the capabilities both sides support, as NOW_CHANNEL_CAPSET_MSG does in
 NOW-PROTO. Neither side sends any other message before the server's reply, except
 NOW_CHANNEL_CLOSE_MSG. If the major versions differ, the server replies with NOW_CHANNEL_CLOSE_MSG
-carrying NOW_CODE_PROTOCOL_VERSION instead.
+carrying NOW_CODE_PROTOCOL_VERSION instead. A side that receives a capset with a `maxMessageSize`
+below the minimum, or a class listed twice, closes the channel with NOW_CHANNEL_CLOSE_MSG carrying
+NOW_CODE_INVALID_REQUEST.
+
+The server's reply carries:
+
+- the client's major version and the smaller of the two minor versions;
+- the heartbeat hint as NOW-PROTO negotiates it: the smaller of the two hints set, or the one hint
+  set, or none;
+- the smaller `maxMessageSize` and the smaller `maxImageCacheSize`;
+- for each class, the flags both sides set, after clearing flags whose prerequisites are missing
+  (see [Capability Dependencies](#capability-dependencies));
+- empty `languages`, and the server's own `clientName`.
 
 ```mermaid
 packet-beta
@@ -331,7 +345,8 @@ receives, because they are negotiated.
 NOW_CHANNEL_CAPSET_MSG. Ignored unless NOW_BROWSER_CAPSET_SET_HEARTBEAT is set.
 
 **maxMessageSize (4 bytes)**: The largest message, header included, the sender accepts. At least
-131 072, so a 64 KiB transfer chunk always fits. The negotiated value is the smaller of the two.
+131 072, so a 64 KiB transfer chunk always fits; a smaller value is invalid. The negotiated value is
+the smaller of the two.
 
 **maxImageCacheSize (4 bytes)**: The total size in bytes of image data the client keeps (see
 [NOW_BROWSER_IMAGE_PUT_MSG](#now_browser_image_put_msg)). The server echoes the client's value or
@@ -369,6 +384,7 @@ cleared in the server's reply.
 | Tab | NOW_BROWSER_CAP_TAB_FIND<br>0x00000010 | The client provides find in page. |
 | Tab | NOW_BROWSER_CAP_TAB_OMNIBOX<br>0x00000020 | The client asks the server for address bar suggestions. |
 | Tab | NOW_BROWSER_CAP_TAB_HISTORY<br>0x00000040 | The client shows a tab's back and forward history. |
+| Tab | NOW_BROWSER_CAP_TAB_STATE<br>0x00000080 | The client follows tab states (identifiers, titles, origins, the active tab) without drawing any tab interface, for example to place tab-modal prompts. |
 | Prompt | NOW_BROWSER_CAP_PROMPT_PERMISSION<br>0x00000001 | Permission prompts. |
 | Prompt | NOW_BROWSER_CAP_PROMPT_JS_DIALOG<br>0x00000002 | `alert()`, `confirm()`, `prompt()` and leave-page confirmations. |
 | Prompt | NOW_BROWSER_CAP_PROMPT_HTTP_AUTH<br>0x00000004 | HTTP and proxy sign-in. |
@@ -429,13 +445,58 @@ cleared in the server's reply.
 | Credential | NOW_BROWSER_CAP_CRED_SAVE<br>0x00000010 | The client offers to save submitted credentials. |
 | Credential | NOW_BROWSER_CAP_CRED_CLIENT_CERT<br>0x00000020 | TLS client certificates come from the client, which signs with keys that never leave it. |
 
+### Capability Dependencies
+
+Some capabilities only work with another one. The server clears a flag in its reply when the flag
+it depends on is not negotiated, so a negotiated capability never relies on one that is not:
+
+| Capability | Requires |
+|------------|----------|
+| NOW_BROWSER_CAP_DOWNLOAD_DELIVER | NOW_BROWSER_CAP_TRANSFER_PUSH: deliveries are pushed streams. |
+| NOW_BROWSER_CAP_PICKER_DELIVER_STREAM | NOW_BROWSER_CAP_TRANSFER_READ: the server reads picked files. |
+| NOW_BROWSER_CAP_HANDOFF_SHARE_FILES | NOW_BROWSER_CAP_HANDOFF_SHARE and NOW_BROWSER_CAP_TRANSFER_READ: shared files are streams the client reads. |
+| NOW_BROWSER_CAP_NOTIFICATION_ACTIONS | NOW_BROWSER_CAP_NOTIFICATION_SHOW |
+| NOW_BROWSER_CAP_NOTIFICATION_REPLY | NOW_BROWSER_CAP_NOTIFICATION_SHOW |
+
+Picked files and save targets are granted for writing through streams only when
+NOW_BROWSER_CAP_TRANSFER_WRITE is negotiated; otherwise only through a redirected drive.
+
 ### NOW_BROWSER_RESYNC_MSG
 
 Direction: C→S. Class 0x20, type NOW_BROWSER_RESYNC_MSG_ID (0x02).
 
-Asks the server to resend the state the client renders, as after the channel opens (see
+Asks the server to resend the state the client renders (see
 [Channel Loss and Resynchronization](#channel-loss-and-resynchronization)), for example after the
 client recreated its interface. The message has no body.
+
+### NOW_BROWSER_CANCEL_MSG
+
+Direction: both. Class 0x20, type NOW_BROWSER_CANCEL_MSG_ID (0x03).
+
+Cancels an outstanding request of a class that has no cancel message of its own, following the
+[Request Life Cycle](#request-life-cycle). Prompts and pickers are withdrawn with
+[NOW_BROWSER_PROMPT_CANCEL_MSG](#now_browser_prompt_cancel_msg) and
+[NOW_BROWSER_PICKER_CANCEL_MSG](#now_browser_picker_cancel_msg), and popups are hidden with their
+own messages; a receiver ignores this message for those classes.
+
+```mermaid
+packet-beta
+  0-31: "msgSize"
+  32-39: "msgClass"
+  40-47: "msgType"
+  48-63: "msgFlags"
+  64-71: "requestClass"
+  72-79: "requestType"
+  80-111: "requestId"
+  112-119: "reason"
+```
+
+**requestClass (1 byte)**, **requestType (1 byte)**: The class and type of the request, such as
+NOW_BROWSER_CRED_MSG_CLASS_ID and NOW_BROWSER_CRED_FILL_REQ_MSG_ID.
+
+**requestId (4 bytes)**: The request's identifier.
+
+**reason (1 byte)**: As in [NOW_BROWSER_PROMPT_CANCEL_MSG](#now_browser_prompt_cancel_msg).
 
 ## Tab Messages
 
@@ -455,10 +516,12 @@ Class NOW_BROWSER_TAB_MSG_CLASS_ID (0x21).
 | 0x0A | [NOW_BROWSER_OMNIBOX_QUERY_MSG](#now_browser_omnibox_query_msg) | C→S |
 | 0x0B | [NOW_BROWSER_OMNIBOX_RESULT_MSG](#now_browser_omnibox_result_msg) | S→C |
 
-Tab state messages are sent whenever NOW_BROWSER_CAP_TAB_CLIENT_CHROME or
-NOW_BROWSER_CAP_TAB_INDICATORS is negotiated, because indicators and prompts name tabs. Without
-NOW_BROWSER_CAP_TAB_CLIENT_CHROME the server keeps drawing its own tab strip and toolbar and
-ignores NOW_BROWSER_TAB_COMMAND_MSG commands other than find and fullscreen exit.
+Tab state and tab closed messages are sent whenever any Tab capability is negotiated, because
+indicators, find, history and prompts name tabs. A client that draws no tab interface but needs tab
+identifiers or the active tab, for example to place tab-modal prompts, negotiates
+NOW_BROWSER_CAP_TAB_STATE. Without tab states, a client shows a prompt without tying it to a visible
+tab. Without NOW_BROWSER_CAP_TAB_CLIENT_CHROME the server keeps drawing its own tab strip and
+toolbar and ignores NOW_BROWSER_TAB_COMMAND_MSG commands other than find and fullscreen exit.
 
 ### NOW_BROWSER_TAB_STATE_MSG
 
@@ -903,7 +966,9 @@ server treats the prompt as dismissed.
 
 **decision (1 byte)**: A NOW_BROWSER_DECISION.
 
-**payload (variable)**: The kind's answer payload, present only when the kind defines one.
+**payload (variable)**: The kind's answer payload, present only when the kind defines one for the
+response's `decision`. A successful response that omits a payload its kind requires is invalid, and
+the server treats the prompt as dismissed.
 
 ### NOW_BROWSER_PROMPT_CANCEL_MSG
 
@@ -1006,7 +1071,7 @@ grant the others without it.
 request would use, or the protocol and handler of a protocol handler registration. Page-controlled
 when it comes from the page. Empty if none.
 
-Answer payload:
+Answer payload, present in every successful response whatever its `decision`:
 
 ```mermaid
 packet-beta
@@ -2331,15 +2396,16 @@ packet-beta
   40-47: "msgType"
   48-63: "msgFlags"
   64-127: "context"
-  128-135: "inputType"
-  136-143: "inputMode"
-  144-151: "enterKeyHint"
-  152-159: "autocapitalize"
-  160-287: "caretRect"
-  288-415: "fieldRect"
-  416-447: "selectionStart"
-  448-479: "selectionEnd"
-  480-511: "surroundingText (variable)"
+  128-159: "focusId"
+  160-167: "inputType"
+  168-175: "inputMode"
+  176-183: "enterKeyHint"
+  184-191: "autocapitalize"
+  192-319: "caretRect"
+  320-447: "fieldRect"
+  448-479: "selectionStart"
+  480-511: "selectionEnd"
+  512-543: "surroundingText (variable)"
 ```
 
 **msgFlags (2 bytes)**:
@@ -2355,6 +2421,10 @@ packet-beta
 | NOW_BROWSER_TEXT_HIDE_KEYBOARD<br>0x0040 | The page asked to hide the on-screen keyboard. |
 
 **context (8 bytes)**: The tab and document.
+
+**focusId (4 bytes)**: A NOW_BROWSER_ID the server assigns each time an editable element gains
+focus, so text meant for one field never reaches another field of the same document. Unchanged
+while the same element keeps focus; 0 when no element has focus.
 
 **inputType (1 byte)**: 0 text, 1 password, 2 email, 3 number, 4 telephone, 5 URL, 6 search,
 7 textarea, 8 content-editable.
@@ -2388,13 +2458,16 @@ packet-beta
   40-47: "msgType"
   48-63: "msgFlags"
   64-127: "context"
-  128-159: "cursor"
-  160-191: "text (variable)"
-  192-223: "spans (variable)"
+  128-159: "focusId"
+  160-191: "cursor"
+  192-223: "text (variable)"
+  224-255: "spans (variable)"
 ```
 
 **msgFlags (2 bytes)**: NOW_BROWSER_TEXT_CANCEL (0x0001): end the composition without committing;
 `text` and `spans` are empty.
+
+**focusId (4 bytes)**: The `focusId` of the NOW_BROWSER_TEXT_STATE_MSG the composition is for.
 
 **cursor (4 bytes)**: The caret position in `text`, in UTF-16 code units.
 
@@ -2415,10 +2488,14 @@ packet-beta
   40-47: "msgType"
   48-63: "msgFlags"
   64-127: "context"
-  128-159: "text (variable)"
+  128-159: "focusId"
+  160-191: "text (variable)"
 ```
 
-The server drops text whose context no longer has focus.
+**focusId (4 bytes)**: The `focusId` of the NOW_BROWSER_TEXT_STATE_MSG the text is for.
+
+The server drops a composition or commit whose context or `focusId` no longer has focus, and ends
+any composition when focus moves.
 
 ## Credential Messages
 
@@ -2704,9 +2781,13 @@ The server MAY route only some instances of a capability to the client, for exam
 Prompts, popups, pickers and every message pair named `*_REQ`/`*_RSP` follow one life cycle:
 
 1. The requester allocates an identifier and sends the request.
-2. The answering side sends exactly one answer, carrying a NOW_STATUS, unless it first receives a
-   cancel for the request.
-3. The requester MAY cancel at any time before the answer. After a cancel, the answering side sends
+2. The answering side sends exactly one answer unless it first receives a cancel for the request.
+   Every answer carries a NOW_STATUS except [NOW_BROWSER_POPUP_RSP_MSG](#now_browser_popup_rsp_msg),
+   whose NOW_BROWSER_POPUP_CANCELLED flag stands for a failure as well as for the user closing the
+   popup.
+3. The requester MAY cancel at any time before the answer: prompts and pickers with their class's
+   cancel message, popups by hiding them, and every other request with
+   [NOW_BROWSER_CANCEL_MSG](#now_browser_cancel_msg). After a cancel, the answering side sends
    nothing for the request, and the requester ignores an answer that crossed the cancel.
 4. An answer for an identifier that is not outstanding is ignored.
 
@@ -2738,11 +2819,18 @@ When the channel closes, the server resolves every outstanding request it sent: 
 as dismissed, popups as cancelled, fill and signature requests as failed, and transfer streams as
 aborted. It then falls back to its own handling until a channel is negotiated again.
 
-After a new capability exchange, and after [NOW_BROWSER_RESYNC_MSG](#now_browser_resync_msg), the
-server resends the current state with fresh identifiers: tab states, indicators, fullscreen state,
-media sessions, download states, shown notifications, the focused field, and any prompt or picker
-still waiting for an answer. The client discards everything it held for the previous channel,
-including cached images.
+After a new capability exchange, the server resends the current state: tab states, indicators,
+fullscreen state, media sessions, download states, shown notifications, the focused field, and any
+prompt or picker still waiting for an answer. Every NOW_BROWSER_ID in it is fresh, since nothing
+from the previous channel is outstanding any more. Notification identifiers are NOW_GUIDs and stay
+the same, so the client replaces a notification it still shows instead of showing it twice. The
+client discards everything else it held for the previous channel, including cached images.
+
+[NOW_BROWSER_RESYNC_MSG](#now_browser_resync_msg) does not start a new channel: every identifier
+stays valid and every outstanding request stays outstanding. The server resends the same state with
+the identifiers it already uses, including the requests the client has not answered, and the client
+replaces what it holds for those identifiers instead of adding to it. Both sides treat the image
+cache as empty after the message, so the server resends the images the state refers to.
 
 # Security Considerations
 

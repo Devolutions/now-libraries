@@ -69,6 +69,72 @@ namespace Devolutions.NowProto.Tests
         }
 
         [Fact]
+        public void CapsetNegotiationTakesTheSmallerHeartbeatAndMinorVersion()
+        {
+            var client = new NowMsgBrowserCapset("client") { HeartbeatInterval = 60, VersionMinor = 3 };
+            var server = new NowMsgBrowserCapset("server") { HeartbeatInterval = 300 };
+
+            var reply = client.Negotiate(server);
+
+            Assert.Equal(60u, reply.HeartbeatInterval);
+            Assert.Equal((ushort)0, reply.VersionMinor);
+            Assert.Equal(300u, (client with { HeartbeatInterval = null }).Negotiate(server).HeartbeatInterval);
+        }
+
+        [Fact]
+        public void CapsetNegotiationRefusesAnotherMajorVersion()
+        {
+            var client = new NowMsgBrowserCapset("client") { VersionMajor = 2 };
+
+            var exception = Assert.Throws<NowProtocolException>(() => client.Negotiate(new NowMsgBrowserCapset("server")));
+            Assert.Equal(NowProtocolErrorCode.ProtocolVersion, exception.NowProtocolError);
+        }
+
+        [Fact]
+        public void CapsetNegotiationDropsCapabilitiesMissingTheirPrerequisites()
+        {
+            // Download delivery without transfer push, and notification replies without notifications.
+            var client = new NowMsgBrowserCapset("client")
+                .WithCapability(NowBrowserMessageClass.Download, 0x3)
+                .WithCapability(NowBrowserMessageClass.Transfer, 0x1)
+                .WithCapability(NowBrowserMessageClass.Notification, 0x4);
+            var server = new NowMsgBrowserCapset("server")
+                .WithCapability(NowBrowserMessageClass.Download, 0x3)
+                .WithCapability(NowBrowserMessageClass.Transfer, 0x5)
+                .WithCapability(NowBrowserMessageClass.Notification, 0x7);
+
+            var reply = client.Negotiate(server);
+
+            Assert.Equal(0x1u, reply.FlagsOf(NowBrowserMessageClass.Download));
+            Assert.Equal(0x1u, reply.FlagsOf(NowBrowserMessageClass.Transfer));
+            Assert.Equal(0u, reply.FlagsOf(NowBrowserMessageClass.Notification));
+        }
+
+        [Fact]
+        public void CapsetRejectsAMessageSizeBelowTheMinimum()
+        {
+            var encoded = Encode(new NowMsgBrowserCapset("") { MaxMessageSize = NowBrowser.MinMaxMessageSize - 1 });
+
+            var exception = Assert.Throws<NowDecodeException>(
+                () => NowMessage.Read(new NowReadCursor(encoded)).Deserialize<NowMsgBrowserCapset>()
+            );
+            Assert.Equal(NowDecodeException.ErrorKind.MaxMessageSizeTooSmall, exception.Kind);
+        }
+
+        [Fact]
+        public void GenericCancel()
+        {
+            var msg = new NowMsgBrowserCancel(NowBrowserMessageClass.Cred, 0x03, 0x8000_0001, NowBrowserCancelReason.Navigation);
+
+            var encoded = new byte[]
+            {
+                0x07, 0x00, 0x00, 0x00, 0x20, 0x03, 0x00, 0x00, 0x2C, 0x03, 0x01, 0x00, 0x00, 0x80, 0x01
+            };
+
+            Assert.Equal(msg, NowTest.MessageRoundtrip(msg, encoded));
+        }
+
+        [Fact]
         public void CapsetRejectsAClassListedTwice()
         {
             var msg = new NowMsgBrowserCapset("")
@@ -216,6 +282,7 @@ namespace Devolutions.NowProto.Tests
             Assert.Equal(NowBrowserDecision.Dismiss, decoded.Decision);
             var exception = Assert.Throws<NowProtocolException>(() => decoded.ThrowIfError());
             Assert.Equal(NowProtocolErrorCode.NotImplemented, exception.NowProtocolError);
+            Assert.Equal(NowBrowserPromptAnswer.None.Instance, decoded.Answer(NowBrowserPromptKind.Permission));
         }
 
         [Fact]
@@ -226,6 +293,20 @@ namespace Devolutions.NowProto.Tests
 
             var exception = Assert.Throws<NowDecodeException>(() => response.Answer(NowBrowserPromptKind.JsPrompt));
             Assert.Equal(NowDecodeException.ErrorKind.UnexpectedAnswerPayload, exception.Kind);
+        }
+
+        [Fact]
+        public void AllowedAnswersMissingTheirPayloadAreRejected()
+        {
+            var empty = new NowMsgBrowserPromptRsp(1, NowBrowserDecision.Allow, NowBrowserPromptAnswer.None.Instance);
+            var denied = new NowMsgBrowserPromptRsp(1, NowBrowserDecision.Deny, NowBrowserPromptAnswer.None.Instance);
+
+            Assert.Throws<NowDecodeException>(() => empty.Answer(NowBrowserPromptKind.Permission));
+            Assert.Throws<NowDecodeException>(() => empty.Answer(NowBrowserPromptKind.JsPrompt));
+            Assert.Throws<NowDecodeException>(() => empty.Answer(NowBrowserPromptKind.HttpAuth));
+            Assert.Equal(NowBrowserPromptAnswer.None.Instance, empty.Answer(NowBrowserPromptKind.JsConfirm));
+            Assert.Equal(NowBrowserPromptAnswer.None.Instance, denied.Answer(NowBrowserPromptKind.JsPrompt));
+            Assert.Throws<NowDecodeException>(() => denied.Answer(NowBrowserPromptKind.Permission));
         }
 
         [Fact]

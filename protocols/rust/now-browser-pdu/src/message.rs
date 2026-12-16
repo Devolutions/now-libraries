@@ -9,8 +9,8 @@ use now_proto_pdu::{
 };
 
 use crate::{
-    NowBrowserCapsetMsg, NowBrowserChannelMsgKind, NowBrowserPromptCancelMsg, NowBrowserPromptMsgKind,
-    NowBrowserPromptReqMsg, NowBrowserPromptRspMsg, NowBrowserResyncMsg,
+    NowBrowserCancelMsg, NowBrowserCapsetMsg, NowBrowserChannelMsgKind, NowBrowserPromptCancelMsg,
+    NowBrowserPromptMsgKind, NowBrowserPromptReqMsg, NowBrowserPromptRspMsg, NowBrowserResyncMsg,
 };
 
 /// NOW-BROWSER message classes. Their values do not overlap NOW-PROTO's.
@@ -41,6 +41,7 @@ pub enum NowBrowserMessage {
     Close(OwnedNowChannelCloseMsg),
     Capset(NowBrowserCapsetMsg),
     Resync(NowBrowserResyncMsg),
+    Cancel(NowBrowserCancelMsg),
     PromptReq(NowBrowserPromptReqMsg),
     PromptRsp(NowBrowserPromptRspMsg),
     PromptCancel(NowBrowserPromptCancelMsg),
@@ -77,6 +78,9 @@ impl NowBrowserMessage {
                 Self::Capset(NowBrowserCapsetMsg::decode_body(header.flags, src)?)
             }
             (NowBrowserMessageClass::CHANNEL, NowBrowserChannelMsgKind::RESYNC) => Self::Resync(NowBrowserResyncMsg),
+            (NowBrowserMessageClass::CHANNEL, NowBrowserChannelMsgKind::CANCEL) => {
+                Self::Cancel(NowBrowserCancelMsg::decode_body(src)?)
+            }
             (NowBrowserMessageClass::PROMPT, NowBrowserPromptMsgKind::REQ) => {
                 Self::PromptReq(NowBrowserPromptReqMsg::decode_body(header.flags, src)?)
             }
@@ -104,6 +108,7 @@ impl Encode for NowBrowserMessage {
             Self::Close(message) => message.encode(dst),
             Self::Capset(message) => message.encode(dst),
             Self::Resync(message) => message.encode(dst),
+            Self::Cancel(message) => message.encode(dst),
             Self::PromptReq(message) => message.encode(dst),
             Self::PromptRsp(message) => message.encode(dst),
             Self::PromptCancel(message) => message.encode(dst),
@@ -134,6 +139,7 @@ impl Encode for NowBrowserMessage {
             Self::Close(message) => message.name(),
             Self::Capset(message) => message.name(),
             Self::Resync(message) => message.name(),
+            Self::Cancel(message) => message.name(),
             Self::PromptReq(message) => message.name(),
             Self::PromptRsp(message) => message.name(),
             Self::PromptCancel(message) => message.name(),
@@ -147,6 +153,7 @@ impl Encode for NowBrowserMessage {
             Self::Close(message) => message.size(),
             Self::Capset(message) => message.size(),
             Self::Resync(message) => message.size(),
+            Self::Cancel(message) => message.size(),
             Self::PromptReq(message) => message.size(),
             Self::PromptRsp(message) => message.size(),
             Self::PromptCancel(message) => message.size(),
@@ -181,6 +188,7 @@ impl_from_message!(Heartbeat, NowChannelHeartbeatMsg);
 impl_from_message!(Close, OwnedNowChannelCloseMsg);
 impl_from_message!(Capset, NowBrowserCapsetMsg);
 impl_from_message!(Resync, NowBrowserResyncMsg);
+impl_from_message!(Cancel, NowBrowserCancelMsg);
 impl_from_message!(PromptReq, NowBrowserPromptReqMsg);
 impl_from_message!(PromptRsp, NowBrowserPromptRspMsg);
 impl_from_message!(PromptCancel, NowBrowserPromptCancelMsg);

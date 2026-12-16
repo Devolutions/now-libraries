@@ -455,10 +455,18 @@ impl NowBrowserPromptAnswer {
         }
     }
 
-    /// Decodes the answer to a prompt of `kind` from the response's payload.
+    /// Decodes the answer to a prompt of `kind` from a successful response's payload. A payload the
+    /// kind requires for `decision` must be present: every permission answer has one, and so does
+    /// an allowed JavaScript prompt or HTTP sign-in.
     pub fn decode(kind: NowBrowserPromptKind, decision: NowBrowserDecision, payload: &[u8]) -> DecodeResult<Self> {
         let src = &mut ReadCursor::new(payload);
         if payload.is_empty() {
+            let required = kind == NowBrowserPromptKind::PERMISSION
+                || (decision == NowBrowserDecision::Allow
+                    && (kind == NowBrowserPromptKind::JS_PROMPT || kind == NowBrowserPromptKind::HTTP_AUTH));
+            if required {
+                return Err(invalid_field_err!("payload", "missing answer payload"));
+            }
             return Ok(Self::None);
         }
         if kind == NowBrowserPromptKind::PERMISSION {
@@ -546,7 +554,12 @@ impl NowBrowserPromptRspMsg {
     }
 
     /// The answer, read as the answer to a prompt of `kind`.
+    ///
+    /// A response with an error status has no answer.
     pub fn answer(&self, kind: NowBrowserPromptKind) -> DecodeResult<NowBrowserPromptAnswer> {
+        if self.status.to_result().is_err() {
+            return Ok(NowBrowserPromptAnswer::None);
+        }
         NowBrowserPromptAnswer::decode(kind, self.decision, &self.payload)
     }
 

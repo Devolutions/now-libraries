@@ -26,6 +26,8 @@ namespace Devolutions.NowProto.Exceptions
             DuplicateCapability,
             InvalidDecision,
             UnexpectedAnswerPayload,
+            MissingAnswerPayload,
+            MaxMessageSizeTooSmall,
         }
 
         private static string KindToMessage(ErrorKind kind)
@@ -43,6 +45,8 @@ namespace Devolutions.NowProto.Exceptions
                 ErrorKind.DuplicateCapability => "A message class is listed twice in the capabilities.",
                 ErrorKind.InvalidDecision => "Unknown decision.",
                 ErrorKind.UnexpectedAnswerPayload => "Unexpected prompt answer payload.",
+                ErrorKind.MissingAnswerPayload => "The prompt answer payload is missing.",
+                ErrorKind.MaxMessageSizeTooSmall => "The maximum message size is below the minimum.",
                 _ => throw new UnreachableException("Should not be constructed with invalid kind."),
             };
         }

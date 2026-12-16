@@ -31,11 +31,59 @@ fn capset_negotiation_keeps_shared_capabilities() {
         .with_capability(NowBrowserMessageClass::POPUP, 0x1);
     let mut server = NowBrowserCapsetMsg::new("server").with_prompt_caps(NowBrowserPromptCaps::JS_DIALOG);
     server.max_message_size = MIN_MAX_MESSAGE_SIZE;
-    let reply = client.negotiate(&server);
+    let reply = client.negotiate(&server).unwrap();
     assert_eq!(reply.prompt_caps(), NowBrowserPromptCaps::JS_DIALOG);
     assert_eq!(reply.flags(NowBrowserMessageClass::POPUP), 0);
     assert_eq!(reply.max_message_size, MIN_MAX_MESSAGE_SIZE);
     assert!(reply.languages.is_empty());
+}
+
+#[test]
+fn capset_negotiation_takes_the_smaller_heartbeat_and_minor_version() {
+    let mut client = NowBrowserCapsetMsg::new("client");
+    client.heartbeat_interval = Some(60);
+    client.version_minor = 3;
+    let mut server = NowBrowserCapsetMsg::new("server");
+    server.heartbeat_interval = Some(300);
+    let reply = client.negotiate(&server).unwrap();
+    assert_eq!(reply.heartbeat_interval, Some(60));
+    assert_eq!(reply.version_minor, 0);
+
+    client.heartbeat_interval = None;
+    assert_eq!(client.negotiate(&server).unwrap().heartbeat_interval, Some(300));
+}
+
+#[test]
+fn capset_negotiation_refuses_another_major_version() {
+    let mut client = NowBrowserCapsetMsg::new("client");
+    client.version_major = 2;
+    let server = NowBrowserCapsetMsg::new("server");
+    assert_eq!(client.negotiate(&server), Err(NowProtoError::ProtocolVersion));
+}
+
+#[test]
+fn capset_negotiation_drops_capabilities_missing_their_prerequisites() {
+    // Download delivery without transfer push, and notification replies without notifications.
+    let client = NowBrowserCapsetMsg::new("client")
+        .with_capability(NowBrowserMessageClass::DOWNLOAD, 0x3)
+        .with_capability(NowBrowserMessageClass::TRANSFER, 0x1)
+        .with_capability(NowBrowserMessageClass::NOTIFICATION, 0x4);
+    let server = NowBrowserCapsetMsg::new("server")
+        .with_capability(NowBrowserMessageClass::DOWNLOAD, 0x3)
+        .with_capability(NowBrowserMessageClass::TRANSFER, 0x5)
+        .with_capability(NowBrowserMessageClass::NOTIFICATION, 0x7);
+    let reply = client.negotiate(&server).unwrap();
+    assert_eq!(reply.flags(NowBrowserMessageClass::DOWNLOAD), 0x1);
+    assert_eq!(reply.flags(NowBrowserMessageClass::TRANSFER), 0x1);
+    assert_eq!(reply.flags(NowBrowserMessageClass::NOTIFICATION), 0);
+}
+
+#[test]
+fn capset_rejects_a_message_size_below_the_minimum() {
+    let mut capset = NowBrowserCapsetMsg::new("");
+    capset.max_message_size = MIN_MAX_MESSAGE_SIZE - 1;
+    let encoded = encode_vec(&NowBrowserMessage::from(capset)).unwrap();
+    assert!(decode::<NowBrowserMessage>(&encoded).is_err());
 }
 
 #[test]
@@ -136,6 +184,25 @@ fn permission_answer_roundtrip() {
 }
 
 #[test]
+fn allowed_answers_missing_their_payload_are_rejected() {
+    let empty = NowBrowserPromptRspMsg::new(1, NowBrowserDecision::Allow, &NowBrowserPromptAnswer::None).unwrap();
+    assert!(empty.answer(NowBrowserPromptKind::PERMISSION).is_err());
+    assert!(empty.answer(NowBrowserPromptKind::JS_PROMPT).is_err());
+    assert!(empty.answer(NowBrowserPromptKind::HTTP_AUTH).is_err());
+    assert_eq!(
+        empty.answer(NowBrowserPromptKind::JS_CONFIRM).unwrap(),
+        NowBrowserPromptAnswer::None
+    );
+
+    let denied = NowBrowserPromptRspMsg::new(1, NowBrowserDecision::Deny, &NowBrowserPromptAnswer::None).unwrap();
+    assert_eq!(
+        denied.answer(NowBrowserPromptKind::JS_PROMPT).unwrap(),
+        NowBrowserPromptAnswer::None
+    );
+    assert!(denied.answer(NowBrowserPromptKind::PERMISSION).is_err());
+}
+
+#[test]
 fn error_response_reads_as_dismissed() {
     let response = NowBrowserPromptRspMsg::from_error(4, NowProtoError::NotImplemented);
     let decoded = roundtrip(
@@ -147,6 +214,10 @@ fn error_response_reads_as_dismissed() {
     };
     assert!(response.to_result().is_err());
     assert_eq!(response.decision(), NowBrowserDecision::Dismiss);
+    assert_eq!(
+        response.answer(NowBrowserPromptKind::PERMISSION).unwrap(),
+        NowBrowserPromptAnswer::None
+    );
 }
 
 #[test]
@@ -165,6 +236,19 @@ fn cancel_and_reused_channel_messages_roundtrip() {
     roundtrip(
         NowChannelCloseMsg::from_error(NowProtoError::ProtocolVersion).unwrap(),
         expect!["[0A, 00, 00, 00, 10, 03, 00, 00, 01, 00, 01, 00, 08, 00, 00, 00, 00, 00]"],
+    );
+}
+
+#[test]
+fn generic_cancel_roundtrip() {
+    roundtrip(
+        NowBrowserCancelMsg {
+            request_class: NowBrowserMessageClass::CRED,
+            request_kind: 0x03,
+            request_id: 0x8000_0001,
+            reason: NowBrowserCancelReason::NAVIGATION,
+        },
+        expect!["[07, 00, 00, 00, 20, 03, 00, 00, 2C, 03, 01, 00, 00, 80, 01]"],
     );
 }
 

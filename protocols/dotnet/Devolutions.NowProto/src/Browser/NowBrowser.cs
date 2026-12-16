@@ -65,6 +65,7 @@
     {
         Capset = 0x01,
         Resync = 0x02,
+        Cancel = 0x03,
     }
 
     /// <summary>

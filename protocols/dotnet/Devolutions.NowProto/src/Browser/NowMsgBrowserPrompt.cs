@@ -203,10 +203,16 @@ namespace Devolutions.NowProto.Browser
         }
 
         /// <summary>
-        /// The answer, read as the answer to a prompt of the given kind.
+        /// The answer, read as the answer to a prompt of the given kind. A response with an error
+        /// status has no answer.
         /// </summary>
         public NowBrowserPromptAnswer Answer(NowBrowserPromptKind kind)
         {
+            if (!_status.IsSuccess)
+            {
+                return NowBrowserPromptAnswer.None.Instance;
+            }
+
             return NowBrowserPromptAnswer.Deserialize(kind, Decision, _payload);
         }
 

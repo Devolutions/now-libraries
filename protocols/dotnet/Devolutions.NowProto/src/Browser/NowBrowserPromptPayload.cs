@@ -261,7 +261,9 @@ namespace Devolutions.NowProto.Browser
         }
 
         /// <summary>
-        /// Decodes the answer to a prompt of the given kind from a response's payload.
+        /// Decodes the answer to a prompt of the given kind from a successful response's payload. A
+        /// payload the kind requires for the decision must be present: every permission answer has
+        /// one, and so does an allowed JavaScript prompt or HTTP sign-in.
         /// </summary>
         public static NowBrowserPromptAnswer Deserialize(
             NowBrowserPromptKind kind,
@@ -271,6 +273,14 @@ namespace Devolutions.NowProto.Browser
         {
             if (payload.Count == 0)
             {
+                var required = kind == NowBrowserPromptKind.Permission
+                    || (decision == NowBrowserDecision.Allow
+                        && kind is (NowBrowserPromptKind.JsPrompt or NowBrowserPromptKind.HttpAuth));
+                if (required)
+                {
+                    throw new NowDecodeException(NowDecodeException.ErrorKind.MissingAnswerPayload);
+                }
+
                 return None.Instance;
             }
 
