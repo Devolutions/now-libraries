@@ -22,6 +22,7 @@ namespace Devolutions.NowProto.Exceptions
             InvalidApartmentStateFlags,
             InvalidKbdLayoutFlags,
             InvalidWindowRecEventFlags,
+            InvalidStringTerminator,
         }
 
         private static string KindToMessage(ErrorKind kind)
@@ -35,6 +36,7 @@ namespace Devolutions.NowProto.Exceptions
                 ErrorKind.InvalidApartmentStateFlags => "Invalid apartment state flags.",
                 ErrorKind.InvalidKbdLayoutFlags => "Invalid keyboard layout flags.",
                 ErrorKind.InvalidWindowRecEventFlags => "Invalid window recording event flags.",
+                ErrorKind.InvalidStringTerminator => "The string terminator is not 0x00.",
                 _ => throw new UnreachableException("Should not be constructed with invalid kind."),
             };
         }
