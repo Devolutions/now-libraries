@@ -16,12 +16,45 @@ pub(crate) fn str_size(value: &str) -> usize {
     }
 }
 
+/// Writes a NOW_VARSTR. NOW-BROWSER text never contains U+0000, so that a receiver handing it to a
+/// C string API does not see it truncated.
 pub(crate) fn write_str(dst: &mut WriteCursor<'_>, value: &str) -> EncodeResult<()> {
+    if value.contains('\0') {
+        return Err(invalid_field_err!("string value", "contains U+0000"));
+    }
     NowVarStr::new(value)?.encode(dst)
 }
 
 pub(crate) fn read_str(src: &mut ReadCursor<'_>) -> DecodeResult<String> {
-    Ok(String::from(&*NowVarStr::decode(src)?))
+    let value = NowVarStr::decode(src)?;
+    if value.contains('\0') {
+        return Err(invalid_field_err!("string value", "contains U+0000"));
+    }
+    Ok(String::from(&*value))
+}
+
+/// The encoded size of a payload of `len` bytes, which travels as a NOW_VARBUF. A payload too long
+/// for the encoding reports a size that fails the encode instead.
+pub(crate) fn payload_size(len: usize) -> usize {
+    match u32::try_from(len).ok().and_then(|len| VarU32::new(len).ok()) {
+        Some(prefix) => prefix.size().saturating_add(len),
+        None => usize::MAX / 2,
+    }
+}
+
+/// Writes the length prefix of a NOW_VARBUF payload of `len` bytes, which the caller writes next.
+pub(crate) fn write_payload_len(dst: &mut WriteCursor<'_>, len: usize) -> EncodeResult<()> {
+    let len = u32::try_from(len).map_err(|_| invalid_field_err!("payload", "payload too large"))?;
+    VarU32::new(len)?.encode(dst)
+}
+
+/// Reads a NOW_VARBUF payload. Its reader ignores the bytes after the fields it knows, which a
+/// newer minor version may have appended.
+pub(crate) fn read_payload<'a>(src: &mut ReadCursor<'a>) -> DecodeResult<&'a [u8]> {
+    let len = usize::try_from(VarU32::decode(src)?.value())
+        .map_err(|_| invalid_field_err!("payload", "payload length does not fit"))?;
+    ensure_size!(ctx: "payload", in: src, size: len);
+    Ok(src.read_slice(len))
 }
 
 /// The encoded size of a NOW_BROWSER_LIST count.

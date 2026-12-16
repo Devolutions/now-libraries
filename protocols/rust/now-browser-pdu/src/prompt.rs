@@ -10,7 +10,10 @@ use ironrdp_core::{
 };
 use now_proto_pdu::{NowMessageClass, NowStatus, NowStatusError};
 
-use crate::wire::{count_size, impl_encode_via_body, read_count, read_str, str_size, write_count, write_str, Body};
+use crate::wire::{
+    count_size, impl_encode_via_body, payload_size, read_count, read_payload, read_str, str_size, write_count,
+    write_payload_len, write_str, Body,
+};
 use crate::{NowBrowserContext, NowBrowserDecision, NowBrowserMessageClass, NowBrowserOrigin};
 
 /// Message types of the prompt class.
@@ -41,6 +44,11 @@ impl NowBrowserPromptKind {
     fn is_js_dialog(self) -> bool {
         (Self::JS_ALERT.0..=Self::LEAVE_PAGE.0).contains(&self.0)
     }
+
+    /// Whether NOW-BROWSER 1.0 defines this kind.
+    fn is_known(self) -> bool {
+        (Self::PERMISSION.0..=Self::APP_INSTALL.0).contains(&self.0)
+    }
 }
 
 bitflags! {
@@ -56,7 +64,8 @@ bitflags! {
 }
 
 bitflags! {
-    /// How long a permission answer lasts.
+    /// How long a permission answer lasts. Decoding keeps unknown flags, so the server's check
+    /// against the scopes it offered sees them.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
     pub struct NowBrowserScope: u32 {
         const ONCE = 0x0000_0001;
@@ -91,6 +100,18 @@ impl NowBrowserPermission {
     pub const KEYBOARD_LOCK: Self = Self(0x0013);
     pub const POINTER_LOCK: Self = Self(0x0014);
     pub const MOTION_SENSORS: Self = Self(0x0015);
+    pub const NFC: Self = Self(0x0016);
+    pub const VIRTUAL_REALITY: Self = Self(0x0017);
+    pub const AUGMENTED_REALITY: Self = Self(0x0018);
+    pub const HAND_TRACKING: Self = Self(0x0019);
+    pub const CAPTURED_SURFACE_CONTROL: Self = Self(0x001A);
+    pub const LOCAL_NETWORK_ACCESS: Self = Self(0x001B);
+    pub const PAYMENT_HANDLER: Self = Self(0x001C);
+    pub const PROTOCOL_HANDLER: Self = Self(0x001D);
+    pub const WEB_APP_INSTALLATION: Self = Self(0x001E);
+    pub const WEB_PRINTING: Self = Self(0x001F);
+    pub const SMART_CARD: Self = Self(0x0020);
+    pub const FILE_VIEWING: Self = Self(0x0021);
 }
 
 /// One permission of a permission prompt.
@@ -154,7 +175,7 @@ pub enum NowBrowserPromptPayload {
         subject: String,
         message: String,
     },
-    /// A kind this crate does not model, as encoded.
+    /// A kind this crate does not model, as its payload encodes it.
     Other {
         kind: NowBrowserPromptKind,
         payload: Vec<u8>,
@@ -245,7 +266,7 @@ impl NowBrowserPromptPayload {
     fn decode(kind: NowBrowserPromptKind, src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
         if kind == NowBrowserPromptKind::PERMISSION {
             ensure_size!(ctx: "permission prompt", in: src, size: 4);
-            let scopes = NowBrowserScope::from_bits_truncate(src.read_u32());
+            let scopes = NowBrowserScope::from_bits_retain(src.read_u32());
             let count = read_count(src)?;
             let mut permissions = Vec::new();
             for _ in 0..count {
@@ -358,7 +379,7 @@ impl NowBrowserPromptReqMsg {
         let origin = NowBrowserOrigin::decode(src)?;
         let embedder_origin = NowBrowserOrigin::decode(src)?;
         let title = read_str(src)?;
-        let payload = NowBrowserPromptPayload::decode(kind, src)?;
+        let payload = NowBrowserPromptPayload::decode(kind, &mut ReadCursor::new(read_payload(src)?))?;
         Ok(Self {
             flags: NowBrowserPromptFlags::from_bits_retain(flags),
             request_id,
@@ -386,7 +407,7 @@ impl Body for NowBrowserPromptReqMsg {
             .saturating_add(self.origin.size())
             .saturating_add(self.embedder_origin.size())
             .saturating_add(str_size(&self.title))
-            .saturating_add(self.payload.size())
+            .saturating_add(payload_size(self.payload.size()))
     }
 
     fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
@@ -398,6 +419,7 @@ impl Body for NowBrowserPromptReqMsg {
         self.origin.encode(dst)?;
         self.embedder_origin.encode(dst)?;
         write_str(dst, &self.title)?;
+        write_payload_len(dst, self.payload.size())?;
         self.payload.encode(dst)
     }
 }
@@ -420,6 +442,16 @@ pub enum NowBrowserPromptAnswer {
         username: String,
         password: String,
     },
+    /// The items chosen in a chooser.
+    Chooser {
+        items: Vec<u32>,
+        /// 0x01: share audio, for capture sources.
+        flags: u8,
+    },
+    /// The identifier of the account chosen in an identity account chooser.
+    Account(String),
+    /// The answer to a prompt of a kind this crate does not know, as its payload encodes it.
+    Other(Vec<u8>),
 }
 
 impl NowBrowserPromptAnswer {
@@ -431,6 +463,11 @@ impl NowBrowserPromptAnswer {
                 .saturating_add(answers.len()),
             Self::Text(text) => str_size(text),
             Self::Credentials { username, password } => str_size(username).saturating_add(str_size(password)),
+            Self::Chooser { items, .. } => count_size(items.len())
+                .saturating_add(items.len().saturating_mul(4))
+                .saturating_add(1),
+            Self::Account(account) => str_size(account),
+            Self::Other(payload) => payload.len(),
         }
     }
 
@@ -452,41 +489,80 @@ impl NowBrowserPromptAnswer {
                 write_str(dst, username)?;
                 write_str(dst, password)
             }
+            Self::Chooser { items, flags } => {
+                write_count(dst, items.len())?;
+                ensure_size!(ctx: "chooser answer", in: dst, size: items.len().saturating_mul(4).saturating_add(1));
+                for item in items {
+                    dst.write_u32(*item);
+                }
+                dst.write_u8(*flags);
+                Ok(())
+            }
+            Self::Account(account) => write_str(dst, account),
+            Self::Other(payload) => {
+                ensure_size!(ctx: "answer payload", in: dst, size: payload.len());
+                dst.write_slice(payload);
+                Ok(())
+            }
         }
     }
 
-    /// Decodes the answer to a prompt of `kind` from a successful response's payload. A payload the
-    /// kind requires for `decision` must be present: every permission answer has one, and so does
-    /// an allowed JavaScript prompt or HTTP sign-in.
+    /// Decodes the answer to a prompt of `kind` from a successful response's payload.
+    ///
+    /// A payload the kind requires for `decision` must be present: every permission answer has one,
+    /// and so does an allowed JavaScript prompt, HTTP sign-in, chooser or identity account prompt.
+    /// Bytes after the fields the kind defines are ignored, as is a payload where the kind defines
+    /// none. A kind this crate does not know gives its payload as [`Self::Other`].
     pub fn decode(kind: NowBrowserPromptKind, decision: NowBrowserDecision, payload: &[u8]) -> DecodeResult<Self> {
-        let src = &mut ReadCursor::new(payload);
+        let allowed = decision == NowBrowserDecision::Allow;
+        let required = kind == NowBrowserPromptKind::PERMISSION
+            || (allowed
+                && [
+                    NowBrowserPromptKind::JS_PROMPT,
+                    NowBrowserPromptKind::HTTP_AUTH,
+                    NowBrowserPromptKind::CHOOSER,
+                    NowBrowserPromptKind::IDENTITY,
+                ]
+                .contains(&kind));
         if payload.is_empty() {
-            let required = kind == NowBrowserPromptKind::PERMISSION
-                || (decision == NowBrowserDecision::Allow
-                    && (kind == NowBrowserPromptKind::JS_PROMPT || kind == NowBrowserPromptKind::HTTP_AUTH));
             if required {
                 return Err(invalid_field_err!("payload", "missing answer payload"));
             }
             return Ok(Self::None);
         }
+        let src = &mut ReadCursor::new(payload);
         if kind == NowBrowserPromptKind::PERMISSION {
             ensure_size!(ctx: "permission answer", in: src, size: 4);
-            let scope = NowBrowserScope::from_bits_truncate(src.read_u32());
+            let scope = NowBrowserScope::from_bits_retain(src.read_u32());
             let count = read_count(src)?;
             let mut answers = Vec::new();
             for _ in 0..count {
                 answers.push(NowBrowserDecision::decode(src)?);
             }
             Ok(Self::Permission { scope, answers })
-        } else if kind == NowBrowserPromptKind::JS_PROMPT && decision == NowBrowserDecision::Allow {
+        } else if !required {
+            if kind.is_known() {
+                Ok(Self::None)
+            } else {
+                Ok(Self::Other(payload.to_vec()))
+            }
+        } else if kind == NowBrowserPromptKind::JS_PROMPT {
             Ok(Self::Text(read_str(src)?))
-        } else if kind == NowBrowserPromptKind::HTTP_AUTH && decision == NowBrowserDecision::Allow {
+        } else if kind == NowBrowserPromptKind::HTTP_AUTH {
             Ok(Self::Credentials {
                 username: read_str(src)?,
                 password: read_str(src)?,
             })
+        } else if kind == NowBrowserPromptKind::CHOOSER {
+            let count = read_count(src)?;
+            ensure_size!(ctx: "chooser answer", in: src, size: count.saturating_mul(4).saturating_add(1));
+            let items = (0..count).map(|_| src.read_u32()).collect();
+            Ok(Self::Chooser {
+                items,
+                flags: src.read_u8(),
+            })
         } else {
-            Err(invalid_field_err!("payload", "unexpected answer payload"))
+            Ok(Self::Account(read_str(src)?))
         }
     }
 }
@@ -568,12 +644,13 @@ impl NowBrowserPromptRspMsg {
         let request_id = src.read_u32();
         let status = NowStatus::decode(src)?.into_owned();
         let decision = NowBrowserDecision::decode(src)?;
+        let payload = read_payload(src)?.to_vec();
         Ok(Self {
             suppress: flags & Self::SUPPRESS != 0,
             request_id,
             status,
             decision,
-            payload: src.read_remaining().to_vec(),
+            payload,
         })
     }
 }
@@ -595,15 +672,17 @@ impl Body for NowBrowserPromptRspMsg {
         4usize
             .saturating_add(self.status.size())
             .saturating_add(1)
-            .saturating_add(self.payload.len())
+            .saturating_add(payload_size(self.payload.len()))
     }
 
     fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
         ensure_size!(ctx: Self::NAME, in: dst, size: 4);
         dst.write_u32(self.request_id);
         self.status.encode(dst)?;
-        ensure_size!(ctx: Self::NAME, in: dst, size: 1usize.saturating_add(self.payload.len()));
+        ensure_size!(ctx: Self::NAME, in: dst, size: 1);
         dst.write_u8(self.decision.to_u8());
+        write_payload_len(dst, self.payload.len())?;
+        ensure_size!(ctx: Self::NAME, in: dst, size: self.payload.len());
         dst.write_slice(&self.payload);
         Ok(())
     }
@@ -611,11 +690,12 @@ impl Body for NowBrowserPromptRspMsg {
 
 impl_encode_via_body!(NowBrowserPromptRspMsg);
 
-/// Why the server withdrew a prompt.
+/// Why a request was withdrawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NowBrowserCancelReason(pub u8);
 
 impl NowBrowserCancelReason {
+    /// Withdrawn by the requester: the page, or for a request the client made, the client or its user.
     pub const WITHDRAWN: Self = Self(0);
     pub const NAVIGATION: Self = Self(1);
     pub const TAB_CLOSED: Self = Self(2);

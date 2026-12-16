@@ -25,9 +25,10 @@ namespace Devolutions.NowProto.Exceptions
             ListCountExceedsMessage,
             DuplicateCapability,
             InvalidDecision,
-            UnexpectedAnswerPayload,
             MissingAnswerPayload,
             MaxMessageSizeTooSmall,
+            InvalidStringTerminator,
+            StringContainsNull,
         }
 
         private static string KindToMessage(ErrorKind kind)
@@ -44,9 +45,10 @@ namespace Devolutions.NowProto.Exceptions
                 ErrorKind.ListCountExceedsMessage => "List count exceeds the message.",
                 ErrorKind.DuplicateCapability => "A message class is listed twice in the capabilities.",
                 ErrorKind.InvalidDecision => "Unknown decision.",
-                ErrorKind.UnexpectedAnswerPayload => "Unexpected prompt answer payload.",
                 ErrorKind.MissingAnswerPayload => "The prompt answer payload is missing.",
                 ErrorKind.MaxMessageSizeTooSmall => "The maximum message size is below the minimum.",
+                ErrorKind.InvalidStringTerminator => "The string terminator is not 0x00.",
+                ErrorKind.StringContainsNull => "The string contains U+0000.",
                 _ => throw new UnreachableException("Should not be constructed with invalid kind."),
             };
         }

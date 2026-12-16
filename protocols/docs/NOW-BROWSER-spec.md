@@ -22,6 +22,7 @@ TOC is generated in [Obsidian](obsidian.md) via
 		- [NOW_BROWSER_TIMESTAMP](#now_browser_timestamp)
 		- [NOW_BROWSER_IMAGE_REF](#now_browser_image_ref)
 		- [NOW_BROWSER_DECISION](#now_browser_decision)
+		- [Text Offsets](#text-offsets)
 		- [Message Classes](#message-classes)
 	- [Channel Messages](#channel-messages)
 		- [NOW_BROWSER_CAPSET_MSG](#now_browser_capset_msg)
@@ -117,6 +118,9 @@ stays on that channel and NOW-BROWSER carries at most the interface around it:
 5. **Unknown is not fatal.** A client that meets a permission kind, chooser kind or property it
    does not know renders the server's fallback text or skips the entry; it does not close the
    channel.
+6. **Messages grow only at their end.** A minor version may append fields to a message or to a
+   payload, which is why every payload is length-prefixed. A receiver ignores the bytes that follow
+   the fields it knows, at the end of a message and at the end of a payload.
 
 # Transport
 
@@ -136,6 +140,12 @@ NOW_HEADER. To keep this document short, message descriptions omit `msgSize`, `m
 `msgType`, which always have the meaning NOW_HEADER gives them, and describe `msgFlags` only when
 the message defines flags; otherwise `msgFlags` MUST be 0 and is ignored.
 
+A message is malformed when it cannot be decoded or breaks a rule this specification gives for its
+fields. A malformed request whose identifier the receiver can read is answered with
+NOW_CODE_INVALID_REQUEST, and a malformed answer whose identifier it can read ends its request as an
+answer with an error status would. Any other malformed message closes the channel with
+NOW_CHANNEL_CLOSE_MSG carrying NOW_CODE_INVALID_REQUEST.
+
 ## Common Structures
 
 ### Reused NOW-PROTO Structures
@@ -147,7 +157,7 @@ specification ([NOW-spec.md](./NOW-spec.md)):
 |-----------|--------------------|
 | NOW_HEADER | Header of every message. |
 | NOW_VARU32 | Counts, lengths and small enumerations. |
-| NOW_VARSTR | All text: UTF-8, encoded with its null terminator exactly as NOW-PROTO encodes it. |
+| NOW_VARSTR | All text: UTF-8, followed by its 0x00 terminator exactly as NOW-PROTO encodes it. The text MUST NOT contain U+0000, so that no receiver passing it to a C string API sees it truncated; a message breaking either rule is malformed. |
 | NOW_GUID | Identifiers that outlive a channel, such as notification identifiers. |
 | NOW_VARBUF | Binary data: images, file data, certificates, signatures. |
 | NOW_STATUS | The outcome of every request. |
@@ -155,8 +165,9 @@ specification ([NOW-spec.md](./NOW-spec.md)):
 | NOW_CHANNEL_CLOSE_MSG | Graceful channel close, class 0x10, type 0x03. |
 
 NOW_CHANNEL_CAPSET_MSG (class 0x10, type 0x01) MUST NOT be sent on this channel; NOW-BROWSER
-negotiates with [NOW_BROWSER_CAPSET_MSG](#now_browser_capset_msg) instead. The heartbeat interval
-negotiated there governs NOW_CHANNEL_HEARTBEAT_MSG exactly as it does in NOW-PROTO.
+negotiates with [NOW_BROWSER_CAPSET_MSG](#now_browser_capset_msg) instead, and a receiver treats a
+NOW_CHANNEL_CAPSET_MSG as malformed. The heartbeat interval negotiated there governs
+NOW_CHANNEL_HEARTBEAT_MSG exactly as it does in NOW-PROTO.
 
 NOW_STATUS codes keep their NOW-PROTO meaning. NOW-BROWSER uses them as follows:
 
@@ -175,10 +186,15 @@ A user's choice is never an error: declining a prompt is a successful request wh
 ### NOW_BROWSER_ID
 
 A 32-bit unsigned identifier for a tab, document, request, popup, stream, image, download or key.
-The value 0 means "none". Identifiers are allocated by the side that creates the object:
-identifiers allocated by the client have the most significant bit set (0x80000000), identifiers
-allocated by the server have it clear, so the two sides never collide. An identifier MUST NOT be
-reused for another object of the same kind while the channel is open.
+The value 0 means "none". Identifiers are allocated by the side that creates the object: identifiers
+allocated by the client have the most significant bit set (0x80000000), identifiers allocated by the
+server have it clear, so the two sides never collide. Neither 0 nor 0x80000000 is ever allocated. An
+identifier MUST NOT be reused for another object of the same kind while the channel is open, so that
+a late message never reaches the wrong object; a message that updates an object, such as
+[NOW_BROWSER_IMAGE_PUT_MSG](#now_browser_image_put_msg) replacing an image, names the same object
+again rather than reusing its identifier. A side that has allocated every identifier of a kind
+closes the channel and negotiates a new one. A request whose identifier is 0, or was allocated by
+the wrong side, is malformed.
 
 ### NOW_BROWSER_LIST
 
@@ -221,8 +237,14 @@ packet-beta
 ```
 
 **serialized (variable)**: A NOW_VARSTR containing the origin's ASCII serialization
-(`scheme://host[:port]`, with internationalized host names in Punycode), or `null` for an opaque
-origin. Clients use it as a key, never for display.
+(`scheme://host[:port]`, with internationalized host names in Punycode), the four characters `null`
+for an opaque origin, or the empty string where a field allows no origin. Clients use it as a key,
+never for display.
+
+Every opaque origin, such as a sandboxed frame or a `data:` URL, serializes to the same `null`, so
+it identifies no site. Clients MUST NOT store anything for an opaque or empty origin, nor match
+anything stored against one: no remembered answer, "always allow" choice, saved credential or
+suggestion. A choice made for such an origin applies to the one request it answers.
 
 **display (variable)**: A NOW_VARSTR containing the text to show the user for this origin, after
 the server's internationalized domain name spoofing checks, such as `example.com` or
@@ -268,6 +290,14 @@ A 1-byte answer to a question the user was asked.
 | NOW_BROWSER_DECISION_DISMISS<br>0x00 | The user closed the question without answering, or it timed out on the client. Browsers treat a dismissal differently from a refusal, for example for prompt embargo. |
 | NOW_BROWSER_DECISION_ALLOW<br>0x01 | The user accepted. |
 | NOW_BROWSER_DECISION_DENY<br>0x02 | The user refused. |
+
+### Text Offsets
+
+Offsets into text, such as caret positions, selections and composition spans, count UTF-16 code
+units of the text, as platform text and input method interfaces do, although the text itself
+travels as UTF-8. A receiver clamps an offset past the end of its text to the end, moves an offset
+that falls between the two halves of a surrogate pair to the start of the pair, and reads a range
+whose start follows its end as the range between the two.
 
 ### Message Classes
 
@@ -315,6 +345,12 @@ The server's reply carries:
   (see [Capability Dependencies](#capability-dependencies));
 - empty `languages`, and the server's own `clientName`.
 
+The client checks the reply against what it sent: the same major version; a minor version,
+`maxMessageSize` and `maxImageCacheSize` no larger than its own, and a heartbeat hint no larger than
+its own if it set one; no flag it did not set and no flag whose prerequisites are missing; and empty
+`languages`. A reply that fails the check is malformed, and the client closes the channel with
+NOW_CHANNEL_CLOSE_MSG carrying NOW_CODE_INVALID_REQUEST.
+
 ```mermaid
 packet-beta
   0-31: "msgSize"
@@ -342,7 +378,10 @@ specification. A minor version adds messages, flags or capabilities that an olde
 receives, because they are negotiated.
 
 **heartbeatInterval (4 bytes)**: The heartbeat interval hint in seconds, as in
-NOW_CHANNEL_CAPSET_MSG. Ignored unless NOW_BROWSER_CAPSET_SET_HEARTBEAT is set.
+NOW_CHANNEL_CAPSET_MSG. Ignored unless NOW_BROWSER_CAPSET_SET_HEARTBEAT is set. A side that sets no
+hint states no preference, so the other side's hint applies; when neither sets one, the server sends
+heartbeats every 60 seconds, NOW-PROTO's default. A hint of 0 asks for no heartbeats, and as the
+smallest hint it wins the negotiation.
 
 **maxMessageSize (4 bytes)**: The largest message, header included, the sender accepts. At least
 131 072, so a 64 KiB transfer chunk always fits; a smaller value is invalid. The negotiated value is
@@ -447,13 +486,16 @@ cleared in the server's reply.
 
 ### Capability Dependencies
 
-Some capabilities only work with another one. The server clears a flag in its reply when the flag
-it depends on is not negotiated, so a negotiated capability never relies on one that is not:
+Some capabilities only work with others. The server clears a flag in its reply when its
+requirement is not negotiated, repeating until every remaining flag's requirement is, so a
+negotiated capability never relies on one that is not:
 
 | Capability | Requires |
 |------------|----------|
 | NOW_BROWSER_CAP_DOWNLOAD_DELIVER | NOW_BROWSER_CAP_TRANSFER_PUSH: deliveries are pushed streams. |
 | NOW_BROWSER_CAP_PICKER_DELIVER_STREAM | NOW_BROWSER_CAP_TRANSFER_READ: the server reads picked files. |
+| NOW_BROWSER_CAP_PICKER_FILE_OPEN, NOW_BROWSER_CAP_PICKER_FOLDER | NOW_BROWSER_CAP_PICKER_DELIVER_STREAM or NOW_BROWSER_CAP_PICKER_DELIVER_DRIVE: an answer needs a way to deliver files. |
+| NOW_BROWSER_CAP_PICKER_FILE_SAVE, NOW_BROWSER_CAP_PICKER_WRITE | NOW_BROWSER_CAP_PICKER_DELIVER_STREAM and NOW_BROWSER_CAP_TRANSFER_WRITE, or NOW_BROWSER_CAP_PICKER_DELIVER_DRIVE: the server writes through a stream or a redirected drive. |
 | NOW_BROWSER_CAP_HANDOFF_SHARE_FILES | NOW_BROWSER_CAP_HANDOFF_SHARE and NOW_BROWSER_CAP_TRANSFER_READ: shared files are streams the client reads. |
 | NOW_BROWSER_CAP_NOTIFICATION_ACTIONS | NOW_BROWSER_CAP_NOTIFICATION_SHOW |
 | NOW_BROWSER_CAP_NOTIFICATION_REPLY | NOW_BROWSER_CAP_NOTIFICATION_SHOW |
@@ -463,11 +505,12 @@ NOW_BROWSER_CAP_TRANSFER_WRITE is negotiated; otherwise only through a redirecte
 
 ### NOW_BROWSER_RESYNC_MSG
 
-Direction: C→S. Class 0x20, type NOW_BROWSER_RESYNC_MSG_ID (0x02).
+Direction: both. Class 0x20, type NOW_BROWSER_RESYNC_MSG_ID (0x02).
 
-Asks the server to resend the state the client renders (see
+From the client, asks the server to resend the state the client renders (see
 [Channel Loss and Resynchronization](#channel-loss-and-resynchronization)), for example after the
-client recreated its interface. The message has no body.
+client recreated its interface. From the server, marks where that state starts: the server sends it
+once for each request, before the state it resends. The message has no body.
 
 ### NOW_BROWSER_CANCEL_MSG
 
@@ -808,7 +851,11 @@ an offset from `currentIndex`.
 
 ### NOW_BROWSER_OMNIBOX_QUERY_MSG
 
-Sent as the user types in a client-drawn address bar. A new query replaces the previous one.
+Sent as the user types in a client-drawn address bar. A new query replaces the previous one: the
+server sends nothing more for the earlier `requestId`, and the client ignores results for it that
+crossed the new query. A client that closes its address bar sends
+[NOW_BROWSER_CANCEL_MSG](#now_browser_cancel_msg) for the last query unless its final result
+arrived.
 
 ```mermaid
 packet-beta
@@ -822,7 +869,8 @@ packet-beta
   160-191: "text (variable)"
 ```
 
-**cursor (4 bytes)**: The caret position in `text`, in UTF-8 bytes.
+**cursor (4 bytes)**: The caret position in `text`, in UTF-16 code units (see
+[Text Offsets](#text-offsets)).
 
 ### NOW_BROWSER_OMNIBOX_RESULT_MSG
 
@@ -937,7 +985,8 @@ NOW_BROWSER_PROMPT_EMBEDDED is set; otherwise both of its strings are empty.
 language. Clients that render the kind natively MAY use their own wording; clients that do not
 recognize it use this text.
 
-**payload (variable)**: The kind's request payload.
+**payload (variable)**: A NOW_VARBUF holding the kind's request payload, which the kind's section
+below describes. A client that does not know the kind renders `title` and skips the payload.
 
 ### NOW_BROWSER_PROMPT_RSP_MSG
 
@@ -966,9 +1015,10 @@ server treats the prompt as dismissed.
 
 **decision (1 byte)**: A NOW_BROWSER_DECISION.
 
-**payload (variable)**: The kind's answer payload, present only when the kind defines one for the
-response's `decision`. A successful response that omits a payload its kind requires is invalid, and
-the server treats the prompt as dismissed.
+**payload (variable)**: A NOW_VARBUF holding the kind's answer payload, empty unless the kind
+defines one for the response's `decision`. A successful response whose payload lacks what its kind
+requires is malformed, and the server treats the prompt as dismissed. The server ignores a payload
+where the kind defines none.
 
 ### NOW_BROWSER_PROMPT_CANCEL_MSG
 
@@ -986,8 +1036,9 @@ packet-beta
   96-103: "reason"
 ```
 
-**reason (1 byte)**: 0 withdrawn by the page, 1 navigation, 2 tab closed, 3 timeout, 4 answered
-elsewhere (for example on the server by policy).
+**reason (1 byte)**: 0 withdrawn by the requester (the page, or for a request the client made, the
+client or its user), 1 navigation, 2 tab closed, 3 timeout, 4 answered elsewhere (for example on the
+server by policy).
 
 ### Permission prompts
 
@@ -1071,7 +1122,7 @@ grant the others without it.
 request would use, or the protocol and handler of a protocol handler registration. Page-controlled
 when it comes from the page. Empty if none.
 
-Answer payload, present in every successful response whatever its `decision`:
+Answer payload, required in every successful response whatever its `decision`:
 
 ```mermaid
 packet-beta
@@ -1080,7 +1131,9 @@ packet-beta
 ```
 
 **scope (4 bytes)**: One NOW_BROWSER_SCOPE_* flag the user chose; it MUST be one the request
-offered. Ignored unless some answer is ALLOW.
+offered, and for an opaque origin it MUST be NOW_BROWSER_SCOPE_ONCE. Ignored unless some answer is
+ALLOW. Receivers keep flags they do not know rather than clearing them, so the server's check
+against what it offered sees them.
 
 **answers (variable)**: A NOW_BROWSER_LIST with one NOW_BROWSER_DECISION per requested permission,
 in request order. The message's `decision` summarizes them: ALLOW if any permission was allowed,
@@ -1130,8 +1183,8 @@ is not secure, so credentials would be sent in the clear.
 
 For a proxy, `origin` names the proxy.
 
-Answer payload when ALLOW: a NOW_VARSTR user name followed by a NOW_VARSTR password. Both are
-sensitive (see [Security Considerations](#security-considerations)).
+Answer payload, required when ALLOW: a NOW_VARSTR user name followed by a NOW_VARSTR password.
+Both are sensitive (see [Security Considerations](#security-considerations)).
 
 ### Confirmations
 
@@ -1186,8 +1239,8 @@ also offers audio ("Share tab audio").
 **message (variable)**: A NOW_VARSTR with the server's explanation in the negotiated language.
 
 Items arrive in [NOW_BROWSER_CHOOSER_ITEMS_MSG](#now_browser_chooser_items_msg) after the request.
-Answer payload when ALLOW: a NOW_BROWSER_LIST of the chosen item identifiers (4 bytes each), followed
-by one flags byte (0x01: share audio, for capture sources).
+Answer payload, required when ALLOW: a NOW_BROWSER_LIST of the chosen item identifiers (4 bytes
+each), followed by one flags byte (0x01: share audio, for capture sources).
 
 A capture-source chooser lists what the server's display offers. When a client wants its user to
 share the client's own screen instead, that is a function for an RDP channel, not for this chooser.
@@ -1198,8 +1251,8 @@ Kind 0x0009. A federated sign-in account chooser.
 
 Request payload: a NOW_BROWSER_ORIGIN for the identity provider, followed by a NOW_BROWSER_LIST of
 accounts, each a NOW_VARSTR identifier, NOW_VARSTR name, NOW_VARSTR email, NOW_BROWSER_IMAGE_REF
-picture, and a flags byte (0x01: returning user). Answer payload when ALLOW: the chosen account's
-NOW_VARSTR identifier.
+picture, and a flags byte (0x01: returning user). Answer payload, required when ALLOW: the chosen
+account's NOW_VARSTR identifier.
 
 ### App installation
 
@@ -1326,7 +1379,9 @@ packet-beta
 ### NOW_BROWSER_SITE_PERMISSION_SET_MSG
 
 Changes a stored permission. The server applies it unless policy fixes the setting, then reports
-the result in an unsolicited NOW_BROWSER_SITE_PERMISSIONS_RSP_MSG.
+the result in an unsolicited NOW_BROWSER_SITE_PERMISSIONS_RSP_MSG, which it sends even when it
+changed nothing, so the client always shows the setting the server kept. A change for an opaque or
+empty origin is malformed.
 
 ```mermaid
 packet-beta
@@ -1536,6 +1591,7 @@ client's native control.
 | 0x01 | [NOW_BROWSER_PICKER_REQ_MSG](#now_browser_picker_req_msg) | S→C |
 | 0x02 | [NOW_BROWSER_PICKER_RSP_MSG](#now_browser_picker_rsp_msg) | C→S |
 | 0x03 | [NOW_BROWSER_PICKER_CANCEL_MSG](#now_browser_picker_cancel_msg) | S→C |
+| 0x04 | [NOW_BROWSER_PICKER_FILES_MSG](#now_browser_picker_files_msg) | C→S |
 
 ### NOW_BROWSER_PICKER_REQ_MSG
 
@@ -1575,6 +1631,8 @@ attach pickers to elements; zero for file pickers.
 **origin (variable)**: The NOW_BROWSER_ORIGIN asking. File pickers show it, so the user knows who
 gets the files.
 
+**payload (variable)**: A NOW_VARBUF holding the kind's request payload.
+
 #### File requests
 
 ```mermaid
@@ -1610,7 +1668,13 @@ a NOW_VARSTR comma-separated list of media types and extensions such as `image/p
 
 The client lists what the user picked. For a folder, the entries are every file under the folder,
 each with its path relative to the folder's parent, as `webkitdirectory` uploads present them; the
-first entry's `relativePath` starts with the folder name.
+first entry's `relativePath` starts with the folder name. The client lists only files inside the
+picked folder: it does not follow a symbolic link, junction or other reparse point that leads out of
+it.
+
+When the entries do not fit in one message, the client sends the first ones in
+[NOW_BROWSER_PICKER_FILES_MSG](#now_browser_picker_files_msg) messages before the response, and the
+response's list holds the last ones; the answer is every entry, in the order sent.
 
 A NOW_BROWSER_LIST of NOW_BROWSER_PICKED_FILE:
 
@@ -1629,8 +1693,10 @@ packet-beta
 ```
 
 **delivery (1 byte)**: 0x01 stream: the server reads, and if granted writes, the file through the
-transfer stream `streamId`, which the client opened before answering. 0x02 drive: the file is
-`drivePath` on the MS-RDPEFS device `driveDeviceId`, which the server opens itself.
+transfer stream `streamId`, which the client opened before answering. A stream needs no open file
+behind it: the client MAY open the file at the first read and close it while idle, so a large folder
+holds no handle per file. 0x02 drive: the file is `drivePath` on the MS-RDPEFS device
+`driveDeviceId`, which the server opens itself.
 
 **flags (1 byte)**: 0x01 writable: the user granted write access.
 
@@ -1645,6 +1711,8 @@ transfer stream `streamId`, which the client opened before answering. 0x02 drive
 **name (variable)**: A NOW_VARSTR file name without folders.
 
 **relativePath (variable)**: A NOW_VARSTR path with `/` separators for folder picks; empty otherwise.
+Each of its segments is a file or folder name: it is not empty, `.` or `..`, and contains no `\`, so
+the path never leads outside the folder. The server rejects an answer whose path breaks this rule.
 
 **mediaType (variable)**: A NOW_VARSTR media type if the client knows it, otherwise empty.
 
@@ -1671,7 +1739,26 @@ packet-beta
 ```
 
 **decision (1 byte)**: ALLOW with the kind's answer payload when the user picked a value; DISMISS
-when the user cancelled, with no payload.
+when the user cancelled, with an empty payload.
+
+**payload (variable)**: A NOW_VARBUF holding the kind's answer payload.
+
+### NOW_BROWSER_PICKER_FILES_MSG
+
+Carries entries of a [file answer](#file-answers) that do not fit in the response. The server keeps
+them until the response arrives, and drops them if the picker is cancelled.
+
+```mermaid
+packet-beta
+  0-31: "msgSize"
+  32-39: "msgClass"
+  40-47: "msgType"
+  48-63: "msgFlags"
+  64-95: "pickerId"
+  96-127: "files (variable)"
+```
+
+**files (variable)**: A NOW_BROWSER_LIST of NOW_BROWSER_PICKED_FILE, the next entries of the answer.
 
 ### NOW_BROWSER_PICKER_CANCEL_MSG
 
@@ -1839,7 +1926,10 @@ packet-beta
   96-127: "bytes"
 ```
 
-**bytes (4 bytes)**: Additional bytes the owner may push.
+**bytes (4 bytes)**: Additional bytes the owner may push. The receiver keeps the credit it has
+granted and not yet received at or below 0xFFFFFFFF. A push beyond the remaining credit, or credit
+that would exceed that bound, is malformed, and the side that sees it closes the stream with
+NOW_BROWSER_TRANSFER_CLOSE_MSG carrying NOW_CODE_INVALID_REQUEST.
 
 ### NOW_BROWSER_TRANSFER_CLOSE_MSG
 
@@ -1878,7 +1968,8 @@ packet-beta
   160-191: "data (variable)"
 ```
 
-**imageId (4 bytes)**: A NOW_BROWSER_ID. Putting an existing identifier replaces the image.
+**imageId (4 bytes)**: A NOW_BROWSER_ID. Putting an image under an identifier already stored
+replaces that image, which stays the same object.
 
 **width (2 bytes)**, **height (2 bytes)**: The image size in pixels, at most 1024 each.
 
@@ -2119,8 +2210,12 @@ action.
 **url (variable)**: A NOW_VARSTR with the URL.
 
 The client asks its user before launching, naming the origin and the application, unless its user
-already chose to always allow that origin and scheme. It MUST refuse `javascript:`, `data:`,
-`file:`, `vbscript:` and schemes of the remote browser itself.
+already chose to always allow that origin and scheme. It refuses a URL whose scheme, lowercased,
+does not match `[a-z][a-z0-9+.-]*`. For kind 0x02 it opens only `http:` and `https:` URLs. For kind
+0x01 it MUST refuse `http:`, `https:`, `javascript:`, `data:`, `blob:`, `filesystem:`, `file:`,
+`vbscript:` and schemes of the remote browser itself, and SHOULD refuse schemes its operating system
+handlers make dangerous, such as `ms-msdt:`, `search-ms:` and `ms-appinstaller:` on Windows; an
+administrator-defined list of allowed schemes is the safer choice where the client supports one.
 
 ### NOW_BROWSER_OPEN_EXTERNAL_RSP_MSG
 
@@ -2193,6 +2288,8 @@ packet-beta
 ```
 
 **disposition (1 byte)**: As the Navigate command's value. The server applies its URL policy.
+
+The client sends only `http:` and `https:` URLs, and the server ignores any other.
 
 ## Media Messages
 
@@ -2412,7 +2509,7 @@ packet-beta
 
 | Flag | Meaning |
 |------|---------|
-| NOW_BROWSER_TEXT_FOCUSED<br>0x0001 | An editable element has focus. Clear when focus left; the other fields are then zero. |
+| NOW_BROWSER_TEXT_FOCUSED<br>0x0001 | An editable element has focus. Clear when focus left; the other fields are then zero and the strings empty. |
 | NOW_BROWSER_TEXT_MULTILINE<br>0x0002 | The element accepts line breaks. |
 | NOW_BROWSER_TEXT_SECRET<br>0x0004 | A password field: the client disables IME, prediction and learning. |
 | NOW_BROWSER_TEXT_NO_SPELLCHECK<br>0x0008 | The page turned off spell checking. |
@@ -2440,7 +2537,7 @@ while the same element keeps focus; 0 when no element has focus.
 element.
 
 **selectionStart (4 bytes)**, **selectionEnd (4 bytes)**: The selection in `surroundingText`, in
-UTF-16 code units, or 0 when `surroundingText` is empty.
+UTF-16 code units (see [Text Offsets](#text-offsets)), or 0 when `surroundingText` is empty.
 
 **surroundingText (variable)**: A NOW_VARSTR with up to 1 000 characters around the caret, sent only
 when NOW_BROWSER_CAP_TEXT_SURROUNDING was negotiated and never for secret fields; otherwise empty.
@@ -2469,7 +2566,8 @@ packet-beta
 
 **focusId (4 bytes)**: The `focusId` of the NOW_BROWSER_TEXT_STATE_MSG the composition is for.
 
-**cursor (4 bytes)**: The caret position in `text`, in UTF-16 code units.
+**cursor (4 bytes)**: The caret position in `text`, in UTF-16 code units (see
+[Text Offsets](#text-offsets)).
 
 **text (variable)**: A NOW_VARSTR with the composed text.
 
@@ -2539,8 +2637,16 @@ packet-beta
   160-167: "formKind"
   168-199: "focusedFieldId"
   200-231: "origin (variable)"
-  232-263: "fields (variable)"
+  232-263: "embedderOrigin (variable)"
+  264-295: "fields (variable)"
 ```
+
+**msgFlags (2 bytes)**:
+
+| Flag | Meaning |
+|------|---------|
+| NOW_BROWSER_CRED_EMBEDDED<br>0x0001 | The form is in an embedded frame; `embedderOrigin` is set. |
+| NOW_BROWSER_CRED_NOT_SECURE<br>0x0002 | The frame was not loaded over a secure connection, or the user bypassed a certificate error for it. |
 
 **formId (4 bytes)**: A NOW_BROWSER_ID for the form within its document.
 
@@ -2551,6 +2657,14 @@ packet-beta
 
 **origin (variable)**: The NOW_BROWSER_ORIGIN of the frame holding the form. Clients match stored
 credentials against it, never against a URL the page controls.
+
+**embedderOrigin (variable)**: The NOW_BROWSER_ORIGIN of the top-level page when
+NOW_BROWSER_CRED_EMBEDDED is set; otherwise both of its strings are empty.
+
+Clients apply the rules browsers apply to their own autofill: they SHOULD NOT suggest payment cards
+for a form in a frame of another origin than its top-level page, nor anything for a form flagged
+NOW_BROWSER_CRED_NOT_SECURE without warning their user, and they show `embedderOrigin` when they
+suggest for an embedded form.
 
 **fields (variable)**: A NOW_BROWSER_LIST of fields, each a field identifier (4 bytes), a field type
 (2 bytes) and a NOW_VARSTR label as the page shows it. Field types: 0x0001 user name, 0x0002 email,
@@ -2598,7 +2712,11 @@ packet-beta
 
 **fieldIds (variable)**: A NOW_BROWSER_LIST of the field identifiers to fill (4 bytes each).
 
-The client MAY ask its user to unlock the store or confirm before answering.
+The client answers only for a `credentialId` it suggested for this `formId` and `context`, and
+returns a value only for a field of that form's latest NOW_BROWSER_CRED_FORM_MSG whose type asks for
+that value: never a password into a field not typed as a password, nor a card number or security
+code into a field not typed as one. Other fields get no value. The client MAY ask its user to unlock
+the store or confirm before answering.
 
 ### NOW_BROWSER_CRED_FILL_RSP_MSG
 
@@ -2620,7 +2738,8 @@ The server fills the values only if the form's document is still the one in the 
 
 ### NOW_BROWSER_CRED_SAVE_REQ_MSG
 
-Offers to save credentials the user submitted in a form.
+Offers to save the user name and password the user submitted in a form. Addresses and payment cards
+are filled from the client's store but never saved through this channel.
 
 ```mermaid
 packet-beta
@@ -2671,12 +2790,17 @@ packet-beta
   48-63: "msgFlags"
   64-95: "requestId"
   96-159: "context"
-  160-191: "hostPort (variable)"
-  192-223: "authorities (variable)"
-  224-255: "algorithms (variable)"
+  160-191: "pageOrigin (variable)"
+  192-223: "hostPort (variable)"
+  224-255: "authorities (variable)"
+  256-287: "algorithms (variable)"
 ```
 
 **msgFlags (2 bytes)**: NOW_BROWSER_CERT_PROXY (0x0001) for a proxy's request.
+
+**pageOrigin (variable)**: The NOW_BROWSER_ORIGIN of the top-level page of the tab whose connection
+asks, so the client can show which site the certificate is for as well as which host; empty strings
+when no page asks, such as for a connection the browser made on its own.
 
 **hostPort (variable)**: A NOW_VARSTR `host:port` asking.
 
@@ -2733,8 +2857,12 @@ packet-beta
 **input (variable)**: A NOW_VARBUF with the data to sign as TLS defines it for the scheme; the
 client hashes it as the scheme requires.
 
-The client MAY ask its user for a PIN or consent, at most once per key and host per session unless
-its key store demands more.
+The client signs only with a key its user selected in a NOW_BROWSER_CERT_SELECT_RSP_MSG of this
+channel, and only with a scheme that answer listed. It cannot check that `input` is a TLS handshake
+(see [Security Considerations](#security-considerations)), so it limits how long a selection lasts:
+it MAY ask its user for a PIN or consent, at most once per key and host per session unless its key
+store or policy demands more, and it MAY refuse further signatures with a key after a number or a
+time of its choosing, answering NOW_CODE_ACCESS_DENIED, which makes the server select again.
 
 ### NOW_BROWSER_CERT_SIGN_RSP_MSG
 
@@ -2784,7 +2912,9 @@ Prompts, popups, pickers and every message pair named `*_REQ`/`*_RSP` follow one
 2. The answering side sends exactly one answer unless it first receives a cancel for the request.
    Every answer carries a NOW_STATUS except [NOW_BROWSER_POPUP_RSP_MSG](#now_browser_popup_rsp_msg),
    whose NOW_BROWSER_POPUP_CANCELLED flag stands for a failure as well as for the user closing the
-   popup.
+   popup. Address bar queries are the other exception: a query gets
+   [NOW_BROWSER_OMNIBOX_RESULT_MSG](#now_browser_omnibox_result_msg) messages without a status until
+   one carries NOW_BROWSER_OMNIBOX_FINAL, and a newer query ends it without one.
 3. The requester MAY cancel at any time before the answer: prompts and pickers with their class's
    cancel message, popups by hiding them, and every other request with
    [NOW_BROWSER_CANCEL_MSG](#now_browser_cancel_msg). After a cancel, the answering side sends
@@ -2829,8 +2959,11 @@ client discards everything else it held for the previous channel, including cach
 [NOW_BROWSER_RESYNC_MSG](#now_browser_resync_msg) does not start a new channel: every identifier
 stays valid and every outstanding request stays outstanding. The server resends the same state with
 the identifiers it already uses, including the requests the client has not answered, and the client
-replaces what it holds for those identifiers instead of adding to it. Both sides treat the image
-cache as empty after the message, so the server resends the images the state refers to.
+replaces what it holds for those identifiers instead of adding to it. The server answers the
+request with a NOW_BROWSER_RESYNC_MSG of its own and then resends. Messages the server sent before
+its NOW_BROWSER_RESYNC_MSG, which may arrive after the client asked, still apply to the client's
+state as usual. Both sides treat the image cache as empty from the server's NOW_BROWSER_RESYNC_MSG
+on, so the server resends the images the state refers to.
 
 # Security Considerations
 
@@ -2859,7 +2992,23 @@ signature inputs and outputs are sensitive. Implementations MUST NOT log them, S
 memory once used, and MUST send them only on a channel whose RDP connection is encrypted.
 
 **Keys stay on the client.** Client certificate private keys never cross the channel; only
-signatures do, and only for keys the user selected for the host asking.
+signatures do, and only with keys the user selected. The client cannot tell a TLS handshake from
+other data, and TLS 1.2 signs the handshake without a context string, so a compromised server can
+obtain signatures over data of its choice with a selected key until the client stops signing with
+it, as smart card redirection allows. Keeping the key on the client prevents its theft, not its use
+while selected. Clients bound that use (see
+[NOW_BROWSER_CERT_SIGN_REQ_MSG](#now_browser_cert_sign_req_msg)); deployments that cannot accept it
+do not negotiate NOW_BROWSER_CAP_CRED_CLIENT_CERT.
+
+**Origins that identify no site.** Opaque and empty origins never key stored choices or credentials
+(see [NOW_BROWSER_ORIGIN](#now_browser_origin)), because every sandboxed frame on the web shares
+them.
+
+**Files.** Stream delivery gives the server only the files its user picked. Drive delivery names
+paths on a drive redirected with MS-RDPEFS, through which the server can reach the whole redirected
+drive, not only the picked files; deployments isolating an untrusted browser SHOULD NOT negotiate
+NOW_BROWSER_CAP_PICKER_DELIVER_DRIVE. Picked folder entries never lead outside the folder (see
+[File answers](#file-answers)).
 
 **Untrusted data on the client.** Images are re-encoded by the server before they reach the client.
 Text, device names and realms are untrusted input; clients bound their lengths and render them
@@ -2867,7 +3016,8 @@ without interpretation.
 
 **Launching applications.** External URLs reach the client's applications, so the client asks its
 user unless the user chose otherwise for that origin and scheme, and refuses schemes that execute
-script or reach local files.
+script, reach local files or have dangerous handlers on its system (see
+[NOW_BROWSER_OPEN_EXTERNAL_REQ_MSG](#now_browser_open_external_req_msg)).
 
 **Abuse.** The server limits how often a page can prompt, notify or open pickers, as browsers do:
 one JavaScript dialog per tab at a time, prompt embargo after repeated dismissals, and user

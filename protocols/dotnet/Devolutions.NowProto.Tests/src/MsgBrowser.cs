@@ -111,9 +111,68 @@ namespace Devolutions.NowProto.Tests
         }
 
         [Fact]
+        public void CapsetNegotiationNeedsADeliveryForFilePickers()
+        {
+            // File open (0x4), folder (0x8), save (0x10) and write (0x4000), with stream delivery
+            // (0x1000) over transfer reads (0x1) only: nothing can be written, so save and write go.
+            var client = new NowMsgBrowserCapset("client")
+                .WithCapability(NowBrowserMessageClass.Picker, 0x501C)
+                .WithCapability(NowBrowserMessageClass.Transfer, 0x1);
+            Assert.Equal(0x100Cu, client.Negotiate(client).FlagsOf(NowBrowserMessageClass.Picker));
+
+            // Without transfer reads, stream delivery goes, and every picker needing a delivery with it.
+            client = client.WithCapability(NowBrowserMessageClass.Transfer, 0);
+            Assert.Equal(0u, client.Negotiate(client).FlagsOf(NowBrowserMessageClass.Picker));
+
+            // Drive delivery (0x2000) serves them all.
+            client = client.WithCapability(NowBrowserMessageClass.Picker, 0x601C);
+            Assert.Equal(0x601Cu, client.Negotiate(client).FlagsOf(NowBrowserMessageClass.Picker));
+        }
+
+        [Fact]
+        public void CapsetReplyCheckAcceptsTheNegotiatedReplyOnly()
+        {
+            var client = new NowMsgBrowserCapset("client")
+                .WithPromptCaps(NowBrowserPromptCaps.Permission | NowBrowserPromptCaps.JsDialog)
+                with
+            {
+                Languages = "fr",
+                HeartbeatInterval = 60,
+            };
+            var server = new NowMsgBrowserCapset("server").WithPromptCaps((NowBrowserPromptCaps)0x0FFF);
+            var reply = client.Negotiate(server);
+            client.CheckReply(reply);
+
+            NowMsgBrowserCapset[] invalid =
+            [
+                reply.WithPromptCaps(NowBrowserPromptCaps.HttpAuth),
+                reply with { Languages = "en" },
+                reply with { MaxMessageSize = NowBrowser.DefaultMaxMessageSize + 1 },
+                reply with { HeartbeatInterval = 61 },
+                reply with { HeartbeatInterval = null },
+                reply with { VersionMinor = 1 },
+                // Notification replies (0x4) without notifications.
+                reply with { Capabilities = [new NowBrowserCapability(NowBrowserMessageClass.Notification, 0x4)] },
+            ];
+            client = client.WithCapability(NowBrowserMessageClass.Notification, 0x4);
+            foreach (var invalidReply in invalid)
+            {
+                var exception = Assert.Throws<NowProtocolException>(() => client.CheckReply(invalidReply));
+                Assert.Equal(NowProtocolErrorCode.InvalidRequest, exception.NowProtocolError);
+            }
+        }
+
+        [Fact]
         public void CapsetRejectsAMessageSizeBelowTheMinimum()
         {
-            var encoded = Encode(new NowMsgBrowserCapset("") { MaxMessageSize = NowBrowser.MinMaxMessageSize - 1 });
+            var encodeException = Assert.Throws<NowEncodeException>(
+                () => Encode(new NowMsgBrowserCapset("") { MaxMessageSize = NowBrowser.MinMaxMessageSize - 1 })
+            );
+            Assert.Equal(NowEncodeException.ErrorKind.MaxMessageSizeTooSmall, encodeException.Kind);
+
+            // maxMessageSize is at offset 16, after the header and three fields.
+            var encoded = Encode(new NowMsgBrowserCapset(""));
+            BitConverter.TryWriteBytes(encoded.AsSpan(16, 4), NowBrowser.MinMaxMessageSize - 1);
 
             var exception = Assert.Throws<NowDecodeException>(
                 () => NowMessage.Read(new NowReadCursor(encoded)).Deserialize<NowMsgBrowserCapset>()
@@ -145,7 +204,22 @@ namespace Devolutions.NowProto.Tests
                     new NowBrowserCapability(NowBrowserMessageClass.Prompt, 2),
                 ],
             };
-            var encoded = Encode(msg);
+            var encodeException = Assert.Throws<NowEncodeException>(() => Encode(msg));
+            Assert.Equal(NowEncodeException.ErrorKind.DuplicateCapability, encodeException.Kind);
+
+            // The second capability's class byte is at offset 30.
+            var encoded = Encode(
+                msg with
+                {
+                    Capabilities =
+                    [
+                        new NowBrowserCapability(NowBrowserMessageClass.Prompt, 1),
+                        new NowBrowserCapability(NowBrowserMessageClass.Popup, 2),
+                    ],
+                }
+            );
+            Assert.Equal(NowBrowserMessageClass.Popup, encoded[30]);
+            encoded[30] = NowBrowserMessageClass.Prompt;
 
             var exception = Assert.Throws<NowDecodeException>(
                 () => NowMessage.Read(new NowReadCursor(encoded)).Deserialize<NowMsgBrowserCapset>()
@@ -180,10 +254,11 @@ namespace Devolutions.NowProto.Tests
 
             var encoded = new byte[]
             {
-                0x38, 0x00, 0x00, 0x00, 0x22, 0x01, 0x01, 0x00, 0x07, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+                0x39, 0x00, 0x00, 0x00, 0x22, 0x01, 0x01, 0x00, 0x07, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
                 0x02, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0B, 0x68, 0x74, 0x74, 0x70, 0x73,
                 0x3A, 0x2F, 0x2F, 0x61, 0x2E, 0x62, 0x00, 0x03, 0x61, 0x2E, 0x62, 0x00, 0x00, 0x00, 0x00, 0x00,
-                0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x01, 0x06, 0x00, 0x00, 0x00, 0x01, 0x63, 0x00, 0x00, 0x00
+                0x00, 0x00, 0x0E, 0x05, 0x00, 0x00, 0x00, 0x01, 0x06, 0x00, 0x00, 0x00, 0x01, 0x63, 0x00, 0x00,
+                0x00
             };
 
             var decoded = NowTest.MessageRoundtrip(msg, encoded);
@@ -213,9 +288,9 @@ namespace Devolutions.NowProto.Tests
 
             var requestEncoded = new byte[]
             {
-                0x27, 0x00, 0x00, 0x00, 0x22, 0x01, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x28, 0x00, 0x00, 0x00, 0x22, 0x01, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
                 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-                0x00, 0x00, 0x01, 0x74, 0x00, 0x05, 0x4E, 0x61, 0x6D, 0x65, 0x3F, 0x00, 0x01, 0x78, 0x00
+                0x00, 0x00, 0x01, 0x74, 0x00, 0x0A, 0x05, 0x4E, 0x61, 0x6D, 0x65, 0x3F, 0x00, 0x01, 0x78, 0x00
             };
 
             var decodedRequest = NowTest.MessageRoundtrip(request, requestEncoded);
@@ -226,8 +301,8 @@ namespace Devolutions.NowProto.Tests
 
             var responseEncoded = new byte[]
             {
-                0x14, 0x00, 0x00, 0x00, 0x22, 0x02, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x03, 0x41, 0x64, 0x61, 0x00
+                0x15, 0x00, 0x00, 0x00, 0x22, 0x02, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x05, 0x03, 0x41, 0x64, 0x61, 0x00
             };
 
             var decodedResponse = NowTest.MessageRoundtrip(response, responseEncoded);
@@ -250,8 +325,8 @@ namespace Devolutions.NowProto.Tests
 
             var encoded = new byte[]
             {
-                0x15, 0x00, 0x00, 0x00, 0x22, 0x02, 0x01, 0x00, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x01, 0x00, 0x00, 0x00, 0x01, 0x02
+                0x16, 0x00, 0x00, 0x00, 0x22, 0x02, 0x01, 0x00, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x06, 0x01, 0x00, 0x00, 0x00, 0x01, 0x02
             };
 
             var decoded = NowTest.MessageRoundtrip(response, encoded);
@@ -272,8 +347,8 @@ namespace Devolutions.NowProto.Tests
 
             var encoded = new byte[]
             {
-                0x0F, 0x00, 0x00, 0x00, 0x22, 0x02, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
-                0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+                0x10, 0x00, 0x00, 0x00, 0x22, 0x02, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
+                0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
             };
 
             var decoded = NowTest.MessageRoundtrip(response, encoded);
@@ -286,13 +361,139 @@ namespace Devolutions.NowProto.Tests
         }
 
         [Fact]
-        public void UnexpectedAnswerPayloadIsRejected()
+        public void ChooserAndAccountAnswers()
         {
-            // A JavaScript prompt that was denied carries no text.
-            var response = new NowMsgBrowserPromptRsp(3, NowBrowserDecision.Deny, new NowBrowserPromptAnswer.Text("Ada"));
+            var answer = new NowBrowserPromptAnswer.Chooser([0x10, 0x20], 0x01);
+            var response = new NowMsgBrowserPromptRsp(2, NowBrowserDecision.Allow, answer);
 
-            var exception = Assert.Throws<NowDecodeException>(() => response.Answer(NowBrowserPromptKind.JsPrompt));
-            Assert.Equal(NowDecodeException.ErrorKind.UnexpectedAnswerPayload, exception.Kind);
+            var encoded = new byte[]
+            {
+                0x1A, 0x00, 0x00, 0x00, 0x22, 0x02, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x0A, 0x02, 0x10, 0x00, 0x00, 0x00, 0x20, 0x00, 0x00,
+                0x00, 0x01
+            };
+
+            var decoded = NowTest.MessageRoundtrip(response, encoded);
+            var chooser = Assert.IsType<NowBrowserPromptAnswer.Chooser>(decoded.Answer(NowBrowserPromptKind.Chooser));
+            Assert.Equal([0x10u, 0x20u], chooser.Items);
+            Assert.Equal(0x01, chooser.Flags);
+
+            var account = new NowMsgBrowserPromptRsp(2, NowBrowserDecision.Allow, new NowBrowserPromptAnswer.Account("acct"));
+            Assert.Equal(new NowBrowserPromptAnswer.Account("acct"), account.Answer(NowBrowserPromptKind.Identity));
+
+            var empty = new NowMsgBrowserPromptRsp(2, NowBrowserDecision.Allow, NowBrowserPromptAnswer.None.Instance);
+            Assert.Throws<NowDecodeException>(() => empty.Answer(NowBrowserPromptKind.Chooser));
+            Assert.Throws<NowDecodeException>(() => empty.Answer(NowBrowserPromptKind.Identity));
+        }
+
+        [Fact]
+        public void AnswersSkipWhatTheyDoNotKnow()
+        {
+            // Bytes after the JavaScript prompt's text, as a newer minor version may append.
+            var payload = new byte[] { 0x01, (byte)'a', 0x00, 0xFF };
+
+            Assert.Equal(
+                new NowBrowserPromptAnswer.Text("a"),
+                NowBrowserPromptAnswer.Deserialize(NowBrowserPromptKind.JsPrompt, NowBrowserDecision.Allow, payload)
+            );
+            // A payload where the kind defines none.
+            Assert.Equal(
+                NowBrowserPromptAnswer.None.Instance,
+                NowBrowserPromptAnswer.Deserialize(NowBrowserPromptKind.JsPrompt, NowBrowserDecision.Deny, payload)
+            );
+            // A kind this library does not know keeps its payload.
+            var other = Assert.IsType<NowBrowserPromptAnswer.Other>(
+                NowBrowserPromptAnswer.Deserialize((NowBrowserPromptKind)0x0100, NowBrowserDecision.Allow, payload)
+            );
+            Assert.Equal(payload, other.Payload);
+        }
+
+        [Fact]
+        public void PermissionScopeKeepsUnknownFlags()
+        {
+            var response = new NowMsgBrowserPromptRsp(
+                1,
+                NowBrowserDecision.Allow,
+                new NowBrowserPromptAnswer.Permission((NowBrowserScope)0x8, [NowBrowserDecision.Allow])
+            );
+
+            var answer = Assert.IsType<NowBrowserPromptAnswer.Permission>(response.Answer(NowBrowserPromptKind.Permission));
+            Assert.Equal((NowBrowserScope)0x8, answer.Scope);
+        }
+
+        [Fact]
+        public void RequestPayloadIsLengthPrefixed()
+        {
+            // A newer minor version's field after the payload, and one appended inside it.
+            var request = new NowMsgBrowserPromptReq(
+                3,
+                new NowBrowserContext(),
+                NowBrowserOrigin.Empty,
+                "",
+                new NowBrowserPromptPayload.JsDialog(NowBrowserJsDialog.Alert, "m", "")
+            );
+            var encoded = Encode(request).ToList();
+            var payloadLengthAt = encoded.Count - 6;
+            Assert.Equal(5, encoded[payloadLengthAt]);
+            encoded[payloadLengthAt] = 6;
+            encoded.AddRange([0xEE, 0xFF]);
+            encoded[0] += 2;
+
+            var decoded = NowMessage.Read(new NowReadCursor(encoded.ToArray())).Deserialize<NowMsgBrowserPromptReq>();
+
+            Assert.Equal(request.Payload, decoded.Payload);
+        }
+
+        [Fact]
+        public void StringsWithANullCharacterAreRejected()
+        {
+            static NowMsgBrowserPromptReq Request(string title) => new(
+                3,
+                new NowBrowserContext(),
+                NowBrowserOrigin.Empty,
+                title,
+                new NowBrowserPromptPayload.Other(NowBrowserPromptKind.AppInstall, [])
+            );
+
+            var encodeException = Assert.Throws<NowEncodeException>(() => Encode(Request("a\0b")));
+            Assert.Equal(NowEncodeException.ErrorKind.StringContainsNull, encodeException.Kind);
+
+            var encoded = Encode(Request("a?b"));
+            var questionMark = Array.IndexOf(encoded, (byte)'?');
+
+            var interiorNull = (byte[])encoded.Clone();
+            interiorNull[questionMark] = 0;
+            var exception = Assert.Throws<NowDecodeException>(
+                () => NowMessage.Read(new NowReadCursor(interiorNull)).Deserialize<NowMsgBrowserPromptReq>()
+            );
+            Assert.Equal(NowDecodeException.ErrorKind.StringContainsNull, exception.Kind);
+
+            // The title's terminator follows "b".
+            var badTerminator = (byte[])encoded.Clone();
+            badTerminator[questionMark + 2] = (byte)'!';
+            exception = Assert.Throws<NowDecodeException>(
+                () => NowMessage.Read(new NowReadCursor(badTerminator)).Deserialize<NowMsgBrowserPromptReq>()
+            );
+            Assert.Equal(NowDecodeException.ErrorKind.InvalidStringTerminator, exception.Kind);
+        }
+
+        [Fact]
+        public void OpaqueAndEmptyOriginsIdentifyNoSite()
+        {
+            Assert.True(new NowBrowserOrigin("https://a.b", "a.b").IdentifiesSite);
+            var opaque = new NowBrowserOrigin(NowBrowserOrigin.Opaque, "");
+            Assert.True(opaque.IsOpaque);
+            Assert.False(opaque.IdentifiesSite);
+            Assert.False(NowBrowserOrigin.Empty.IdentifiesSite);
+        }
+
+        [Fact]
+        public void FrameSizeCheckDoesNotWrap()
+        {
+            // A header announcing 0xFFFFFFF8 bytes, which would wrap to 0 when added to the header size.
+            var bytes = new byte[] { 0xF8, 0xFF, 0xFF, 0xFF, 0x22, 0x03, 0x00, 0x00 };
+
+            Assert.False(NowMessage.IsInputHasEnoughBytes(bytes));
         }
 
         [Fact]

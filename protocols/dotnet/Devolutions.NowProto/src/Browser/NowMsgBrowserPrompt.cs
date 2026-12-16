@@ -29,8 +29,8 @@ namespace Devolutions.NowProto.Browser
             var timeout = cursor.ReadUInt32Le();
             var origin = NowBrowserOrigin.Deserialize(cursor);
             var embedderOrigin = NowBrowserOrigin.Deserialize(cursor);
-            var title = cursor.ReadVarStr();
-            var payload = NowBrowserPromptPayload.Deserialize(kind, cursor);
+            var title = cursor.ReadBrowserStr();
+            var payload = NowBrowserPromptPayload.Deserialize(kind, cursor.ReadPayload());
 
             return new NowMsgBrowserPromptReq(requestId, context, origin, title, payload)
             {
@@ -45,7 +45,11 @@ namespace Devolutions.NowProto.Browser
         ushort INowSerialize.Flags => (ushort)Flags;
 
         uint INowSerialize.BodySize =>
-            FixedPartSize + Origin.Size + EmbedderOrigin.Size + NowVarStr.LengthOf(Title) + Payload.Size;
+            FixedPartSize
+            + Origin.Size
+            + EmbedderOrigin.Size
+            + NowVarStr.LengthOf(Title)
+            + NowBrowserWire.PayloadSize(Payload.Size);
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -56,7 +60,8 @@ namespace Devolutions.NowProto.Browser
             cursor.WriteUint32Le(Timeout);
             Origin.Serialize(cursor);
             EmbedderOrigin.Serialize(cursor);
-            cursor.WriteVarStr(Title);
+            cursor.WriteBrowserStr(Title);
+            cursor.WriteVarU32(Payload.Size);
             Payload.Serialize(cursor);
         }
 
@@ -129,7 +134,7 @@ namespace Devolutions.NowProto.Browser
             var requestId = cursor.ReadUInt32Le();
             var status = NowStatus.Deserialize(cursor);
             var decision = cursor.ReadDecision();
-            var payload = cursor.Remaining().ToArray();
+            var payload = cursor.ReadVarBuf().ToArray();
 
             return new NowMsgBrowserPromptRsp(requestId, status, decision, payload)
             {
@@ -141,7 +146,7 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => Suppress ? SuppressFlag : (ushort)0;
 
-        uint INowSerialize.BodySize => 4 + _status.Size + 1 + (uint)_payload.Length;
+        uint INowSerialize.BodySize => 4 + _status.Size + 1 + NowBrowserWire.PayloadSize((uint)_payload.Length);
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -149,7 +154,7 @@ namespace Devolutions.NowProto.Browser
             cursor.WriteUint32Le(RequestId);
             _status.Serialize(cursor);
             cursor.WriteByte((byte)Decision);
-            cursor.WriteBytes(_payload);
+            cursor.WriteVarBuf(_payload);
         }
 
         // -- impl --

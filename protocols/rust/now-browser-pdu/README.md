@@ -9,8 +9,9 @@ NOW-BROWSER shares NOW-PROTO's message header, variable-length encodings, status
 channel heartbeat and close messages, which this crate takes from `now-proto-pdu`.
 
 The crate implements the channel class (capabilities and resynchronization) and the prompt class
-(permission prompts, JavaScript dialogs, HTTP sign-in and confirmations). Messages of other classes
-decode as [`NowBrowserMessage::Unknown`], so a peer that sends them does not break the channel.
+(permission prompts, JavaScript dialogs, HTTP sign-in and confirmations, and the answers of chooser
+and identity account prompts). Messages of other classes decode as [`NowBrowserMessage::Unknown`],
+so a peer that sends them does not break the channel.
 
 - `#[no_std]` compatible. Requires `alloc`.
 - Messages own their data.

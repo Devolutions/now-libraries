@@ -46,7 +46,8 @@ impl NowBrowserContext {
 /// NOW-BROWSER: NOW_BROWSER_ORIGIN
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct NowBrowserOrigin {
-    /// The origin's ASCII serialization, such as `https://example.com`, for use as a key.
+    /// The origin's ASCII serialization, such as `https://example.com`, for use as a key; `null` for an
+    /// opaque origin, and empty where a field allows no origin.
     pub serialized: String,
     /// The text to show the user for the origin.
     pub display: String,
@@ -60,8 +61,23 @@ impl NowBrowserOrigin {
         }
     }
 
+    /// The serialization every opaque origin shares, such as a sandboxed frame's or a `data:` URL's.
+    pub const OPAQUE: &'static str = "null";
+
     pub fn is_empty(&self) -> bool {
         self.serialized.is_empty() && self.display.is_empty()
+    }
+
+    /// Whether this is an opaque origin. All opaque origins serialize alike, so one never keys a
+    /// stored choice or credential.
+    pub fn is_opaque(&self) -> bool {
+        self.serialized == Self::OPAQUE
+    }
+
+    /// Whether the origin identifies a site, so that choices and credentials may be stored for it:
+    /// it is neither empty nor opaque.
+    pub fn identifies_site(&self) -> bool {
+        !self.serialized.is_empty() && !self.is_opaque()
     }
 
     pub(crate) fn size(&self) -> usize {

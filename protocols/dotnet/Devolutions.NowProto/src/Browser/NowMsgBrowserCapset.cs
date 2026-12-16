@@ -49,8 +49,8 @@ namespace Devolutions.NowProto.Browser
                 capabilities.Add(new NowBrowserCapability(messageClass, classFlags));
             }
 
-            var languages = cursor.ReadVarStr();
-            var clientName = cursor.ReadVarStr();
+            var languages = cursor.ReadBrowserStr();
+            var clientName = cursor.ReadBrowserStr();
 
             return new NowMsgBrowserCapset(clientName)
             {
@@ -77,6 +77,17 @@ namespace Devolutions.NowProto.Browser
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
+            // The receiver closes the channel on either, so refuse to send them.
+            if (MaxMessageSize < NowBrowser.MinMaxMessageSize)
+            {
+                throw new NowEncodeException(NowEncodeException.ErrorKind.MaxMessageSizeTooSmall);
+            }
+
+            if (Capabilities.Select(capability => capability.MessageClass).Distinct().Count() != Capabilities.Count)
+            {
+                throw new NowEncodeException(NowEncodeException.ErrorKind.DuplicateCapability);
+            }
+
             cursor.EnsureEnoughBytes(FixedPartSize);
             cursor.WriteUint16Le(VersionMajor);
             cursor.WriteUint16Le(VersionMinor);
@@ -91,8 +102,8 @@ namespace Devolutions.NowProto.Browser
                 cursor.WriteUint32Le(capability.Flags);
             }
 
-            cursor.WriteVarStr(Languages);
-            cursor.WriteVarStr(ClientName);
+            cursor.WriteBrowserStr(Languages);
+            cursor.WriteBrowserStr(ClientName);
         }
 
         // -- impl --
@@ -214,27 +225,77 @@ namespace Devolutions.NowProto.Browser
         }
 
         /// <summary>
+        /// Checks the server's reply to this capset, sent by this client: the same major version, a
+        /// minor version, message size, image cache and heartbeat hint no larger than this capset's,
+        /// no flag this capset does not set, no flag whose prerequisites are missing, and no languages.
+        /// </summary>
+        /// <exception cref="NowProtocolException">
+        /// With <see cref="NowProtocolErrorCode.InvalidRequest"/>, the code the client then closes the
+        /// channel with.
+        /// </exception>
+        public void CheckReply(NowMsgBrowserCapset reply)
+        {
+            var heartbeatValid = (HeartbeatInterval, reply.HeartbeatInterval) switch
+            {
+                ({ } own, { } replied) => replied <= own,
+                ({ }, null) => false,
+                (null, _) => true,
+            };
+            var flagsValid = reply.Capabilities.All(capability => (capability.Flags & ~FlagsOf(capability.MessageClass)) == 0)
+                && reply.Capabilities.Select(capability => capability.MessageClass).Distinct().Count() == reply.Capabilities.Count;
+            var valid = reply.VersionMajor == VersionMajor
+                && reply.VersionMinor <= VersionMinor
+                && reply.MaxMessageSize <= MaxMessageSize
+                && reply.MaxMessageSize >= NowBrowser.MinMaxMessageSize
+                && reply.MaxImageCacheSize <= MaxImageCacheSize
+                && heartbeatValid
+                && flagsValid
+                && reply.MissingPrerequisite() == null
+                && reply.Languages.Length == 0;
+            if (!valid)
+            {
+                throw new NowProtocolException(NowProtocolErrorCode.InvalidRequest);
+            }
+        }
+
+        /// <summary>
         /// Clears the flags whose prerequisites are not set, until none is left.
         /// </summary>
         private NowMsgBrowserCapset WithoutMissingPrerequisites()
         {
             var capset = this;
-            while (true)
+            while (capset.MissingPrerequisite() is { } missing)
             {
-                var missing = CapabilityDependencies.FirstOrDefault(dependency =>
-                    (capset.FlagsOf(dependency.MessageClass) & dependency.Flag) != 0
-                    && dependency.Requires.Any(required => (capset.FlagsOf(required.MessageClass) & required.Flag) != required.Flag)
-                );
-                if (missing == null)
-                {
-                    return capset;
-                }
-
                 capset = capset.WithCapability(missing.MessageClass, capset.FlagsOf(missing.MessageClass) & ~missing.Flag);
             }
+
+            return capset;
         }
 
-        private sealed record CapabilityDependency(byte MessageClass, uint Flag, (byte MessageClass, uint Flag)[] Requires);
+        /// <summary>
+        /// A set flag whose prerequisites are not set.
+        /// </summary>
+        private CapabilityDependency? MissingPrerequisite()
+        {
+            return CapabilityDependencies.FirstOrDefault(dependency =>
+                (FlagsOf(dependency.MessageClass) & dependency.Flag) != 0
+                && !dependency.Requires.Any(allOf => allOf.All(required => (FlagsOf(required.MessageClass) & required.Flag) == required.Flag))
+            );
+        }
+
+        /// <summary>
+        /// A capability flag that only works with others. Requires lists alternatives, any of which is
+        /// enough; each lists flags that must all be set.
+        /// </summary>
+        private sealed record CapabilityDependency(byte MessageClass, uint Flag, (byte MessageClass, uint Flag)[][] Requires);
+
+        private static readonly (byte, uint) TransferRead = (NowBrowserMessageClass.Transfer, 0x0000_0001);
+        private static readonly (byte, uint) TransferWrite = (NowBrowserMessageClass.Transfer, 0x0000_0002);
+        private static readonly (byte, uint) TransferPush = (NowBrowserMessageClass.Transfer, 0x0000_0004);
+        private static readonly (byte, uint) PickerDeliverStream = (NowBrowserMessageClass.Picker, 0x0000_1000);
+        private static readonly (byte, uint) PickerDeliverDrive = (NowBrowserMessageClass.Picker, 0x0000_2000);
+        private static readonly (byte, uint) HandoffShare = (NowBrowserMessageClass.Handoff, 0x0000_0004);
+        private static readonly (byte, uint) NotificationShow = (NowBrowserMessageClass.Notification, 0x0000_0001);
 
         /// <summary>
         /// NOW-BROWSER: Capability Dependencies
@@ -242,18 +303,23 @@ namespace Devolutions.NowProto.Browser
         private static readonly CapabilityDependency[] CapabilityDependencies =
         [
             // NOW_BROWSER_CAP_DOWNLOAD_DELIVER needs NOW_BROWSER_CAP_TRANSFER_PUSH.
-            new(NowBrowserMessageClass.Download, 0x0000_0002, [(NowBrowserMessageClass.Transfer, 0x0000_0004)]),
+            new(NowBrowserMessageClass.Download, 0x0000_0002, [[TransferPush]]),
             // NOW_BROWSER_CAP_PICKER_DELIVER_STREAM needs NOW_BROWSER_CAP_TRANSFER_READ.
-            new(NowBrowserMessageClass.Picker, 0x0000_1000, [(NowBrowserMessageClass.Transfer, 0x0000_0001)]),
+            new(NowBrowserMessageClass.Picker, 0x0000_1000, [[TransferRead]]),
+            // NOW_BROWSER_CAP_PICKER_FILE_OPEN and NOW_BROWSER_CAP_PICKER_FOLDER need a delivery:
+            // NOW_BROWSER_CAP_PICKER_DELIVER_STREAM or NOW_BROWSER_CAP_PICKER_DELIVER_DRIVE.
+            new(NowBrowserMessageClass.Picker, 0x0000_0004, [[PickerDeliverStream], [PickerDeliverDrive]]),
+            new(NowBrowserMessageClass.Picker, 0x0000_0008, [[PickerDeliverStream], [PickerDeliverDrive]]),
+            // NOW_BROWSER_CAP_PICKER_FILE_SAVE and NOW_BROWSER_CAP_PICKER_WRITE need a writable delivery:
+            // NOW_BROWSER_CAP_PICKER_DELIVER_STREAM with NOW_BROWSER_CAP_TRANSFER_WRITE, or
+            // NOW_BROWSER_CAP_PICKER_DELIVER_DRIVE.
+            new(NowBrowserMessageClass.Picker, 0x0000_0010, [[PickerDeliverStream, TransferWrite], [PickerDeliverDrive]]),
+            new(NowBrowserMessageClass.Picker, 0x0000_4000, [[PickerDeliverStream, TransferWrite], [PickerDeliverDrive]]),
             // NOW_BROWSER_CAP_HANDOFF_SHARE_FILES needs NOW_BROWSER_CAP_HANDOFF_SHARE and NOW_BROWSER_CAP_TRANSFER_READ.
-            new(
-                NowBrowserMessageClass.Handoff,
-                0x0000_0008,
-                [(NowBrowserMessageClass.Handoff, 0x0000_0004), (NowBrowserMessageClass.Transfer, 0x0000_0001)]
-            ),
+            new(NowBrowserMessageClass.Handoff, 0x0000_0008, [[HandoffShare, TransferRead]]),
             // NOW_BROWSER_CAP_NOTIFICATION_ACTIONS and NOW_BROWSER_CAP_NOTIFICATION_REPLY need NOW_BROWSER_CAP_NOTIFICATION_SHOW.
-            new(NowBrowserMessageClass.Notification, 0x0000_0002, [(NowBrowserMessageClass.Notification, 0x0000_0001)]),
-            new(NowBrowserMessageClass.Notification, 0x0000_0004, [(NowBrowserMessageClass.Notification, 0x0000_0001)]),
+            new(NowBrowserMessageClass.Notification, 0x0000_0002, [[NotificationShow]]),
+            new(NowBrowserMessageClass.Notification, 0x0000_0004, [[NotificationShow]]),
         ];
 
         private const uint KnownPromptCaps = 0x0000_0FFF;
@@ -306,7 +372,9 @@ namespace Devolutions.NowProto.Browser
     }
 
     /// <summary>
-    /// Asks the server to resend the state the client renders.
+    /// From the client, asks the server to resend the state the client renders; from the server,
+    /// marks where that state starts, so the client clears its image cache there rather than when it
+    /// asked.
     ///
     /// NOW-BROWSER: NOW_BROWSER_RESYNC_MSG
     /// </summary>

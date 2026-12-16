@@ -40,8 +40,8 @@ namespace Devolutions.NowProto.Browser
                 {
                     cursor.WriteUint16Le((ushort)permission.Permission);
                     cursor.WriteUint16Le(permission.Optional ? (ushort)1 : (ushort)0);
-                    cursor.WriteVarStr(permission.Label);
-                    cursor.WriteVarStr(permission.Detail);
+                    cursor.WriteBrowserStr(permission.Label);
+                    cursor.WriteBrowserStr(permission.Detail);
                 }
             }
         }
@@ -65,8 +65,8 @@ namespace Devolutions.NowProto.Browser
 
             internal override void Serialize(NowWriteCursor cursor)
             {
-                cursor.WriteVarStr(Message);
-                cursor.WriteVarStr(DefaultValue);
+                cursor.WriteBrowserStr(Message);
+                cursor.WriteBrowserStr(DefaultValue);
             }
         }
 
@@ -83,8 +83,8 @@ namespace Devolutions.NowProto.Browser
             internal override void Serialize(NowWriteCursor cursor)
             {
                 cursor.WriteByte(Flags);
-                cursor.WriteVarStr(Realm);
-                cursor.WriteVarStr(Scheme);
+                cursor.WriteBrowserStr(Realm);
+                cursor.WriteBrowserStr(Scheme);
             }
         }
 
@@ -102,13 +102,13 @@ namespace Devolutions.NowProto.Browser
             {
                 cursor.WriteUint16Le(ConfirmationKind);
                 cursor.WriteUint32Le(Count);
-                cursor.WriteVarStr(Subject);
-                cursor.WriteVarStr(Message);
+                cursor.WriteBrowserStr(Subject);
+                cursor.WriteBrowserStr(Message);
             }
         }
 
         /// <summary>
-        /// A kind this library does not model, as encoded.
+        /// A kind this library does not model, as its payload encodes it.
         /// </summary>
         public sealed record Other(NowBrowserPromptKind OtherKind, byte[] Payload) : NowBrowserPromptPayload
         {
@@ -129,7 +129,7 @@ namespace Devolutions.NowProto.Browser
                 case NowBrowserPromptKind.Permission:
                     {
                         cursor.EnsureEnoughBytes(4);
-                        var scopes = (NowBrowserScope)(cursor.ReadUInt32Le() & 0x7);
+                        var scopes = (NowBrowserScope)cursor.ReadUInt32Le();
                         var count = cursor.ReadCount();
                         var permissions = new List<NowBrowserPermissionRequest>();
                         for (var i = 0; i < count; i++)
@@ -137,8 +137,8 @@ namespace Devolutions.NowProto.Browser
                             cursor.EnsureEnoughBytes(4);
                             var permission = (NowBrowserPermission)cursor.ReadUInt16Le();
                             var optional = (cursor.ReadUInt16Le() & 0x0001) != 0;
-                            var label = cursor.ReadVarStr();
-                            var detail = cursor.ReadVarStr();
+                            var label = cursor.ReadBrowserStr();
+                            var detail = cursor.ReadBrowserStr();
                             permissions.Add(new NowBrowserPermissionRequest(permission, optional, label, detail));
                         }
 
@@ -156,15 +156,15 @@ namespace Devolutions.NowProto.Browser
                             NowBrowserPromptKind.JsPrompt => NowBrowserJsDialog.Prompt,
                             _ => NowBrowserJsDialog.LeavePage,
                         };
-                        var message = cursor.ReadVarStr();
-                        var defaultValue = cursor.ReadVarStr();
+                        var message = cursor.ReadBrowserStr();
+                        var defaultValue = cursor.ReadBrowserStr();
                         return new JsDialog(dialog, message, defaultValue);
                     }
                 case NowBrowserPromptKind.HttpAuth:
                     {
                         var flags = cursor.ReadByte();
-                        var realm = cursor.ReadVarStr();
-                        var scheme = cursor.ReadVarStr();
+                        var realm = cursor.ReadBrowserStr();
+                        var scheme = cursor.ReadBrowserStr();
                         return new HttpAuth(flags, realm, scheme);
                     }
                 case NowBrowserPromptKind.Confirmation:
@@ -172,8 +172,8 @@ namespace Devolutions.NowProto.Browser
                         cursor.EnsureEnoughBytes(6);
                         var confirmation = cursor.ReadUInt16Le();
                         var count = cursor.ReadUInt32Le();
-                        var subject = cursor.ReadVarStr();
-                        var message = cursor.ReadVarStr();
+                        var subject = cursor.ReadBrowserStr();
+                        var message = cursor.ReadBrowserStr();
                         return new Confirmation(confirmation, count, subject, message);
                     }
                 default:
@@ -237,7 +237,7 @@ namespace Devolutions.NowProto.Browser
 
             internal override void Serialize(NowWriteCursor cursor)
             {
-                cursor.WriteVarStr(Value);
+                cursor.WriteBrowserStr(Value);
             }
         }
 
@@ -250,8 +250,8 @@ namespace Devolutions.NowProto.Browser
 
             internal override void Serialize(NowWriteCursor cursor)
             {
-                cursor.WriteVarStr(Username);
-                cursor.WriteVarStr(Password);
+                cursor.WriteBrowserStr(Username);
+                cursor.WriteBrowserStr(Password);
             }
 
             public override string ToString()
@@ -261,9 +261,57 @@ namespace Devolutions.NowProto.Browser
         }
 
         /// <summary>
-        /// Decodes the answer to a prompt of the given kind from a successful response's payload. A
-        /// payload the kind requires for the decision must be present: every permission answer has
-        /// one, and so does an allowed JavaScript prompt or HTTP sign-in.
+        /// The items chosen in a chooser. Flags: 0x01 share audio, for capture sources.
+        /// </summary>
+        public sealed record Chooser(IReadOnlyList<uint> Items, byte Flags) : NowBrowserPromptAnswer
+        {
+            internal override uint Size => NowVarU32.LengthOf((uint)Items.Count) + (uint)Items.Count * 4 + 1;
+
+            internal override void Serialize(NowWriteCursor cursor)
+            {
+                cursor.WriteVarU32((uint)Items.Count);
+                foreach (var item in Items)
+                {
+                    cursor.WriteUint32Le(item);
+                }
+
+                cursor.WriteByte(Flags);
+            }
+        }
+
+        /// <summary>
+        /// The identifier of the account chosen in an identity account chooser.
+        /// </summary>
+        public sealed record Account(string AccountId) : NowBrowserPromptAnswer
+        {
+            internal override uint Size => NowVarStr.LengthOf(AccountId);
+
+            internal override void Serialize(NowWriteCursor cursor)
+            {
+                cursor.WriteBrowserStr(AccountId);
+            }
+        }
+
+        /// <summary>
+        /// The answer to a prompt of a kind this library does not know, as its payload encodes it.
+        /// </summary>
+        public sealed record Other(byte[] Payload) : NowBrowserPromptAnswer
+        {
+            internal override uint Size => (uint)Payload.Length;
+
+            internal override void Serialize(NowWriteCursor cursor)
+            {
+                cursor.WriteBytes(Payload);
+            }
+        }
+
+        /// <summary>
+        /// Decodes the answer to a prompt of the given kind from a successful response's payload.
+        ///
+        /// A payload the kind requires for the decision must be present: every permission answer has
+        /// one, and so does an allowed JavaScript prompt, HTTP sign-in, chooser or identity account
+        /// prompt. Bytes after the fields the kind defines are ignored, as is a payload where the
+        /// kind defines none. A kind this library does not know gives its payload as <see cref="Other"/>.
         /// </summary>
         public static NowBrowserPromptAnswer Deserialize(
             NowBrowserPromptKind kind,
@@ -271,11 +319,14 @@ namespace Devolutions.NowProto.Browser
             ArraySegment<byte> payload
         )
         {
+            var required = kind == NowBrowserPromptKind.Permission
+                || (decision == NowBrowserDecision.Allow
+                    && kind is NowBrowserPromptKind.JsPrompt
+                        or NowBrowserPromptKind.HttpAuth
+                        or NowBrowserPromptKind.Chooser
+                        or NowBrowserPromptKind.Identity);
             if (payload.Count == 0)
             {
-                var required = kind == NowBrowserPromptKind.Permission
-                    || (decision == NowBrowserDecision.Allow
-                        && kind is (NowBrowserPromptKind.JsPrompt or NowBrowserPromptKind.HttpAuth));
                 if (required)
                 {
                     throw new NowDecodeException(NowDecodeException.ErrorKind.MissingAnswerPayload);
@@ -289,7 +340,7 @@ namespace Devolutions.NowProto.Browser
             if (kind == NowBrowserPromptKind.Permission)
             {
                 cursor.EnsureEnoughBytes(4);
-                var scope = (NowBrowserScope)(cursor.ReadUInt32Le() & 0x7);
+                var scope = (NowBrowserScope)cursor.ReadUInt32Le();
                 var count = cursor.ReadCount();
                 var answers = new List<NowBrowserDecision>();
                 for (var i = 0; i < count; i++)
@@ -300,19 +351,42 @@ namespace Devolutions.NowProto.Browser
                 return new Permission(scope, answers);
             }
 
-            if (kind == NowBrowserPromptKind.JsPrompt && decision == NowBrowserDecision.Allow)
+            if (!required)
             {
-                return new Text(cursor.ReadVarStr());
+                var known = kind is >= NowBrowserPromptKind.Permission and <= NowBrowserPromptKind.AppInstall;
+                return known ? None.Instance : new Other(payload.ToArray());
             }
 
-            if (kind == NowBrowserPromptKind.HttpAuth && decision == NowBrowserDecision.Allow)
+            switch (kind)
             {
-                var username = cursor.ReadVarStr();
-                var password = cursor.ReadVarStr();
-                return new Credentials(username, password);
-            }
+                case NowBrowserPromptKind.JsPrompt:
+                    return new Text(cursor.ReadBrowserStr());
+                case NowBrowserPromptKind.HttpAuth:
+                    {
+                        var username = cursor.ReadBrowserStr();
+                        var password = cursor.ReadBrowserStr();
+                        return new Credentials(username, password);
+                    }
+                case NowBrowserPromptKind.Chooser:
+                    {
+                        var count = cursor.ReadCount();
+                        // In 64 bits, so that a large count does not wrap to a small size.
+                        if ((ulong)count * 4 + 1 > (ulong)cursor.Remaining().Length)
+                        {
+                            throw new NowDecodeException(NowDecodeException.ErrorKind.NotEnoughBytes);
+                        }
 
-            throw new NowDecodeException(NowDecodeException.ErrorKind.UnexpectedAnswerPayload);
+                        var items = new List<uint>();
+                        for (var i = 0; i < count; i++)
+                        {
+                            items.Add(cursor.ReadUInt32Le());
+                        }
+
+                        return new Chooser(items, cursor.ReadByte());
+                    }
+                default:
+                    return new Account(cursor.ReadBrowserStr());
+            }
         }
     }
 }

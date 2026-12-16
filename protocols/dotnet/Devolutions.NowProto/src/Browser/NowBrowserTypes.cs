@@ -31,28 +31,46 @@ namespace Devolutions.NowProto.Browser
 
     /// <summary>
     /// A web origin as the server computed it: its ASCII serialization, such as
-    /// "https://example.com", for use as a key, and the text to show the user for it.
+    /// "https://example.com", for use as a key ("null" for an opaque origin, empty where a field
+    /// allows no origin), and the text to show the user for it.
     ///
     /// NOW-BROWSER: NOW_BROWSER_ORIGIN
     /// </summary>
     public sealed record NowBrowserOrigin(string Serialized, string Display)
     {
+        /// <summary>
+        /// The serialization every opaque origin shares, such as a sandboxed frame's or a data: URL's.
+        /// </summary>
+        public const string Opaque = "null";
+
         public static NowBrowserOrigin Empty { get; } = new("", "");
 
         public bool IsEmpty => Serialized.Length == 0 && Display.Length == 0;
+
+        /// <summary>
+        /// Whether this is an opaque origin. All opaque origins serialize alike, so one never keys a
+        /// stored choice or credential.
+        /// </summary>
+        public bool IsOpaque => Serialized == Opaque;
+
+        /// <summary>
+        /// Whether the origin identifies a site, so that choices and credentials may be stored for
+        /// it: it is neither empty nor opaque.
+        /// </summary>
+        public bool IdentifiesSite => Serialized.Length != 0 && !IsOpaque;
 
         internal uint Size => NowVarStr.LengthOf(Serialized) + NowVarStr.LengthOf(Display);
 
         internal void Serialize(NowWriteCursor cursor)
         {
-            cursor.WriteVarStr(Serialized);
-            cursor.WriteVarStr(Display);
+            cursor.WriteBrowserStr(Serialized);
+            cursor.WriteBrowserStr(Display);
         }
 
         internal static NowBrowserOrigin Deserialize(NowReadCursor cursor)
         {
-            var serialized = cursor.ReadVarStr();
-            var display = cursor.ReadVarStr();
+            var serialized = cursor.ReadBrowserStr();
+            var display = cursor.ReadBrowserStr();
             return new NowBrowserOrigin(serialized, display);
         }
     }
@@ -138,7 +156,8 @@ namespace Devolutions.NowProto.Browser
     }
 
     /// <summary>
-    /// How long a permission answer lasts.
+    /// How long a permission answer lasts. Decoding keeps unknown flags, so the server's check
+    /// against the scopes it offered sees them.
     /// </summary>
     [Flags]
     public enum NowBrowserScope : uint
@@ -175,6 +194,18 @@ namespace Devolutions.NowProto.Browser
         KeyboardLock = 0x0013,
         PointerLock = 0x0014,
         MotionSensors = 0x0015,
+        Nfc = 0x0016,
+        VirtualReality = 0x0017,
+        AugmentedReality = 0x0018,
+        HandTracking = 0x0019,
+        CapturedSurfaceControl = 0x001A,
+        LocalNetworkAccess = 0x001B,
+        PaymentHandler = 0x001C,
+        ProtocolHandler = 0x001D,
+        WebAppInstallation = 0x001E,
+        WebPrinting = 0x001F,
+        SmartCard = 0x0020,
+        FileViewing = 0x0021,
     }
 
     /// <summary>
@@ -206,10 +237,13 @@ namespace Devolutions.NowProto.Browser
     }
 
     /// <summary>
-    /// Why the server withdrew a prompt. Values this library does not know are kept.
+    /// Why a request was withdrawn. Values this library does not know are kept.
     /// </summary>
     public enum NowBrowserCancelReason : byte
     {
+        /// <summary>
+        /// Withdrawn by the requester: the page, or for a request the client made, the client or its user.
+        /// </summary>
         Withdrawn = 0,
         Navigation = 1,
         TabClosed = 2,
@@ -235,6 +269,48 @@ namespace Devolutions.NowProto.Browser
             }
 
             return count;
+        }
+
+        /// <summary>
+        /// Reads a NOW_VARSTR. NOW-BROWSER text never contains U+0000, so that a receiver handing it
+        /// to a C string API does not see it truncated.
+        /// </summary>
+        public static string ReadBrowserStr(this NowReadCursor cursor)
+        {
+            var value = cursor.ReadVarStr();
+            if (value.Contains('\0'))
+            {
+                throw new NowDecodeException(NowDecodeException.ErrorKind.StringContainsNull);
+            }
+
+            return value;
+        }
+
+        public static void WriteBrowserStr(this NowWriteCursor cursor, string value)
+        {
+            if (value.Contains('\0'))
+            {
+                throw new NowEncodeException(NowEncodeException.ErrorKind.StringContainsNull);
+            }
+
+            cursor.WriteVarStr(value);
+        }
+
+        /// <summary>
+        /// The encoded size of a payload of the given length, which travels as a NOW_VARBUF.
+        /// </summary>
+        public static uint PayloadSize(uint length)
+        {
+            return NowVarU32.LengthOf(length) + length;
+        }
+
+        /// <summary>
+        /// Reads a NOW_VARBUF payload as a cursor of its own. Its reader ignores the bytes after the
+        /// fields it knows, which a newer minor version may have appended.
+        /// </summary>
+        public static NowReadCursor ReadPayload(this NowReadCursor cursor)
+        {
+            return new NowReadCursor(cursor.ReadVarBuf());
         }
 
         public static NowBrowserDecision ReadDecision(this NowReadCursor cursor)

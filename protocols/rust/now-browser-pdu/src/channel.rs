@@ -147,22 +147,60 @@ impl NowBrowserCapsetMsg {
         Ok(reply.without_missing_prerequisites())
     }
 
+    /// Checks the server's reply to this capset, sent by this client: the same major version, a
+    /// minor version, message size, image cache and heartbeat hint no larger than this capset's, no
+    /// flag this capset does not set, no flag whose prerequisites are missing, and no languages.
+    ///
+    /// Fails with [`NowProtoError::InvalidRequest`], the code the client then closes the channel with.
+    pub fn check_reply(&self, reply: &Self) -> Result<(), NowProtoError> {
+        let heartbeat_ok = match (self.heartbeat_interval, reply.heartbeat_interval) {
+            (Some(own), Some(replied)) => replied <= own,
+            (Some(_), None) => false,
+            (None, _) => true,
+        };
+        let flags_ok = reply.capabilities.iter().all(|capability| {
+            capability.flags & !self.flags(capability.class) == 0
+                && reply
+                    .capabilities
+                    .iter()
+                    .filter(|other| other.class == capability.class)
+                    .count()
+                    == 1
+        });
+        let valid = reply.version_major == self.version_major
+            && reply.version_minor <= self.version_minor
+            && reply.max_message_size <= self.max_message_size
+            && reply.max_message_size >= MIN_MAX_MESSAGE_SIZE
+            && reply.max_image_cache_size <= self.max_image_cache_size
+            && heartbeat_ok
+            && flags_ok
+            && reply.missing_prerequisite().is_none()
+            && reply.languages.is_empty();
+        if valid {
+            Ok(())
+        } else {
+            Err(NowProtoError::InvalidRequest)
+        }
+    }
+
     /// Clears the flags whose prerequisites are not set, until none is left.
     fn without_missing_prerequisites(mut self) -> Self {
-        loop {
-            let missing = CAPABILITY_DEPENDENCIES.iter().find(|dependency| {
-                self.flags(dependency.class) & dependency.flag != 0
-                    && dependency
-                        .requires
-                        .iter()
-                        .any(|&(class, flag)| self.flags(class) & flag != flag)
-            });
-            let Some(dependency) = missing else {
-                return self;
-            };
+        while let Some(dependency) = self.missing_prerequisite() {
             let flags = self.flags(dependency.class) & !dependency.flag;
             self = self.with_capability(dependency.class, flags);
         }
+        self
+    }
+
+    /// A set flag whose prerequisites are not set.
+    fn missing_prerequisite(&self) -> Option<&'static CapabilityDependency> {
+        CAPABILITY_DEPENDENCIES.iter().find(|dependency| {
+            self.flags(dependency.class) & dependency.flag != 0
+                && !dependency
+                    .requires
+                    .iter()
+                    .any(|all_of| all_of.iter().all(|&(class, flag)| self.flags(class) & flag == flag))
+        })
     }
 }
 
@@ -170,8 +208,17 @@ impl NowBrowserCapsetMsg {
 struct CapabilityDependency {
     class: NowMessageClass,
     flag: u32,
-    requires: &'static [(NowMessageClass, u32)],
+    /// Alternatives, any of which is enough; each lists flags that must all be set.
+    requires: &'static [&'static [(NowMessageClass, u32)]],
 }
+
+const TRANSFER_READ: (NowMessageClass, u32) = (NowBrowserMessageClass::TRANSFER, 0x0000_0001);
+const TRANSFER_WRITE: (NowMessageClass, u32) = (NowBrowserMessageClass::TRANSFER, 0x0000_0002);
+const TRANSFER_PUSH: (NowMessageClass, u32) = (NowBrowserMessageClass::TRANSFER, 0x0000_0004);
+const PICKER_DELIVER_STREAM: (NowMessageClass, u32) = (NowBrowserMessageClass::PICKER, 0x0000_1000);
+const PICKER_DELIVER_DRIVE: (NowMessageClass, u32) = (NowBrowserMessageClass::PICKER, 0x0000_2000);
+const HANDOFF_SHARE: (NowMessageClass, u32) = (NowBrowserMessageClass::HANDOFF, 0x0000_0004);
+const NOTIFICATION_SHOW: (NowMessageClass, u32) = (NowBrowserMessageClass::NOTIFICATION, 0x0000_0001);
 
 /// NOW-BROWSER: Capability Dependencies
 const CAPABILITY_DEPENDENCIES: &[CapabilityDependency] = &[
@@ -179,35 +226,57 @@ const CAPABILITY_DEPENDENCIES: &[CapabilityDependency] = &[
     CapabilityDependency {
         class: NowBrowserMessageClass::DOWNLOAD,
         flag: 0x0000_0002,
-        requires: &[(NowBrowserMessageClass::TRANSFER, 0x0000_0004)],
+        requires: &[&[TRANSFER_PUSH]],
     },
     // NOW_BROWSER_CAP_PICKER_DELIVER_STREAM needs NOW_BROWSER_CAP_TRANSFER_READ.
     CapabilityDependency {
         class: NowBrowserMessageClass::PICKER,
-        flag: 0x0000_1000,
-        requires: &[(NowBrowserMessageClass::TRANSFER, 0x0000_0001)],
+        flag: PICKER_DELIVER_STREAM.1,
+        requires: &[&[TRANSFER_READ]],
+    },
+    // NOW_BROWSER_CAP_PICKER_FILE_OPEN and NOW_BROWSER_CAP_PICKER_FOLDER need a delivery:
+    // NOW_BROWSER_CAP_PICKER_DELIVER_STREAM or NOW_BROWSER_CAP_PICKER_DELIVER_DRIVE.
+    CapabilityDependency {
+        class: NowBrowserMessageClass::PICKER,
+        flag: 0x0000_0004,
+        requires: &[&[PICKER_DELIVER_STREAM], &[PICKER_DELIVER_DRIVE]],
+    },
+    CapabilityDependency {
+        class: NowBrowserMessageClass::PICKER,
+        flag: 0x0000_0008,
+        requires: &[&[PICKER_DELIVER_STREAM], &[PICKER_DELIVER_DRIVE]],
+    },
+    // NOW_BROWSER_CAP_PICKER_FILE_SAVE and NOW_BROWSER_CAP_PICKER_WRITE need a writable delivery:
+    // NOW_BROWSER_CAP_PICKER_DELIVER_STREAM with NOW_BROWSER_CAP_TRANSFER_WRITE, or
+    // NOW_BROWSER_CAP_PICKER_DELIVER_DRIVE.
+    CapabilityDependency {
+        class: NowBrowserMessageClass::PICKER,
+        flag: 0x0000_0010,
+        requires: &[&[PICKER_DELIVER_STREAM, TRANSFER_WRITE], &[PICKER_DELIVER_DRIVE]],
+    },
+    CapabilityDependency {
+        class: NowBrowserMessageClass::PICKER,
+        flag: 0x0000_4000,
+        requires: &[&[PICKER_DELIVER_STREAM, TRANSFER_WRITE], &[PICKER_DELIVER_DRIVE]],
     },
     // NOW_BROWSER_CAP_HANDOFF_SHARE_FILES needs NOW_BROWSER_CAP_HANDOFF_SHARE and
     // NOW_BROWSER_CAP_TRANSFER_READ.
     CapabilityDependency {
         class: NowBrowserMessageClass::HANDOFF,
         flag: 0x0000_0008,
-        requires: &[
-            (NowBrowserMessageClass::HANDOFF, 0x0000_0004),
-            (NowBrowserMessageClass::TRANSFER, 0x0000_0001),
-        ],
+        requires: &[&[HANDOFF_SHARE, TRANSFER_READ]],
     },
     // NOW_BROWSER_CAP_NOTIFICATION_ACTIONS and NOW_BROWSER_CAP_NOTIFICATION_REPLY need
     // NOW_BROWSER_CAP_NOTIFICATION_SHOW.
     CapabilityDependency {
         class: NowBrowserMessageClass::NOTIFICATION,
         flag: 0x0000_0002,
-        requires: &[(NowBrowserMessageClass::NOTIFICATION, 0x0000_0001)],
+        requires: &[&[NOTIFICATION_SHOW]],
     },
     CapabilityDependency {
         class: NowBrowserMessageClass::NOTIFICATION,
         flag: 0x0000_0004,
-        requires: &[(NowBrowserMessageClass::NOTIFICATION, 0x0000_0001)],
+        requires: &[&[NOTIFICATION_SHOW]],
     },
 ];
 
@@ -233,6 +302,18 @@ impl Body for NowBrowserCapsetMsg {
     }
 
     fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        // The receiver closes the channel on either, so refuse to send them.
+        if self.max_message_size < MIN_MAX_MESSAGE_SIZE {
+            return Err(invalid_field_err!("maxMessageSize", "below the minimum"));
+        }
+        if self.capabilities.iter().enumerate().any(|(index, capability)| {
+            self.capabilities
+                .iter()
+                .take(index)
+                .any(|earlier| earlier.class == capability.class)
+        }) {
+            return Err(invalid_field_err!("capabilities", "class listed twice"));
+        }
         ensure_size!(ctx: Self::NAME, in: dst, size: Self::FIXED_PART_SIZE);
         dst.write_u16(self.version_major);
         dst.write_u16(self.version_minor);
@@ -290,7 +371,8 @@ impl NowBrowserCapsetMsg {
     }
 }
 
-/// Asks the server to resend the state the client renders.
+/// From the client, asks the server to resend the state the client renders; from the server, marks
+/// where that state starts, so the client clears its image cache there rather than when it asked.
 ///
 /// NOW-BROWSER: NOW_BROWSER_RESYNC_MSG
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

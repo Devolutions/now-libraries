@@ -19,6 +19,9 @@ namespace Devolutions.NowProto.Exceptions
             VarU32OutOfRange,
             HeartbeatOutOfRange,
             InvalidApartmentState,
+            StringContainsNull,
+            MaxMessageSizeTooSmall,
+            DuplicateCapability,
         }
 
         private static string KindToMessage(ErrorKind kind)
@@ -29,6 +32,9 @@ namespace Devolutions.NowProto.Exceptions
                 ErrorKind.VarU32OutOfRange => "Failed to encode VarU32, value out of range.",
                 ErrorKind.HeartbeatOutOfRange => "Failed to encode heartbeat interval, value out of range.",
                 ErrorKind.InvalidApartmentState => "Invalid apartment state.",
+                ErrorKind.StringContainsNull => "The string contains U+0000.",
+                ErrorKind.MaxMessageSizeTooSmall => "The maximum message size is below the minimum.",
+                ErrorKind.DuplicateCapability => "A message class is listed twice in the capabilities.",
                 _ => throw new UnreachableException("Should not be constructed with invalid kind.")
             };
         }

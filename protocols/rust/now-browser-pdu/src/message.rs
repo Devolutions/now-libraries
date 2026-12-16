@@ -2,10 +2,11 @@
 
 use alloc::vec::Vec;
 
-use ironrdp_core::{ensure_size, Decode, DecodeResult, Encode, EncodeResult, IntoOwned as _, ReadCursor, WriteCursor};
+use ironrdp_core::{
+    ensure_size, invalid_field_err, Decode, DecodeResult, Encode, EncodeResult, IntoOwned as _, ReadCursor, WriteCursor,
+};
 use now_proto_pdu::{
-    NowChannelCloseMsg, NowChannelHeartbeatMsg, NowChannelMsgKind, NowHeader, NowMessageClass, NowStatus,
-    OwnedNowChannelCloseMsg,
+    NowChannelCloseMsg, NowChannelHeartbeatMsg, NowChannelMsgKind, NowHeader, NowMessageClass, OwnedNowChannelCloseMsg,
 };
 
 use crate::{
@@ -45,7 +46,8 @@ pub enum NowBrowserMessage {
     PromptReq(NowBrowserPromptReqMsg),
     PromptRsp(NowBrowserPromptRspMsg),
     PromptCancel(NowBrowserPromptCancelMsg),
-    /// A message this crate does not model, kept as encoded so a receiver can ignore it.
+    /// A message this crate does not model, kept as encoded so a receiver can ignore it. NOW-PROTO's
+    /// channel capset, which this channel forbids, is a decode error instead.
     Unknown {
         class: NowMessageClass,
         kind: u8,
@@ -57,22 +59,22 @@ pub enum NowBrowserMessage {
 impl NowBrowserMessage {
     const NAME: &'static str = "NOW_BROWSER_MSG";
 
-    fn decode_body(header: &NowHeader, body: &[u8]) -> DecodeResult<Self> {
+    /// Decodes the message `frame` holds, header included, whose header is `header` and body `body`.
+    fn decode_frame(header: &NowHeader, frame: &[u8], body: &[u8]) -> DecodeResult<Self> {
         let src = &mut ReadCursor::new(body);
         let message = match (header.class, header.kind) {
+            (NowMessageClass::CHANNEL, kind) if kind == NowChannelMsgKind::CAPSET.0 => {
+                return Err(invalid_field_err!(
+                    "msgType",
+                    "NOW_CHANNEL_CAPSET_MSG is not allowed on this channel"
+                ));
+            }
             (NowMessageClass::CHANNEL, kind) if kind == NowChannelMsgKind::HEARTBEAT.0 => {
                 Self::Heartbeat(NowChannelHeartbeatMsg::default())
             }
             (NowMessageClass::CHANNEL, kind) if kind == NowChannelMsgKind::CLOSE.0 => {
-                let status = NowStatus::decode(src)?.into_owned();
-                Self::Close(match status.to_result() {
-                    Ok(()) => NowChannelCloseMsg::default(),
-                    Err(error) => NowChannelCloseMsg::from_error(error).map_err(|_| {
-                        let error: ironrdp_core::DecodeError =
-                            ironrdp_core::invalid_field_err!("status", "close status message too long");
-                        error
-                    })?,
-                })
+                // NOW-PROTO's own decoder keeps the status exactly as sent.
+                Self::Close(NowChannelCloseMsg::decode(&mut ReadCursor::new(frame))?.into_owned())
             }
             (NowBrowserMessageClass::CHANNEL, NowBrowserChannelMsgKind::CAPSET) => {
                 Self::Capset(NowBrowserCapsetMsg::decode_body(header.flags, src)?)
@@ -119,8 +121,7 @@ impl Encode for NowBrowserMessage {
                 body,
             } => {
                 let header = NowHeader {
-                    size: u32::try_from(body.len())
-                        .map_err(|_| ironrdp_core::invalid_field_err!("msgSize", "message too large"))?,
+                    size: u32::try_from(body.len()).map_err(|_| invalid_field_err!("msgSize", "message too large"))?,
                     class: *class,
                     kind: *kind,
                     flags: *flags,
@@ -165,12 +166,16 @@ impl Encode for NowBrowserMessage {
 impl Decode<'_> for NowBrowserMessage {
     /// Decodes one message. Fields a newer minor version appends to a known message are skipped.
     fn decode(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        let frame = src.remaining();
         let header = NowHeader::decode(src)?;
-        let size = usize::try_from(header.size)
-            .map_err(|_| ironrdp_core::invalid_field_err!("msgSize", "message size does not fit"))?;
+        let size =
+            usize::try_from(header.size).map_err(|_| invalid_field_err!("msgSize", "message size does not fit"))?;
         ensure_size!(ctx: Self::NAME, in: src, size: size);
         let body = src.read_slice(size);
-        Self::decode_body(&header, body)
+        let frame = frame
+            .get(..NowHeader::FIXED_PART_SIZE.saturating_add(size))
+            .ok_or_else(|| invalid_field_err!("msgSize", "message size does not fit"))?;
+        Self::decode_frame(&header, frame, body)
     }
 }
 

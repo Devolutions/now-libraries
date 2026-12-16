@@ -1,6 +1,8 @@
 use expect_test::{expect, Expect};
 use now_browser_pdu::now_proto_pdu::ironrdp_core::{decode, encode_vec};
-use now_browser_pdu::now_proto_pdu::{NowChannelCloseMsg, NowChannelHeartbeatMsg, NowMessageClass, NowProtoError};
+use now_browser_pdu::now_proto_pdu::{
+    NowChannelCloseMsg, NowChannelHeartbeatMsg, NowMessageClass, NowProtoError, NowStatusError,
+};
 use now_browser_pdu::*;
 
 fn roundtrip(message: impl Into<NowBrowserMessage>, expected: Expect) -> NowBrowserMessage {
@@ -79,10 +81,83 @@ fn capset_negotiation_drops_capabilities_missing_their_prerequisites() {
 }
 
 #[test]
+fn capset_negotiation_needs_a_delivery_for_file_pickers() {
+    // File open (0x4), folder (0x8), save (0x10) and write (0x4000), with stream delivery (0x1000)
+    // over transfer reads (0x1) only: nothing can be written, so save and write go.
+    let client = NowBrowserCapsetMsg::new("client")
+        .with_capability(NowBrowserMessageClass::PICKER, 0x501C)
+        .with_capability(NowBrowserMessageClass::TRANSFER, 0x1);
+    let reply = client.negotiate(&client).unwrap();
+    assert_eq!(reply.flags(NowBrowserMessageClass::PICKER), 0x100C);
+
+    // Without transfer reads, stream delivery goes, and every picker needing a delivery with it.
+    let client = client.with_capability(NowBrowserMessageClass::TRANSFER, 0);
+    let reply = client.negotiate(&client).unwrap();
+    assert_eq!(reply.flags(NowBrowserMessageClass::PICKER), 0);
+
+    // Drive delivery (0x2000) serves them all.
+    let client = client.with_capability(NowBrowserMessageClass::PICKER, 0x601C);
+    let reply = client.negotiate(&client).unwrap();
+    assert_eq!(reply.flags(NowBrowserMessageClass::PICKER), 0x601C);
+}
+
+#[test]
+fn capset_reply_check_accepts_the_negotiated_reply_only() {
+    let mut client = NowBrowserCapsetMsg::new("client")
+        .with_prompt_caps(NowBrowserPromptCaps::PERMISSION | NowBrowserPromptCaps::JS_DIALOG)
+        .with_languages("fr");
+    client.heartbeat_interval = Some(60);
+    let server = NowBrowserCapsetMsg::new("server").with_prompt_caps(NowBrowserPromptCaps::all());
+    let reply = client.negotiate(&server).unwrap();
+    assert_eq!(client.check_reply(&reply), Ok(()));
+
+    let invalid = [
+        reply.clone().with_prompt_caps(NowBrowserPromptCaps::HTTP_AUTH),
+        reply.clone().with_languages("en"),
+        NowBrowserCapsetMsg {
+            max_message_size: DEFAULT_MAX_MESSAGE_SIZE + 1,
+            ..reply.clone()
+        },
+        NowBrowserCapsetMsg {
+            heartbeat_interval: Some(61),
+            ..reply.clone()
+        },
+        NowBrowserCapsetMsg {
+            heartbeat_interval: None,
+            ..reply.clone()
+        },
+        NowBrowserCapsetMsg {
+            version_minor: 1,
+            ..reply.clone()
+        },
+        // Notification replies (0x4) without notifications.
+        NowBrowserCapsetMsg {
+            capabilities: vec![NowBrowserCapability {
+                class: NowBrowserMessageClass::NOTIFICATION,
+                flags: 0x4,
+            }],
+            ..reply
+        },
+    ];
+    let client = client.with_capability(NowBrowserMessageClass::NOTIFICATION, 0x4);
+    for reply in &invalid {
+        assert_eq!(
+            client.check_reply(reply),
+            Err(NowProtoError::InvalidRequest),
+            "{reply:?}"
+        );
+    }
+}
+
+#[test]
 fn capset_rejects_a_message_size_below_the_minimum() {
     let mut capset = NowBrowserCapsetMsg::new("");
     capset.max_message_size = MIN_MAX_MESSAGE_SIZE - 1;
-    let encoded = encode_vec(&NowBrowserMessage::from(capset)).unwrap();
+    assert!(encode_vec(&NowBrowserMessage::from(capset)).is_err());
+
+    // maxMessageSize is at offset 16, after the header and three fields.
+    let mut encoded = encode_vec(&NowBrowserMessage::from(NowBrowserCapsetMsg::new(""))).unwrap();
+    encoded[16..20].copy_from_slice(&(MIN_MAX_MESSAGE_SIZE - 1).to_le_bytes());
     assert!(decode::<NowBrowserMessage>(&encoded).is_err());
 }
 
@@ -99,8 +174,25 @@ fn capset_rejects_a_class_listed_twice() {
             flags: 2,
         },
     ];
-    let encoded = encode_vec(&NowBrowserMessage::from(capset)).unwrap();
+    assert!(encode_vec(&NowBrowserMessage::from(capset.clone())).is_err());
+
+    // The second capability's class byte is at offset 30.
+    capset.capabilities[1].class = NowBrowserMessageClass::POPUP;
+    let mut encoded = encode_vec(&NowBrowserMessage::from(capset)).unwrap();
+    assert_eq!(encoded[30], NowBrowserMessageClass::POPUP.0);
+    encoded[30] = NowBrowserMessageClass::PROMPT.0;
     assert!(decode::<NowBrowserMessage>(&encoded).is_err());
+}
+
+#[test]
+fn now_proto_capset_is_rejected() {
+    let bytes = [0x00, 0x00, 0x00, 0x00, 0x10, 0x01, 0x00, 0x00];
+    assert!(decode::<NowBrowserMessage>(&bytes).is_err());
+}
+
+#[test]
+fn resync_roundtrip() {
+    roundtrip(NowBrowserResyncMsg, expect!["[00, 00, 00, 00, 20, 02, 00, 00]"]);
 }
 
 #[test]
@@ -126,7 +218,7 @@ fn permission_prompt_roundtrip() {
     .with_flags(NowBrowserPromptFlags::USER_GESTURE);
     let decoded = roundtrip(
         request,
-        expect!["[38, 00, 00, 00, 22, 01, 01, 00, 07, 00, 00, 00, 01, 00, 00, 00, 02, 00, 00, 00, 01, 00, 00, 00, 00, 00, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00, 00, 00, 00, 00, 00, 00, 05, 00, 00, 00, 01, 06, 00, 00, 00, 01, 63, 00, 00, 00]"],
+        expect!["[39, 00, 00, 00, 22, 01, 01, 00, 07, 00, 00, 00, 01, 00, 00, 00, 02, 00, 00, 00, 01, 00, 00, 00, 00, 00, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00, 00, 00, 00, 00, 00, 00, 0E, 05, 00, 00, 00, 01, 06, 00, 00, 00, 01, 63, 00, 00, 00]"],
     );
     let NowBrowserMessage::PromptReq(request) = decoded else {
         panic!("expected a prompt request")
@@ -149,7 +241,7 @@ fn js_prompt_answer_roundtrip() {
     );
     let NowBrowserMessage::PromptReq(request) = roundtrip(
         request,
-        expect!["[27, 00, 00, 00, 22, 01, 00, 00, 03, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 04, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 01, 74, 00, 05, 4E, 61, 6D, 65, 3F, 00, 01, 78, 00]"],
+        expect!["[28, 00, 00, 00, 22, 01, 00, 00, 03, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 04, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 01, 74, 00, 0A, 05, 4E, 61, 6D, 65, 3F, 00, 01, 78, 00]"],
     ) else {
         panic!("expected a prompt request")
     };
@@ -157,7 +249,7 @@ fn js_prompt_answer_roundtrip() {
     let response = NowBrowserPromptRspMsg::new(3, NowBrowserDecision::Allow, &answer).unwrap();
     let NowBrowserMessage::PromptRsp(response) = roundtrip(
         response,
-        expect!["[14, 00, 00, 00, 22, 02, 00, 00, 03, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 01, 03, 41, 64, 61, 00]"],
+        expect!["[15, 00, 00, 00, 22, 02, 00, 00, 03, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 01, 05, 03, 41, 64, 61, 00]"],
     ) else {
         panic!("expected a prompt response")
     };
@@ -175,7 +267,7 @@ fn permission_answer_roundtrip() {
         .with_suppress(true);
     let NowBrowserMessage::PromptRsp(response) = roundtrip(
         response,
-        expect!["[15, 00, 00, 00, 22, 02, 01, 00, 09, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 02, 01, 00, 00, 00, 01, 02]"],
+        expect!["[16, 00, 00, 00, 22, 02, 01, 00, 09, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 02, 06, 01, 00, 00, 00, 01, 02]"],
     ) else {
         panic!("expected a prompt response")
     };
@@ -203,11 +295,148 @@ fn allowed_answers_missing_their_payload_are_rejected() {
 }
 
 #[test]
+fn chooser_and_account_answers_roundtrip() {
+    let answer = NowBrowserPromptAnswer::Chooser {
+        items: vec![0x10, 0x20],
+        flags: 0x01,
+    };
+    let response = NowBrowserPromptRspMsg::new(2, NowBrowserDecision::Allow, &answer).unwrap();
+    let NowBrowserMessage::PromptRsp(response) = roundtrip(response, expect!["[1A, 00, 00, 00, 22, 02, 00, 00, 02, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 01, 0A, 02, 10, 00, 00, 00, 20, 00, 00, 00, 01]"]) else {
+        panic!("expected a prompt response")
+    };
+    assert_eq!(response.answer(NowBrowserPromptKind::CHOOSER).unwrap(), answer);
+
+    let answer = NowBrowserPromptAnswer::Account("acct".to_owned());
+    let response = NowBrowserPromptRspMsg::new(2, NowBrowserDecision::Allow, &answer).unwrap();
+    assert_eq!(response.answer(NowBrowserPromptKind::IDENTITY).unwrap(), answer);
+
+    let empty = NowBrowserPromptRspMsg::new(2, NowBrowserDecision::Allow, &NowBrowserPromptAnswer::None).unwrap();
+    assert!(empty.answer(NowBrowserPromptKind::CHOOSER).is_err());
+    assert!(empty.answer(NowBrowserPromptKind::IDENTITY).is_err());
+}
+
+#[test]
+fn answers_skip_what_they_do_not_know() {
+    // Bytes after the JavaScript prompt's text, as a newer minor version may append.
+    let payload = [0x01, b'a', 0x00, 0xFF];
+    assert_eq!(
+        NowBrowserPromptAnswer::decode(NowBrowserPromptKind::JS_PROMPT, NowBrowserDecision::Allow, &payload).unwrap(),
+        NowBrowserPromptAnswer::Text("a".to_owned())
+    );
+    // A payload where the kind defines none.
+    assert_eq!(
+        NowBrowserPromptAnswer::decode(NowBrowserPromptKind::JS_PROMPT, NowBrowserDecision::Deny, &payload).unwrap(),
+        NowBrowserPromptAnswer::None
+    );
+    // A kind this crate does not know keeps its payload.
+    assert_eq!(
+        NowBrowserPromptAnswer::decode(NowBrowserPromptKind(0x0100), NowBrowserDecision::Allow, &payload).unwrap(),
+        NowBrowserPromptAnswer::Other(payload.to_vec())
+    );
+}
+
+#[test]
+fn permission_scope_keeps_unknown_flags() {
+    let scope = NowBrowserScope::from_bits_retain(0x8);
+    let answer = NowBrowserPromptAnswer::Permission {
+        scope,
+        answers: vec![NowBrowserDecision::Allow],
+    };
+    let response = NowBrowserPromptRspMsg::new(1, NowBrowserDecision::Allow, &answer).unwrap();
+    assert_eq!(response.answer(NowBrowserPromptKind::PERMISSION).unwrap(), answer);
+}
+
+#[test]
+fn request_payload_is_length_prefixed() {
+    // A newer minor version's field after the payload, and one appended inside it.
+    let request = NowBrowserPromptReqMsg::new(
+        3,
+        NowBrowserContext::default(),
+        NowBrowserOrigin::default(),
+        "",
+        NowBrowserPromptPayload::JsDialog {
+            dialog: NowBrowserJsDialog::Alert,
+            message: "m".to_owned(),
+            default_value: String::new(),
+        },
+    );
+    let mut encoded = encode_vec(&NowBrowserMessage::from(request.clone())).unwrap();
+    let payload_len_at = encoded.len() - 6;
+    assert_eq!(encoded[payload_len_at], 5);
+    encoded[payload_len_at] = 6;
+    encoded.extend_from_slice(&[0xEE, 0xFF]);
+    encoded[0] += 2;
+    let decoded: NowBrowserMessage = decode(&encoded).unwrap();
+    assert_eq!(decoded, NowBrowserMessage::PromptReq(request));
+}
+
+#[test]
+fn strings_with_a_null_character_are_rejected() {
+    let request = NowBrowserPromptReqMsg::new(
+        3,
+        NowBrowserContext::default(),
+        NowBrowserOrigin::default(),
+        "a\0b",
+        NowBrowserPromptPayload::Other {
+            kind: NowBrowserPromptKind::APP_INSTALL,
+            payload: Vec::new(),
+        },
+    );
+    assert!(encode_vec(&NowBrowserMessage::from(request)).is_err());
+
+    let request = NowBrowserPromptReqMsg::new(
+        3,
+        NowBrowserContext::default(),
+        NowBrowserOrigin::default(),
+        "a?b",
+        NowBrowserPromptPayload::Other {
+            kind: NowBrowserPromptKind::APP_INSTALL,
+            payload: Vec::new(),
+        },
+    );
+    let encoded = encode_vec(&NowBrowserMessage::from(request)).unwrap();
+    let question_mark = encoded.iter().position(|&byte| byte == b'?').unwrap();
+
+    let mut interior_null = encoded.clone();
+    interior_null[question_mark] = 0;
+    assert!(decode::<NowBrowserMessage>(&interior_null).is_err());
+
+    // The title's terminator follows "b".
+    let mut bad_terminator = encoded;
+    bad_terminator[question_mark + 2] = b'!';
+    assert!(decode::<NowBrowserMessage>(&bad_terminator).is_err());
+}
+
+#[test]
+fn opaque_and_empty_origins_identify_no_site() {
+    assert!(NowBrowserOrigin::new("https://a.b", "a.b").identifies_site());
+    let opaque = NowBrowserOrigin::new(NowBrowserOrigin::OPAQUE, "");
+    assert!(opaque.is_opaque());
+    assert!(!opaque.identifies_site());
+    assert!(!NowBrowserOrigin::default().identifies_site());
+}
+
+#[test]
+fn close_keeps_its_status_message() {
+    let error = NowStatusError::new_proto(NowProtoError::InvalidRequest)
+        .with_message("bad")
+        .unwrap();
+    let close = NowChannelCloseMsg::from_error(error.clone()).unwrap();
+    let NowBrowserMessage::Close(close) = roundtrip(
+        close,
+        expect!["[0D, 00, 00, 00, 10, 03, 00, 00, 03, 00, 01, 00, 02, 00, 00, 00, 03, 62, 61, 64, 00]"],
+    ) else {
+        panic!("expected a close")
+    };
+    assert_eq!(close.to_result(), Err(error));
+}
+
+#[test]
 fn error_response_reads_as_dismissed() {
     let response = NowBrowserPromptRspMsg::from_error(4, NowProtoError::NotImplemented);
     let decoded = roundtrip(
         response,
-        expect!["[0F, 00, 00, 00, 22, 02, 00, 00, 04, 00, 00, 00, 01, 00, 01, 00, 07, 00, 00, 00, 00, 00, 00]"],
+        expect!["[10, 00, 00, 00, 22, 02, 00, 00, 04, 00, 00, 00, 01, 00, 01, 00, 07, 00, 00, 00, 00, 00, 00, 00]"],
     );
     let NowBrowserMessage::PromptRsp(response) = decoded else {
         panic!("expected a prompt response")
