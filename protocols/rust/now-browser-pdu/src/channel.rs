@@ -192,7 +192,10 @@ impl NowBrowserCapsetMsg {
             ensure_size!(ctx: "NOW_BROWSER_CAPABILITY", in: src, size: NowBrowserCapability::SIZE);
             let class = NowMessageClass(src.read_u8());
             let flags = src.read_u32();
-            if capabilities.iter().any(|capability: &NowBrowserCapability| capability.class == class) {
+            if capabilities
+                .iter()
+                .any(|capability: &NowBrowserCapability| capability.class == class)
+            {
                 return Err(invalid_field_err!("capabilities", "class listed twice"));
             }
             capabilities.push(NowBrowserCapability { class, flags });

@@ -42,8 +42,14 @@ fn capset_negotiation_keeps_shared_capabilities() {
 fn capset_rejects_a_class_listed_twice() {
     let mut capset = NowBrowserCapsetMsg::new("");
     capset.capabilities = vec![
-        NowBrowserCapability { class: NowBrowserMessageClass::PROMPT, flags: 1 },
-        NowBrowserCapability { class: NowBrowserMessageClass::PROMPT, flags: 2 },
+        NowBrowserCapability {
+            class: NowBrowserMessageClass::PROMPT,
+            flags: 1,
+        },
+        NowBrowserCapability {
+            class: NowBrowserMessageClass::PROMPT,
+            flags: 2,
+        },
     ];
     let encoded = encode_vec(&NowBrowserMessage::from(capset)).unwrap();
     assert!(decode::<NowBrowserMessage>(&encoded).is_err());
@@ -53,7 +59,10 @@ fn capset_rejects_a_class_listed_twice() {
 fn permission_prompt_roundtrip() {
     let request = NowBrowserPromptReqMsg::new(
         7,
-        NowBrowserContext { tab_id: 1, document_id: 2 },
+        NowBrowserContext {
+            tab_id: 1,
+            document_id: 2,
+        },
         NowBrowserOrigin::new("https://a.b", "a.b"),
         "",
         NowBrowserPromptPayload::Permission {
@@ -149,7 +158,10 @@ fn cancel_and_reused_channel_messages_roundtrip() {
         },
         expect!["[05, 00, 00, 00, 22, 03, 00, 00, 05, 00, 00, 00, 01]"],
     );
-    roundtrip(NowChannelHeartbeatMsg::default(), expect!["[00, 00, 00, 00, 10, 02, 00, 00]"]);
+    roundtrip(
+        NowChannelHeartbeatMsg::default(),
+        expect!["[00, 00, 00, 00, 10, 02, 00, 00]"],
+    );
     roundtrip(
         NowChannelCloseMsg::from_error(NowProtoError::ProtocolVersion).unwrap(),
         expect!["[0A, 00, 00, 00, 10, 03, 00, 00, 01, 00, 01, 00, 08, 00, 00, 00, 00, 00]"],

@@ -155,7 +155,10 @@ pub enum NowBrowserPromptPayload {
         message: String,
     },
     /// A kind this crate does not model, as encoded.
-    Other { kind: NowBrowserPromptKind, payload: Vec<u8> },
+    Other {
+        kind: NowBrowserPromptKind,
+        payload: Vec<u8>,
+    },
 }
 
 impl NowBrowserPromptPayload {
@@ -182,10 +185,12 @@ impl NowBrowserPromptPayload {
             Self::JsDialog {
                 message, default_value, ..
             } => str_size(message).saturating_add(str_size(default_value)),
-            Self::HttpAuth { realm, scheme, .. } => 1usize.saturating_add(str_size(realm)).saturating_add(str_size(scheme)),
-            Self::Confirmation { subject, message, .. } => {
-                6usize.saturating_add(str_size(subject)).saturating_add(str_size(message))
+            Self::HttpAuth { realm, scheme, .. } => {
+                1usize.saturating_add(str_size(realm)).saturating_add(str_size(scheme))
             }
+            Self::Confirmation { subject, message, .. } => 6usize
+                .saturating_add(str_size(subject))
+                .saturating_add(str_size(message)),
             Self::Other { payload, .. } => payload.len(),
         }
     }
@@ -411,7 +416,10 @@ pub enum NowBrowserPromptAnswer {
     /// The text entered in a JavaScript prompt.
     Text(String),
     /// HTTP sign-in credentials. Sensitive.
-    Credentials { username: String, password: String },
+    Credentials {
+        username: String,
+        password: String,
+    },
 }
 
 impl NowBrowserPromptAnswer {
