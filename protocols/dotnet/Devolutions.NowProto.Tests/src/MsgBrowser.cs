@@ -914,5 +914,150 @@ namespace Devolutions.NowProto.Tests
             Assert.Equal(all, reply.DownloadCaps);
             client.CheckReply(reply);
         }
+
+        private static readonly NowBrowserContext SampleTabContext = new(3, 7);
+
+        [Fact]
+        public void TabIndicators()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_INDICATORS_MSG
+            // context tab 3, document 7; inUse camera 0x1 | microphone 0x2 | captured by another page
+            // 0x100; origin "https://a.b", displayed "a.b".
+            var msg = new NowMsgBrowserTabIndicators(
+                SampleTabContext,
+                NowBrowserIndicators.Camera | NowBrowserIndicators.Microphone | NowBrowserIndicators.Captured,
+                new NowBrowserOrigin("https://a.b", "a.b")
+            );
+
+            var encoded = new byte[]
+            {
+                0x1E, 0x00, 0x00, 0x00, 0x21, 0x04, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00,
+                0x03, 0x01, 0x00, 0x00, 0x0B, 0x68, 0x74, 0x74, 0x70, 0x73, 0x3A, 0x2F, 0x2F, 0x61, 0x2E, 0x62,
+                0x00, 0x03, 0x61, 0x2E, 0x62, 0x00
+            };
+
+            Assert.Equal(msg, NowTest.MessageRoundtrip(msg, encoded));
+        }
+
+        [Fact]
+        public void TabIndicatorsDefineNineResources()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_INDICATORS_MSG
+            var all = Enum.GetValues<NowBrowserIndicators>().Aggregate(0u, (bits, flag) => bits | (uint)flag);
+            Assert.Equal(0x1FFu, all);
+            Assert.Equal(0x4u, (uint)NowBrowserIndicators.ScreenCapture);
+            Assert.Equal(0x10u, (uint)NowBrowserIndicators.Device);
+            Assert.Equal(0x40u, (uint)NowBrowserIndicators.KeyboardLock);
+        }
+
+        [Fact]
+        public void TabFullscreen()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_FULLSCREEN_MSG
+            // msgFlags ENTERED 0x0001 | KEYBOARD_LOCK 0x0002; context tab 3, document 7; origin.
+            var msg = new NowMsgBrowserTabFullscreen(
+                SampleTabContext,
+                NowBrowserFullscreenFlags.Entered | NowBrowserFullscreenFlags.KeyboardLock,
+                new NowBrowserOrigin("https://a.b", "a.b")
+            );
+
+            var encoded = new byte[]
+            {
+                0x1A, 0x00, 0x00, 0x00, 0x21, 0x05, 0x03, 0x00, 0x03, 0x00, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00,
+                0x0B, 0x68, 0x74, 0x74, 0x70, 0x73, 0x3A, 0x2F, 0x2F, 0x61, 0x2E, 0x62, 0x00, 0x03, 0x61, 0x2E,
+                0x62, 0x00
+            };
+
+            Assert.Equal(msg, NowTest.MessageRoundtrip(msg, encoded));
+        }
+
+        [Fact]
+        public void TabFullscreenExitClearsEntered()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_FULLSCREEN_MSG
+            // ENTERED is clear on exit: msgFlags 0; an empty origin is two empty NOW_VARSTRs.
+            var msg = new NowMsgBrowserTabFullscreen(SampleTabContext, NowBrowserFullscreenFlags.None, NowBrowserOrigin.Empty);
+
+            var encoded = new byte[]
+            {
+                0x0C, 0x00, 0x00, 0x00, 0x21, 0x05, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00,
+                0x00, 0x00, 0x00, 0x00
+            };
+
+            Assert.Equal(msg, NowTest.MessageRoundtrip(msg, encoded));
+        }
+
+        [Fact]
+        public void OmniboxQuery()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_OMNIBOX_QUERY_MSG
+            // requestId 0x80000002 (client-allocated), tabId 3, cursor 2, text "ab".
+            var msg = new NowMsgBrowserOmniboxQuery(0x8000_0002, 3, 2, "ab");
+
+            var encoded = new byte[]
+            {
+                0x10, 0x00, 0x00, 0x00, 0x21, 0x0A, 0x00, 0x00, 0x02, 0x00, 0x00, 0x80, 0x03, 0x00, 0x00, 0x00,
+                0x02, 0x00, 0x00, 0x00, 0x02, 0x61, 0x62, 0x00
+            };
+
+            Assert.Equal(msg, NowTest.MessageRoundtrip(msg, encoded));
+        }
+
+        private static NowMsgBrowserOmniboxResult SampleOmniboxResult() => new(
+            0x8000_0002,
+            ".b",
+            [new NowBrowserOmniboxSuggestion(NowBrowserOmniboxKind.Search, 9, "ab", "S", "ab")]
+        )
+        {
+            IsFinal = true,
+        };
+
+        [Fact]
+        public void OmniboxResult()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_OMNIBOX_RESULT_MSG
+            // msgFlags FINAL; requestId 0x80000002, inlineCompletion ".b", one suggestion: kind 3
+            // (search), icon 9, contents "ab", description "S", navigateText "ab".
+            var encoded = new byte[]
+            {
+                0x19, 0x00, 0x00, 0x00, 0x21, 0x0B, 0x01, 0x00, 0x02, 0x00, 0x00, 0x80, 0x02, 0x2E, 0x62, 0x00,
+                0x01, 0x03, 0x09, 0x00, 0x00, 0x00, 0x02, 0x61, 0x62, 0x00, 0x01, 0x53, 0x00, 0x02, 0x61, 0x62,
+                0x00
+            };
+
+            var decoded = NowTest.MessageRoundtrip(SampleOmniboxResult(), encoded);
+
+            Assert.True(decoded.IsFinal);
+            Assert.Equal(0x8000_0002u, decoded.RequestId);
+            Assert.Equal(".b", decoded.InlineCompletion);
+            Assert.Equal(SampleOmniboxResult().Suggestions, decoded.Suggestions);
+        }
+
+        [Fact]
+        public void OmniboxResultKeepsUnknownKinds()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_OMNIBOX_RESULT_MSG
+            // kind is at offset 17, after the header, requestId, inlineCompletion and the list count.
+            var encoded = Encode(SampleOmniboxResult());
+            Assert.Equal(3, encoded[17]);
+            encoded[17] = 0x42;
+
+            var decoded = NowMessage.Read(new NowReadCursor(encoded)).Deserialize<NowMsgBrowserOmniboxResult>();
+            Assert.Equal((NowBrowserOmniboxKind)0x42, decoded.Suggestions[0].Kind);
+        }
+
+        [Fact]
+        public void TruncatedOmniboxResultIsRejected()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_OMNIBOX_RESULT_MSG
+            // The list announces one suggestion; without its last byte it cannot be decoded.
+            var encoded = Encode(SampleOmniboxResult());
+            var truncated = encoded[..^1];
+            truncated[0] -= 1;
+
+            Assert.Throws<NowDecodeException>(
+                () => NowMessage.Read(new NowReadCursor(truncated)).Deserialize<NowMsgBrowserOmniboxResult>()
+            );
+        }
     }
 }

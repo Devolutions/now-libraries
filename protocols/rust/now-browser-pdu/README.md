@@ -10,9 +10,9 @@ channel heartbeat and close messages, which this crate takes from `now-proto-pdu
 
 The crate implements the channel class (capabilities and resynchronization), the prompt class
 (permission prompts, JavaScript dialogs, HTTP sign-in and confirmations, and the answers of chooser
-and identity account prompts), the tab class's states, commands, status text, find results and
-history, and the download class. Other messages decode as [`NowBrowserMessage::Unknown`], so a peer
-that sends them does not break the channel.
+and identity account prompts), the tab class (states, commands, indicators, fullscreen, status
+text, find results, history and address bar suggestions), and the download class. Other messages
+decode as [`NowBrowserMessage::Unknown`], so a peer that sends them does not break the channel.
 
 - `#[no_std]` compatible. Requires `alloc`.
 - Messages own their data.

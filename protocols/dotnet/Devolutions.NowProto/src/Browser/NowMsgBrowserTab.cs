@@ -333,6 +333,147 @@ namespace Devolutions.NowProto.Browser
     }
 
     /// <summary>
+    /// The resources a tab uses, which the client shows outside the page.
+    /// </summary>
+    [Flags]
+    public enum NowBrowserIndicators : uint
+    {
+        None = 0,
+        Camera = 0x0000_0001,
+        Microphone = 0x0000_0002,
+
+        /// <summary>
+        /// Screen, window or tab capture.
+        /// </summary>
+        ScreenCapture = 0x0000_0004,
+        Location = 0x0000_0008,
+
+        /// <summary>
+        /// A USB, HID, serial or Bluetooth device.
+        /// </summary>
+        Device = 0x0000_0010,
+        PointerLock = 0x0000_0020,
+        KeyboardLock = 0x0000_0040,
+        Midi = 0x0000_0080,
+
+        /// <summary>
+        /// The tab is being captured by another page.
+        /// </summary>
+        Captured = 0x0000_0100,
+    }
+
+    /// <summary>
+    /// Reports what a tab is using, so the client can show it outside the page where the page cannot
+    /// hide or imitate it. InUse None clears the tab's indicators; Origin is the origin using the
+    /// resources.
+    ///
+    /// NOW-BROWSER: NOW_BROWSER_TAB_INDICATORS_MSG
+    /// </summary>
+    public sealed record NowMsgBrowserTabIndicators(NowBrowserContext Context, NowBrowserIndicators InUse, NowBrowserOrigin Origin)
+        : INowSerialize, INowDeserialize<NowMsgBrowserTabIndicators>
+    {
+        // -- INowMessage --
+
+        public static byte TypeMessageClass => NowBrowserMessageClass.Tab;
+        public static byte TypeMessageKind => (byte)BrowserTabMessageKind.Indicators;
+
+        byte INowMessage.MessageClass => NowBrowserMessageClass.Tab;
+        byte INowMessage.MessageKind => (byte)BrowserTabMessageKind.Indicators;
+
+        // -- INowDeserialize --
+
+        static NowMsgBrowserTabIndicators INowDeserialize<NowMsgBrowserTabIndicators>.Deserialize(ushort flags, NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(FixedPartSize);
+            var context = NowBrowserContext.Deserialize(cursor);
+            var inUse = (NowBrowserIndicators)cursor.ReadUInt32Le();
+            var origin = NowBrowserOrigin.Deserialize(cursor);
+            return new NowMsgBrowserTabIndicators(context, inUse, origin);
+        }
+
+        // -- INowSerialize --
+
+        ushort INowSerialize.Flags => 0;
+        uint INowSerialize.BodySize => FixedPartSize + Origin.Size;
+
+        void INowSerialize.SerializeBody(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(FixedPartSize);
+            Context.Serialize(cursor);
+            cursor.WriteUint32Le((uint)InUse);
+            Origin.Serialize(cursor);
+        }
+
+        private const uint FixedPartSize = NowBrowserContext.Size + 4;
+    }
+
+    /// <summary>
+    /// The flags of a <see cref="NowMsgBrowserTabFullscreen"/>.
+    /// </summary>
+    [Flags]
+    public enum NowBrowserFullscreenFlags : ushort
+    {
+        None = 0,
+
+        /// <summary>
+        /// Set when the page enters fullscreen, clear when it leaves.
+        ///
+        /// NOW-BROWSER: NOW_BROWSER_FULLSCREEN_ENTERED
+        /// </summary>
+        Entered = 0x0001,
+
+        /// <summary>
+        /// The page also locked the keyboard, so the client's hint asks the user to press and hold
+        /// Escape.
+        ///
+        /// NOW-BROWSER: NOW_BROWSER_FULLSCREEN_KEYBOARD_LOCK
+        /// </summary>
+        KeyboardLock = 0x0002,
+    }
+
+    /// <summary>
+    /// Reports that a page entered or left fullscreen. On entry the client makes its window
+    /// fullscreen if it can and shows its own hint naming the origin and how to leave; the user
+    /// leaving fullscreen on the client sends the Exit fullscreen command. Origin is the origin that
+    /// requested fullscreen.
+    ///
+    /// NOW-BROWSER: NOW_BROWSER_TAB_FULLSCREEN_MSG
+    /// </summary>
+    public sealed record NowMsgBrowserTabFullscreen(NowBrowserContext Context, NowBrowserFullscreenFlags Flags, NowBrowserOrigin Origin)
+        : INowSerialize, INowDeserialize<NowMsgBrowserTabFullscreen>
+    {
+        // -- INowMessage --
+
+        public static byte TypeMessageClass => NowBrowserMessageClass.Tab;
+        public static byte TypeMessageKind => (byte)BrowserTabMessageKind.Fullscreen;
+
+        byte INowMessage.MessageClass => NowBrowserMessageClass.Tab;
+        byte INowMessage.MessageKind => (byte)BrowserTabMessageKind.Fullscreen;
+
+        // -- INowDeserialize --
+
+        static NowMsgBrowserTabFullscreen INowDeserialize<NowMsgBrowserTabFullscreen>.Deserialize(ushort flags, NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(NowBrowserContext.Size);
+            var context = NowBrowserContext.Deserialize(cursor);
+            var origin = NowBrowserOrigin.Deserialize(cursor);
+            return new NowMsgBrowserTabFullscreen(context, (NowBrowserFullscreenFlags)flags, origin);
+        }
+
+        // -- INowSerialize --
+
+        ushort INowSerialize.Flags => (ushort)Flags;
+        uint INowSerialize.BodySize => NowBrowserContext.Size + Origin.Size;
+
+        void INowSerialize.SerializeBody(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(NowBrowserContext.Size);
+            Context.Serialize(cursor);
+            Origin.Serialize(cursor);
+        }
+    }
+
+    /// <summary>
     /// Reports the status text, such as the target of a hovered link. Empty text hides it.
     ///
     /// NOW-BROWSER: NOW_BROWSER_TAB_STATUS_TEXT_MSG
@@ -636,5 +777,187 @@ namespace Devolutions.NowProto.Browser
         }
 
         private readonly NowStatus _status;
+    }
+
+    /// <summary>
+    /// Sent as the user types in a client-drawn address bar. A new query replaces the previous one:
+    /// the server sends nothing more for the earlier request, and the client ignores results for it
+    /// that crossed the new query. Cursor is the caret position in Text, in UTF-16 code units.
+    ///
+    /// NOW-BROWSER: NOW_BROWSER_OMNIBOX_QUERY_MSG
+    /// </summary>
+    public sealed record NowMsgBrowserOmniboxQuery(uint RequestId, uint TabId, uint Cursor, string Text)
+        : INowSerialize, INowDeserialize<NowMsgBrowserOmniboxQuery>
+    {
+        // -- INowMessage --
+
+        public static byte TypeMessageClass => NowBrowserMessageClass.Tab;
+        public static byte TypeMessageKind => (byte)BrowserTabMessageKind.OmniboxQuery;
+
+        byte INowMessage.MessageClass => NowBrowserMessageClass.Tab;
+        byte INowMessage.MessageKind => (byte)BrowserTabMessageKind.OmniboxQuery;
+
+        // -- INowDeserialize --
+
+        static NowMsgBrowserOmniboxQuery INowDeserialize<NowMsgBrowserOmniboxQuery>.Deserialize(ushort flags, NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(FixedPartSize);
+            var requestId = cursor.ReadUInt32Le();
+            var tabId = cursor.ReadUInt32Le();
+            var caret = cursor.ReadUInt32Le();
+            var text = cursor.ReadBrowserStr();
+            return new NowMsgBrowserOmniboxQuery(requestId, tabId, caret, text);
+        }
+
+        // -- INowSerialize --
+
+        ushort INowSerialize.Flags => 0;
+        uint INowSerialize.BodySize => FixedPartSize + NowVarStr.LengthOf(Text);
+
+        void INowSerialize.SerializeBody(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(FixedPartSize);
+            cursor.WriteUint32Le(RequestId);
+            cursor.WriteUint32Le(TabId);
+            cursor.WriteUint32Le(Cursor);
+            cursor.WriteBrowserStr(Text);
+        }
+
+        private const uint FixedPartSize = 12;
+    }
+
+    /// <summary>
+    /// What an address bar suggestion is. Values this library does not know are kept.
+    /// </summary>
+    public enum NowBrowserOmniboxKind : byte
+    {
+        Url = 0,
+        History = 1,
+        Bookmark = 2,
+        Search = 3,
+        OpenTab = 4,
+
+        /// <summary>
+        /// A browser command.
+        /// </summary>
+        Command = 5,
+    }
+
+    /// <summary>
+    /// One address bar suggestion: its kind, a NOW_BROWSER_IMAGE_REF for its icon (0 for none), the
+    /// contents and description to show, and the text the client sends in a Navigate command when
+    /// the user picks it.
+    /// </summary>
+    public sealed record NowBrowserOmniboxSuggestion(
+        NowBrowserOmniboxKind Kind,
+        uint Icon,
+        string Contents,
+        string Description,
+        string NavigateText
+    )
+    {
+        internal uint Size =>
+            FixedPartSize
+            + NowVarStr.LengthOf(Contents)
+            + NowVarStr.LengthOf(Description)
+            + NowVarStr.LengthOf(NavigateText);
+
+        internal void Serialize(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(FixedPartSize);
+            cursor.WriteByte((byte)Kind);
+            cursor.WriteUint32Le(Icon);
+            cursor.WriteBrowserStr(Contents);
+            cursor.WriteBrowserStr(Description);
+            cursor.WriteBrowserStr(NavigateText);
+        }
+
+        internal static NowBrowserOmniboxSuggestion Deserialize(NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(FixedPartSize);
+            var kind = (NowBrowserOmniboxKind)cursor.ReadByte();
+            var icon = cursor.ReadUInt32Le();
+            var contents = cursor.ReadBrowserStr();
+            var description = cursor.ReadBrowserStr();
+            var navigateText = cursor.ReadBrowserStr();
+            return new NowBrowserOmniboxSuggestion(kind, icon, contents, description, navigateText);
+        }
+
+        private const uint FixedPartSize = 5;
+    }
+
+    /// <summary>
+    /// Address bar suggestions for a <see cref="NowMsgBrowserOmniboxQuery"/>: text the client may
+    /// append after the typed text, selected, and the suggestions. Each result carries the complete
+    /// suggestion list and replaces the previous one; a query gets results until one is final, or
+    /// until a newer query replaces it.
+    ///
+    /// NOW-BROWSER: NOW_BROWSER_OMNIBOX_RESULT_MSG
+    /// </summary>
+    public sealed record NowMsgBrowserOmniboxResult(
+        uint RequestId,
+        string InlineCompletion,
+        IReadOnlyList<NowBrowserOmniboxSuggestion> Suggestions
+    ) : INowSerialize, INowDeserialize<NowMsgBrowserOmniboxResult>
+    {
+        /// <summary>
+        /// No more results follow for this request.
+        /// </summary>
+        public bool IsFinal { get; init; }
+
+        // -- INowMessage --
+
+        public static byte TypeMessageClass => NowBrowserMessageClass.Tab;
+        public static byte TypeMessageKind => (byte)BrowserTabMessageKind.OmniboxResult;
+
+        byte INowMessage.MessageClass => NowBrowserMessageClass.Tab;
+        byte INowMessage.MessageKind => (byte)BrowserTabMessageKind.OmniboxResult;
+
+        // -- INowDeserialize --
+
+        static NowMsgBrowserOmniboxResult INowDeserialize<NowMsgBrowserOmniboxResult>.Deserialize(ushort flags, NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(4);
+            var requestId = cursor.ReadUInt32Le();
+            var inlineCompletion = cursor.ReadBrowserStr();
+            var count = cursor.ReadCount();
+            var suggestions = new List<NowBrowserOmniboxSuggestion>();
+            for (var i = 0; i < count; i++)
+            {
+                suggestions.Add(NowBrowserOmniboxSuggestion.Deserialize(cursor));
+            }
+
+            return new NowMsgBrowserOmniboxResult(requestId, inlineCompletion, suggestions)
+            {
+                IsFinal = (flags & FinalFlag) != 0,
+            };
+        }
+
+        // -- INowSerialize --
+
+        ushort INowSerialize.Flags => IsFinal ? FinalFlag : (ushort)0;
+
+        uint INowSerialize.BodySize =>
+            4
+            + NowVarStr.LengthOf(InlineCompletion)
+            + NowVarU32.LengthOf((uint)Suggestions.Count)
+            + Suggestions.Aggregate(0u, (size, suggestion) => size + suggestion.Size);
+
+        void INowSerialize.SerializeBody(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(4);
+            cursor.WriteUint32Le(RequestId);
+            cursor.WriteBrowserStr(InlineCompletion);
+            cursor.WriteVarU32((uint)Suggestions.Count);
+            foreach (var suggestion in Suggestions)
+            {
+                suggestion.Serialize(cursor);
+            }
+        }
+
+        /// <summary>
+        /// NOW-BROWSER: NOW_BROWSER_OMNIBOX_FINAL
+        /// </summary>
+        private const ushort FinalFlag = 0x0001;
     }
 }

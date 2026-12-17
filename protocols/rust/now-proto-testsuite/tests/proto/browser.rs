@@ -808,3 +808,138 @@ fn capset_negotiation_delivers_downloads_only_with_transfer_push() {
     assert_eq!(reply.download_caps(), NowBrowserDownloadCaps::all());
     client.check_reply(&reply).unwrap();
 }
+
+fn tab_context() -> NowBrowserContext {
+    NowBrowserContext {
+        tab_id: 3,
+        document_id: 7,
+    }
+}
+
+#[test]
+fn tab_indicators_roundtrip() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_INDICATORS_MSG
+    // context tab 3, document 7; inUse camera 0x1 | microphone 0x2 | captured by another page 0x100;
+    // origin "https://a.b", displayed "a.b".
+    let decoded = roundtrip(
+        NowBrowserTabIndicatorsMsg::new(
+            tab_context(),
+            NowBrowserIndicators::CAMERA | NowBrowserIndicators::MICROPHONE | NowBrowserIndicators::CAPTURED,
+            NowBrowserOrigin::new("https://a.b", "a.b"),
+        ),
+        expect!["[1E, 00, 00, 00, 21, 04, 00, 00, 03, 00, 00, 00, 07, 00, 00, 00, 03, 01, 00, 00, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00]"],
+    );
+    let NowBrowserMessage::TabIndicators(indicators) = decoded else {
+        panic!("expected tab indicators")
+    };
+    assert!(indicators.in_use.contains(NowBrowserIndicators::CAPTURED));
+}
+
+#[test]
+fn tab_indicators_define_nine_resources() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_INDICATORS_MSG
+    // Camera 0x1 through "captured by another page" 0x100.
+    assert_eq!(NowBrowserIndicators::all().bits(), 0x1FF);
+    assert_eq!(NowBrowserIndicators::SCREEN_CAPTURE.bits(), 0x4);
+    assert_eq!(NowBrowserIndicators::LOCATION.bits(), 0x8);
+    assert_eq!(NowBrowserIndicators::DEVICE.bits(), 0x10);
+    assert_eq!(NowBrowserIndicators::POINTER_LOCK.bits(), 0x20);
+    assert_eq!(NowBrowserIndicators::KEYBOARD_LOCK.bits(), 0x40);
+    assert_eq!(NowBrowserIndicators::MIDI.bits(), 0x80);
+}
+
+#[test]
+fn tab_fullscreen_roundtrip() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_FULLSCREEN_MSG
+    // msgFlags ENTERED 0x0001 | KEYBOARD_LOCK 0x0002; context tab 3, document 7; origin.
+    let decoded = roundtrip(
+        NowBrowserTabFullscreenMsg::new(
+            tab_context(),
+            NowBrowserFullscreenFlags::ENTERED | NowBrowserFullscreenFlags::KEYBOARD_LOCK,
+            NowBrowserOrigin::new("https://a.b", "a.b"),
+        ),
+        expect!["[1A, 00, 00, 00, 21, 05, 03, 00, 03, 00, 00, 00, 07, 00, 00, 00, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00]"],
+    );
+    let NowBrowserMessage::TabFullscreen(fullscreen) = decoded else {
+        panic!("expected a fullscreen message")
+    };
+    assert!(fullscreen.flags.contains(NowBrowserFullscreenFlags::ENTERED));
+}
+
+#[test]
+fn tab_fullscreen_exit_clears_entered() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_FULLSCREEN_MSG
+    // ENTERED is clear on exit: msgFlags 0; an empty origin is two empty NOW_VARSTRs.
+    roundtrip(
+        NowBrowserTabFullscreenMsg::new(
+            tab_context(),
+            NowBrowserFullscreenFlags::empty(),
+            NowBrowserOrigin::default(),
+        ),
+        expect!["[0C, 00, 00, 00, 21, 05, 00, 00, 03, 00, 00, 00, 07, 00, 00, 00, 00, 00, 00, 00]"],
+    );
+}
+
+#[test]
+fn omnibox_query_roundtrip() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_OMNIBOX_QUERY_MSG
+    // requestId 0x80000002 (client-allocated), tabId 3, cursor 2, text "ab".
+    roundtrip(
+        NowBrowserOmniboxQueryMsg::new(0x8000_0002, 3, 2, "ab"),
+        expect!["[10, 00, 00, 00, 21, 0A, 00, 00, 02, 00, 00, 80, 03, 00, 00, 00, 02, 00, 00, 00, 02, 61, 62, 00]"],
+    );
+}
+
+fn omnibox_result() -> NowBrowserOmniboxResultMsg {
+    NowBrowserOmniboxResultMsg::new(
+        0x8000_0002,
+        ".b",
+        vec![NowBrowserOmniboxSuggestion::new(
+            NowBrowserOmniboxKind::SEARCH,
+            9,
+            "ab",
+            "S",
+            "ab",
+        )],
+    )
+    .with_final(true)
+}
+
+#[test]
+fn omnibox_result_roundtrip() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_OMNIBOX_RESULT_MSG
+    // msgFlags FINAL; requestId 0x80000002, inlineCompletion ".b", one suggestion: kind 3 (search),
+    // icon 9, contents "ab", description "S", navigateText "ab".
+    let decoded = roundtrip(
+        omnibox_result(),
+        expect!["[19, 00, 00, 00, 21, 0B, 01, 00, 02, 00, 00, 80, 02, 2E, 62, 00, 01, 03, 09, 00, 00, 00, 02, 61, 62, 00, 01, 53, 00, 02, 61, 62, 00]"],
+    );
+    let NowBrowserMessage::OmniboxResult(result) = decoded else {
+        panic!("expected an omnibox result")
+    };
+    assert!(result.is_final);
+    assert_eq!(result.suggestions[0].kind, NowBrowserOmniboxKind::SEARCH);
+}
+
+#[test]
+fn omnibox_result_keeps_unknown_kinds() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_OMNIBOX_RESULT_MSG
+    // kind is at offset 17, after the header, requestId, inlineCompletion and the list count.
+    let mut encoded = encode_vec(&NowBrowserMessage::from(omnibox_result())).unwrap();
+    assert_eq!(encoded[17], 3);
+    encoded[17] = 0x42;
+    let NowBrowserMessage::OmniboxResult(result) = decode::<NowBrowserMessage>(&encoded).unwrap() else {
+        panic!("expected an omnibox result")
+    };
+    assert_eq!(result.suggestions[0].kind, NowBrowserOmniboxKind(0x42));
+}
+
+#[test]
+fn truncated_omnibox_result_is_rejected() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_OMNIBOX_RESULT_MSG
+    // The list announces one suggestion; without its last byte it cannot be decoded.
+    let encoded = encode_vec(&NowBrowserMessage::from(omnibox_result())).unwrap();
+    let mut truncated = encoded[..encoded.len() - 1].to_vec();
+    truncated[0] -= 1;
+    assert!(decode::<NowBrowserMessage>(&truncated).is_err());
+}

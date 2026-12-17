@@ -877,6 +877,9 @@ packet-beta
 
 ### NOW_BROWSER_OMNIBOX_RESULT_MSG
 
+Answers a [NOW_BROWSER_OMNIBOX_QUERY_MSG](#now_browser_omnibox_query_msg). Each result carries the
+complete suggestion list and replaces the previous result for the same request.
+
 ```mermaid
 packet-beta
   0-31: "msgSize"

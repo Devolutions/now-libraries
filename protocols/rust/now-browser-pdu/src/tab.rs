@@ -1,4 +1,5 @@
-//! Tab class messages: tab states and the commands of a client that draws the browser interface.
+//! Tab class messages: tab states, indicators, fullscreen, address bar suggestions and the commands
+//! of a client that draws the browser interface.
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -388,6 +389,139 @@ impl Body for NowBrowserTabCommandMsg {
 
 impl_encode_via_body!(NowBrowserTabCommandMsg);
 
+bitflags! {
+    /// The resources a tab uses, which the client shows outside the page.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+    pub struct NowBrowserIndicators: u32 {
+        const CAMERA = 0x0000_0001;
+        const MICROPHONE = 0x0000_0002;
+        /// Screen, window or tab capture.
+        const SCREEN_CAPTURE = 0x0000_0004;
+        const LOCATION = 0x0000_0008;
+        /// A USB, HID, serial or Bluetooth device.
+        const DEVICE = 0x0000_0010;
+        const POINTER_LOCK = 0x0000_0020;
+        const KEYBOARD_LOCK = 0x0000_0040;
+        const MIDI = 0x0000_0080;
+        /// The tab is being captured by another page.
+        const CAPTURED = 0x0000_0100;
+    }
+}
+
+/// Reports what a tab is using, so the client can show it outside the page where the page cannot
+/// hide or imitate it. Empty `in_use` clears the tab's indicators.
+///
+/// NOW-BROWSER: NOW_BROWSER_TAB_INDICATORS_MSG
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowBrowserTabIndicatorsMsg {
+    pub context: NowBrowserContext,
+    pub in_use: NowBrowserIndicators,
+    /// The origin using the resources.
+    pub origin: NowBrowserOrigin,
+}
+
+impl NowBrowserTabIndicatorsMsg {
+    const FIXED_PART_SIZE: usize = NowBrowserContext::SIZE + 4;
+
+    pub fn new(context: NowBrowserContext, in_use: NowBrowserIndicators, origin: NowBrowserOrigin) -> Self {
+        Self {
+            context,
+            in_use,
+            origin,
+        }
+    }
+
+    pub(crate) fn decode_body(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_TAB_INDICATORS_MSG", in: src, size: Self::FIXED_PART_SIZE);
+        Ok(Self {
+            context: NowBrowserContext::decode(src)?,
+            in_use: NowBrowserIndicators::from_bits_retain(src.read_u32()),
+            origin: NowBrowserOrigin::decode(src)?,
+        })
+    }
+}
+
+impl Body for NowBrowserTabIndicatorsMsg {
+    const NAME: &'static str = "NOW_BROWSER_TAB_INDICATORS_MSG";
+    const CLASS: NowMessageClass = NowBrowserMessageClass::TAB;
+    const KIND: u8 = NowBrowserTabMsgKind::INDICATORS;
+
+    fn body_size(&self) -> usize {
+        Self::FIXED_PART_SIZE.saturating_add(self.origin.size())
+    }
+
+    fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: Self::NAME, in: dst, size: self.body_size());
+        self.context.encode(dst)?;
+        dst.write_u32(self.in_use.bits());
+        self.origin.encode(dst)
+    }
+}
+
+impl_encode_via_body!(NowBrowserTabIndicatorsMsg);
+
+bitflags! {
+    /// The flags of a [`NowBrowserTabFullscreenMsg`].
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+    pub struct NowBrowserFullscreenFlags: u16 {
+        /// Set when the page enters fullscreen, clear when it leaves.
+        const ENTERED = 0x0001;
+        /// The page also locked the keyboard, so the client's hint asks the user to press and hold
+        /// Escape.
+        const KEYBOARD_LOCK = 0x0002;
+    }
+}
+
+/// Reports that a page entered or left fullscreen. On entry the client makes its window fullscreen
+/// if it can and shows its own hint naming the origin and how to leave; the user leaving
+/// fullscreen on the client sends [`NowBrowserTabCommand::EXIT_FULLSCREEN`].
+///
+/// NOW-BROWSER: NOW_BROWSER_TAB_FULLSCREEN_MSG
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowBrowserTabFullscreenMsg {
+    pub context: NowBrowserContext,
+    pub flags: NowBrowserFullscreenFlags,
+    /// The origin that requested fullscreen.
+    pub origin: NowBrowserOrigin,
+}
+
+impl NowBrowserTabFullscreenMsg {
+    pub fn new(context: NowBrowserContext, flags: NowBrowserFullscreenFlags, origin: NowBrowserOrigin) -> Self {
+        Self { context, flags, origin }
+    }
+
+    pub(crate) fn decode_body(flags: u16, src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_TAB_FULLSCREEN_MSG", in: src, size: NowBrowserContext::SIZE);
+        Ok(Self {
+            context: NowBrowserContext::decode(src)?,
+            flags: NowBrowserFullscreenFlags::from_bits_retain(flags),
+            origin: NowBrowserOrigin::decode(src)?,
+        })
+    }
+}
+
+impl Body for NowBrowserTabFullscreenMsg {
+    const NAME: &'static str = "NOW_BROWSER_TAB_FULLSCREEN_MSG";
+    const CLASS: NowMessageClass = NowBrowserMessageClass::TAB;
+    const KIND: u8 = NowBrowserTabMsgKind::FULLSCREEN;
+
+    fn flags(&self) -> u16 {
+        self.flags.bits()
+    }
+
+    fn body_size(&self) -> usize {
+        NowBrowserContext::SIZE.saturating_add(self.origin.size())
+    }
+
+    fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: Self::NAME, in: dst, size: self.body_size());
+        self.context.encode(dst)?;
+        self.origin.encode(dst)
+    }
+}
+
+impl_encode_via_body!(NowBrowserTabFullscreenMsg);
+
 /// Reports the status text, such as the target of a hovered link. Empty text hides it.
 ///
 /// NOW-BROWSER: NOW_BROWSER_TAB_STATUS_TEXT_MSG
@@ -725,3 +859,227 @@ impl Body for NowBrowserTabHistoryRspMsg {
 }
 
 impl_encode_via_body!(NowBrowserTabHistoryRspMsg);
+
+/// Sent as the user types in a client-drawn address bar. A new query replaces the previous one: the
+/// server sends nothing more for the earlier request, and the client ignores results for it that
+/// crossed the new query.
+///
+/// NOW-BROWSER: NOW_BROWSER_OMNIBOX_QUERY_MSG
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowBrowserOmniboxQueryMsg {
+    pub request_id: u32,
+    pub tab_id: u32,
+    /// The caret position in `text`, in UTF-16 code units.
+    pub cursor: u32,
+    pub text: String,
+}
+
+impl NowBrowserOmniboxQueryMsg {
+    const FIXED_PART_SIZE: usize = 12;
+
+    pub fn new(request_id: u32, tab_id: u32, cursor: u32, text: impl Into<String>) -> Self {
+        Self {
+            request_id,
+            tab_id,
+            cursor,
+            text: text.into(),
+        }
+    }
+
+    pub(crate) fn decode_body(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_OMNIBOX_QUERY_MSG", in: src, size: Self::FIXED_PART_SIZE);
+        Ok(Self {
+            request_id: src.read_u32(),
+            tab_id: src.read_u32(),
+            cursor: src.read_u32(),
+            text: read_str(src)?,
+        })
+    }
+}
+
+impl Body for NowBrowserOmniboxQueryMsg {
+    const NAME: &'static str = "NOW_BROWSER_OMNIBOX_QUERY_MSG";
+    const CLASS: NowMessageClass = NowBrowserMessageClass::TAB;
+    const KIND: u8 = NowBrowserTabMsgKind::OMNIBOX_QUERY;
+
+    fn body_size(&self) -> usize {
+        Self::FIXED_PART_SIZE.saturating_add(str_size(&self.text))
+    }
+
+    fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: Self::NAME, in: dst, size: self.body_size());
+        dst.write_u32(self.request_id);
+        dst.write_u32(self.tab_id);
+        dst.write_u32(self.cursor);
+        write_str(dst, &self.text)
+    }
+}
+
+impl_encode_via_body!(NowBrowserOmniboxQueryMsg);
+
+/// What an address bar suggestion is. Decoding keeps values this crate does not know.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct NowBrowserOmniboxKind(pub u8);
+
+impl NowBrowserOmniboxKind {
+    pub const URL: Self = Self(0);
+    pub const HISTORY: Self = Self(1);
+    pub const BOOKMARK: Self = Self(2);
+    pub const SEARCH: Self = Self(3);
+    pub const OPEN_TAB: Self = Self(4);
+    /// A browser command.
+    pub const COMMAND: Self = Self(5);
+}
+
+/// One address bar suggestion of a [`NowBrowserOmniboxResultMsg`].
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct NowBrowserOmniboxSuggestion {
+    pub kind: NowBrowserOmniboxKind,
+    /// A NOW_BROWSER_IMAGE_REF for the suggestion's icon, 0 for none.
+    pub icon: u32,
+    /// The text to show.
+    pub contents: String,
+    /// The text to show next to `contents`.
+    pub description: String,
+    /// The text the client sends in a Navigate command when the user picks the suggestion.
+    pub navigate_text: String,
+}
+
+impl NowBrowserOmniboxSuggestion {
+    const FIXED_PART_SIZE: usize = 5;
+
+    pub fn new(
+        kind: NowBrowserOmniboxKind,
+        icon: u32,
+        contents: impl Into<String>,
+        description: impl Into<String>,
+        navigate_text: impl Into<String>,
+    ) -> Self {
+        Self {
+            kind,
+            icon,
+            contents: contents.into(),
+            description: description.into(),
+            navigate_text: navigate_text.into(),
+        }
+    }
+
+    fn size(&self) -> usize {
+        Self::FIXED_PART_SIZE
+            .saturating_add(str_size(&self.contents))
+            .saturating_add(str_size(&self.description))
+            .saturating_add(str_size(&self.navigate_text))
+    }
+
+    fn encode(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: "NOW_BROWSER_OMNIBOX_RESULT_MSG", in: dst, size: Self::FIXED_PART_SIZE);
+        dst.write_u8(self.kind.0);
+        dst.write_u32(self.icon);
+        write_str(dst, &self.contents)?;
+        write_str(dst, &self.description)?;
+        write_str(dst, &self.navigate_text)
+    }
+
+    fn decode(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_OMNIBOX_RESULT_MSG", in: src, size: Self::FIXED_PART_SIZE);
+        Ok(Self {
+            kind: NowBrowserOmniboxKind(src.read_u8()),
+            icon: src.read_u32(),
+            contents: read_str(src)?,
+            description: read_str(src)?,
+            navigate_text: read_str(src)?,
+        })
+    }
+}
+
+/// Address bar suggestions for a [`NowBrowserOmniboxQueryMsg`]. Each result carries the complete
+/// suggestion list and replaces the previous one; a query gets results until one is final, or until
+/// a newer query replaces it.
+///
+/// NOW-BROWSER: NOW_BROWSER_OMNIBOX_RESULT_MSG
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowBrowserOmniboxResultMsg {
+    /// No more results follow for this request.
+    pub is_final: bool,
+    pub request_id: u32,
+    /// Text the client may append after the typed text, selected.
+    pub inline_completion: String,
+    pub suggestions: Vec<NowBrowserOmniboxSuggestion>,
+}
+
+impl NowBrowserOmniboxResultMsg {
+    const FINAL: u16 = 0x0001;
+
+    /// A result that is not final: more results for the same query follow.
+    pub fn new(
+        request_id: u32,
+        inline_completion: impl Into<String>,
+        suggestions: Vec<NowBrowserOmniboxSuggestion>,
+    ) -> Self {
+        Self {
+            is_final: false,
+            request_id,
+            inline_completion: inline_completion.into(),
+            suggestions,
+        }
+    }
+
+    #[must_use]
+    pub fn with_final(mut self, is_final: bool) -> Self {
+        self.is_final = is_final;
+        self
+    }
+
+    pub(crate) fn decode_body(flags: u16, src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_OMNIBOX_RESULT_MSG", in: src, size: 4);
+        let request_id = src.read_u32();
+        let inline_completion = read_str(src)?;
+        let count = read_count(src)?;
+        let mut suggestions = Vec::new();
+        for _ in 0..count {
+            suggestions.push(NowBrowserOmniboxSuggestion::decode(src)?);
+        }
+        Ok(Self {
+            is_final: flags & Self::FINAL != 0,
+            request_id,
+            inline_completion,
+            suggestions,
+        })
+    }
+}
+
+impl Body for NowBrowserOmniboxResultMsg {
+    const NAME: &'static str = "NOW_BROWSER_OMNIBOX_RESULT_MSG";
+    const CLASS: NowMessageClass = NowBrowserMessageClass::TAB;
+    const KIND: u8 = NowBrowserTabMsgKind::OMNIBOX_RESULT;
+
+    fn flags(&self) -> u16 {
+        if self.is_final {
+            Self::FINAL
+        } else {
+            0
+        }
+    }
+
+    fn body_size(&self) -> usize {
+        self.suggestions.iter().fold(
+            4usize
+                .saturating_add(str_size(&self.inline_completion))
+                .saturating_add(count_size(self.suggestions.len())),
+            |size, suggestion| size.saturating_add(suggestion.size()),
+        )
+    }
+
+    fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: Self::NAME, in: dst, size: 4);
+        dst.write_u32(self.request_id);
+        write_str(dst, &self.inline_completion)?;
+        write_count(dst, self.suggestions.len())?;
+        for suggestion in &self.suggestions {
+            suggestion.encode(dst)?;
+        }
+        Ok(())
+    }
+}
+
+impl_encode_via_body!(NowBrowserOmniboxResultMsg);
