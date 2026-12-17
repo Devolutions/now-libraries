@@ -353,7 +353,7 @@ namespace Devolutions.NowProto.Browser
         }
 
         /// <summary>
-        /// Reads a NOW_VARSTR, checking the 0x00 terminator that NOW-PROTO decoders skip.
+        /// Reads a NOW_VARSTR, refusing a terminator other than 0x00.
         /// NOW-BROWSER text never contains U+0000, so that a receiver handing it to a C string API
         /// does not see it truncated.
         /// </summary>

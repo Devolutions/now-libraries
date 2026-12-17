@@ -26,8 +26,7 @@ pub(crate) fn write_str(dst: &mut WriteCursor<'_>, value: &str) -> EncodeResult<
     NowVarStr::new(value)?.encode(dst)
 }
 
-/// Reads a NOW_VARSTR, checking the 0x00 terminator that NOW-PROTO decoders skip, and refusing text
-/// that contains U+0000.
+/// Reads a NOW_VARSTR, refusing a terminator other than 0x00 and text that contains U+0000.
 pub(crate) fn read_str(src: &mut ReadCursor<'_>) -> DecodeResult<String> {
     let len: usize = cast_length!("len", VarU32::decode(src)?.value())?;
     ensure_size!(in: src, size: len);
