@@ -10,9 +10,11 @@ use now_proto_pdu::{
 };
 
 use crate::{
-    NowBrowserCancelMsg, NowBrowserCapsetMsg, NowBrowserChannelMsgKind, NowBrowserPromptCancelMsg,
+    NowBrowserCancelMsg, NowBrowserCapsetMsg, NowBrowserChannelMsgKind, NowBrowserDownloadActionMsg,
+    NowBrowserDownloadMsgKind, NowBrowserDownloadRemovedMsg, NowBrowserDownloadStateMsg, NowBrowserPromptCancelMsg,
     NowBrowserPromptMsgKind, NowBrowserPromptReqMsg, NowBrowserPromptRspMsg, NowBrowserResyncMsg,
-    NowBrowserTabClosedMsg, NowBrowserTabCommandMsg, NowBrowserTabMsgKind, NowBrowserTabStateMsg,
+    NowBrowserTabClosedMsg, NowBrowserTabCommandMsg, NowBrowserTabFindResultMsg, NowBrowserTabHistoryReqMsg,
+    NowBrowserTabHistoryRspMsg, NowBrowserTabMsgKind, NowBrowserTabStateMsg, NowBrowserTabStatusTextMsg,
 };
 
 /// NOW-BROWSER message classes. Their values do not overlap NOW-PROTO's.
@@ -47,9 +49,16 @@ pub enum NowBrowserMessage {
     TabState(NowBrowserTabStateMsg),
     TabClosed(NowBrowserTabClosedMsg),
     TabCommand(NowBrowserTabCommandMsg),
+    TabStatusText(NowBrowserTabStatusTextMsg),
+    TabFindResult(NowBrowserTabFindResultMsg),
+    TabHistoryReq(NowBrowserTabHistoryReqMsg),
+    TabHistoryRsp(NowBrowserTabHistoryRspMsg),
     PromptReq(NowBrowserPromptReqMsg),
     PromptRsp(NowBrowserPromptRspMsg),
     PromptCancel(NowBrowserPromptCancelMsg),
+    DownloadState(NowBrowserDownloadStateMsg),
+    DownloadAction(NowBrowserDownloadActionMsg),
+    DownloadRemoved(NowBrowserDownloadRemovedMsg),
     /// A message this crate does not model, kept as encoded so a receiver can ignore it. NOW-PROTO's
     /// channel capset, which this channel forbids, is a decode error instead.
     Unknown {
@@ -96,6 +105,18 @@ impl NowBrowserMessage {
             (NowBrowserMessageClass::TAB, NowBrowserTabMsgKind::COMMAND) => {
                 Self::TabCommand(NowBrowserTabCommandMsg::decode_body(src)?)
             }
+            (NowBrowserMessageClass::TAB, NowBrowserTabMsgKind::STATUS_TEXT) => {
+                Self::TabStatusText(NowBrowserTabStatusTextMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::TAB, NowBrowserTabMsgKind::FIND_RESULT) => {
+                Self::TabFindResult(NowBrowserTabFindResultMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::TAB, NowBrowserTabMsgKind::HISTORY_REQ) => {
+                Self::TabHistoryReq(NowBrowserTabHistoryReqMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::TAB, NowBrowserTabMsgKind::HISTORY_RSP) => {
+                Self::TabHistoryRsp(NowBrowserTabHistoryRspMsg::decode_body(src)?)
+            }
             (NowBrowserMessageClass::PROMPT, NowBrowserPromptMsgKind::REQ) => {
                 Self::PromptReq(NowBrowserPromptReqMsg::decode_body(header.flags, src)?)
             }
@@ -104,6 +125,15 @@ impl NowBrowserMessage {
             }
             (NowBrowserMessageClass::PROMPT, NowBrowserPromptMsgKind::CANCEL) => {
                 Self::PromptCancel(NowBrowserPromptCancelMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::DOWNLOAD, NowBrowserDownloadMsgKind::STATE) => {
+                Self::DownloadState(NowBrowserDownloadStateMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::DOWNLOAD, NowBrowserDownloadMsgKind::ACTION) => {
+                Self::DownloadAction(NowBrowserDownloadActionMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::DOWNLOAD, NowBrowserDownloadMsgKind::REMOVED) => {
+                Self::DownloadRemoved(NowBrowserDownloadRemovedMsg::decode_body(src)?)
             }
             (class, kind) => Self::Unknown {
                 class,
@@ -127,9 +157,16 @@ impl Encode for NowBrowserMessage {
             Self::TabState(message) => message.encode(dst),
             Self::TabClosed(message) => message.encode(dst),
             Self::TabCommand(message) => message.encode(dst),
+            Self::TabStatusText(message) => message.encode(dst),
+            Self::TabFindResult(message) => message.encode(dst),
+            Self::TabHistoryReq(message) => message.encode(dst),
+            Self::TabHistoryRsp(message) => message.encode(dst),
             Self::PromptReq(message) => message.encode(dst),
             Self::PromptRsp(message) => message.encode(dst),
             Self::PromptCancel(message) => message.encode(dst),
+            Self::DownloadState(message) => message.encode(dst),
+            Self::DownloadAction(message) => message.encode(dst),
+            Self::DownloadRemoved(message) => message.encode(dst),
             Self::Unknown {
                 class,
                 kind,
@@ -160,9 +197,16 @@ impl Encode for NowBrowserMessage {
             Self::TabState(message) => message.name(),
             Self::TabClosed(message) => message.name(),
             Self::TabCommand(message) => message.name(),
+            Self::TabStatusText(message) => message.name(),
+            Self::TabFindResult(message) => message.name(),
+            Self::TabHistoryReq(message) => message.name(),
+            Self::TabHistoryRsp(message) => message.name(),
             Self::PromptReq(message) => message.name(),
             Self::PromptRsp(message) => message.name(),
             Self::PromptCancel(message) => message.name(),
+            Self::DownloadState(message) => message.name(),
+            Self::DownloadAction(message) => message.name(),
+            Self::DownloadRemoved(message) => message.name(),
             Self::Unknown { .. } => Self::NAME,
         }
     }
@@ -177,9 +221,16 @@ impl Encode for NowBrowserMessage {
             Self::TabState(message) => message.size(),
             Self::TabClosed(message) => message.size(),
             Self::TabCommand(message) => message.size(),
+            Self::TabStatusText(message) => message.size(),
+            Self::TabFindResult(message) => message.size(),
+            Self::TabHistoryReq(message) => message.size(),
+            Self::TabHistoryRsp(message) => message.size(),
             Self::PromptReq(message) => message.size(),
             Self::PromptRsp(message) => message.size(),
             Self::PromptCancel(message) => message.size(),
+            Self::DownloadState(message) => message.size(),
+            Self::DownloadAction(message) => message.size(),
+            Self::DownloadRemoved(message) => message.size(),
             Self::Unknown { body, .. } => NowHeader::FIXED_PART_SIZE.saturating_add(body.len()),
         }
     }
@@ -219,6 +270,13 @@ impl_from_message!(Cancel, NowBrowserCancelMsg);
 impl_from_message!(TabState, NowBrowserTabStateMsg);
 impl_from_message!(TabClosed, NowBrowserTabClosedMsg);
 impl_from_message!(TabCommand, NowBrowserTabCommandMsg);
+impl_from_message!(TabStatusText, NowBrowserTabStatusTextMsg);
+impl_from_message!(TabFindResult, NowBrowserTabFindResultMsg);
+impl_from_message!(TabHistoryReq, NowBrowserTabHistoryReqMsg);
+impl_from_message!(TabHistoryRsp, NowBrowserTabHistoryRspMsg);
 impl_from_message!(PromptReq, NowBrowserPromptReqMsg);
 impl_from_message!(PromptRsp, NowBrowserPromptRspMsg);
 impl_from_message!(PromptCancel, NowBrowserPromptCancelMsg);
+impl_from_message!(DownloadState, NowBrowserDownloadStateMsg);
+impl_from_message!(DownloadAction, NowBrowserDownloadActionMsg);
+impl_from_message!(DownloadRemoved, NowBrowserDownloadRemovedMsg);

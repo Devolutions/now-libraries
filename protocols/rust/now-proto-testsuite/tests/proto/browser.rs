@@ -608,3 +608,203 @@ fn capset_negotiation_grants_client_chrome_only_when_both_sides_set_it() {
     );
     client.check_reply(&reply).unwrap();
 }
+
+#[test]
+fn find_command_carries_its_flags_in_value() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_COMMAND_MSG
+    // command 0x0010, value 0x1 forward | 0x2 match case = 0x3, text "a".
+    roundtrip(
+        NowBrowserTabCommandMsg::new(3, NowBrowserTabCommand::FIND)
+            .with_value(NowBrowserTabCommandMsg::FIND_FORWARD | NowBrowserTabCommandMsg::FIND_MATCH_CASE)
+            .with_text("a"),
+        expect!["[0D, 00, 00, 00, 21, 03, 00, 00, 03, 00, 00, 00, 10, 00, 03, 00, 00, 00, 01, 61, 00]"],
+    );
+    assert_eq!(NowBrowserTabCommandMsg::FIND_NEXT, 0x4);
+}
+
+#[test]
+fn tab_status_text_roundtrip() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_STATUS_TEXT_MSG
+    // tabId 3, text "a.b".
+    roundtrip(
+        NowBrowserTabStatusTextMsg::new(3, "a.b"),
+        expect!["[09, 00, 00, 00, 21, 06, 00, 00, 03, 00, 00, 00, 03, 61, 2E, 62, 00]"],
+    );
+}
+
+fn find_result() -> NowBrowserTabFindResultMsg {
+    NowBrowserTabFindResultMsg::new(3, 5, 2, NowBrowserRect::new(-1, 20, 30, 40)).with_final(true)
+}
+
+#[test]
+fn tab_find_result_roundtrip() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_FIND_RESULT_MSG
+    // msgFlags FINAL; tabId 3, matches 5, activeOrdinal 2, activeRect x -1 (signed), y 20, 30 x 40.
+    let decoded = roundtrip(
+        find_result(),
+        expect!["[1C, 00, 00, 00, 21, 07, 01, 00, 03, 00, 00, 00, 05, 00, 00, 00, 02, 00, 00, 00, FF, FF, FF, FF, 14, 00, 00, 00, 1E, 00, 00, 00, 28, 00, 00, 00]"],
+    );
+    let NowBrowserMessage::TabFindResult(result) = decoded else {
+        panic!("expected a find result")
+    };
+    assert!(result.is_final);
+    assert_eq!(result.active_rect.x, -1);
+}
+
+#[test]
+fn truncated_tab_find_result_is_rejected() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_RECT
+    // The rectangle is 16 bytes; one short of it cannot be decoded.
+    let encoded = encode_vec(&NowBrowserMessage::from(find_result())).unwrap();
+    let mut truncated = encoded[..encoded.len() - 1].to_vec();
+    truncated[0] -= 1;
+    assert!(decode::<NowBrowserMessage>(&truncated).is_err());
+}
+
+#[test]
+fn tab_history_request_roundtrip() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_HISTORY_REQ_MSG
+    // requestId 0x80000001 (client-allocated), tabId 3.
+    roundtrip(
+        NowBrowserTabHistoryReqMsg::new(0x8000_0001, 3),
+        expect!["[08, 00, 00, 00, 21, 08, 00, 00, 01, 00, 00, 80, 03, 00, 00, 00]"],
+    );
+}
+
+fn history() -> NowBrowserTabHistoryRspMsg {
+    NowBrowserTabHistoryRspMsg::new(
+        0x8000_0001,
+        1,
+        vec![
+            NowBrowserHistoryEntry::new(0, "A", "a.b"),
+            NowBrowserHistoryEntry::new(9, "B", "c.d"),
+        ],
+    )
+    .unwrap()
+}
+
+#[test]
+fn tab_history_response_roundtrip() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_HISTORY_RSP_MSG
+    // requestId, a 10-byte success NOW_STATUS, currentIndex 1, two entries of icon, title and URL.
+    let decoded = roundtrip(
+        history(),
+        expect!["[2B, 00, 00, 00, 21, 09, 00, 00, 01, 00, 00, 80, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 01, 00, 00, 00, 02, 00, 00, 00, 00, 01, 41, 00, 03, 61, 2E, 62, 00, 09, 00, 00, 00, 01, 42, 00, 03, 63, 2E, 64, 00]"],
+    );
+    let NowBrowserMessage::TabHistoryRsp(response) = decoded else {
+        panic!("expected a history response")
+    };
+    assert_eq!(response.to_result(), Ok(()));
+    assert_eq!(
+        response.current_entry(),
+        Some(&NowBrowserHistoryEntry::new(9, "B", "c.d"))
+    );
+}
+
+#[test]
+fn tab_history_error_response_carries_no_history() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_HISTORY_RSP_MSG
+    // An error NOW_STATUS (NOW_CODE_NOT_FOUND, 0x0004), currentIndex 0, no entries.
+    let response = NowBrowserTabHistoryRspMsg::from_error(0x8000_0001, NowProtoError::NotFound);
+    let NowBrowserMessage::TabHistoryRsp(response) = roundtrip(
+        response,
+        expect!["[13, 00, 00, 00, 21, 09, 00, 00, 01, 00, 00, 80, 01, 00, 01, 00, 04, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00]"],
+    ) else {
+        panic!("expected a history response")
+    };
+    assert!(response.to_result().is_err());
+    assert!(response.entries().is_empty());
+    assert_eq!(response.current_entry(), None);
+
+    // The receiver ignores the history of an error answer, so a non-zero index (at offset 22) does
+    // not make it malformed.
+    let mut encoded = encode_vec(&NowBrowserMessage::from(response.clone())).unwrap();
+    encoded[22] = 5;
+    assert_eq!(
+        decode::<NowBrowserMessage>(&encoded).unwrap(),
+        NowBrowserMessage::TabHistoryRsp(response)
+    );
+}
+
+#[test]
+fn tab_history_current_index_must_name_an_entry() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_HISTORY_RSP_MSG
+    // currentIndex is the index of the current entry in entries, so a success without one is
+    // malformed.
+    assert!(NowBrowserTabHistoryRspMsg::new(1, 2, vec![NowBrowserHistoryEntry::default(); 2]).is_err());
+    assert!(NowBrowserTabHistoryRspMsg::new(1, 0, Vec::new()).is_err());
+
+    // currentIndex is at offset 22, after the header, the request identifier and the status.
+    let mut encoded = encode_vec(&NowBrowserMessage::from(history())).unwrap();
+    assert_eq!(encoded[22], 1);
+    encoded[22] = 2;
+    assert!(decode::<NowBrowserMessage>(&encoded).is_err());
+}
+
+fn download_state() -> NowBrowserDownloadStateMsg {
+    let mut state = NowBrowserDownloadStateMsg::new(0x10, "f.zip", NowBrowserOrigin::new("https://a.b", "a.b"));
+    state.tab_id = 3;
+    state.state = NowBrowserDownloadState::WAITING;
+    state.danger = NowBrowserDownloadDanger::DANGEROUS_FILE_TYPE;
+    state.received = 0x0102;
+    state.danger_text = "!".to_owned();
+    state
+}
+
+#[test]
+fn download_state_roundtrip() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_DOWNLOAD_STATE_MSG
+    // downloadId 0x10, tabId 3, state 5 (waiting), danger 1 (dangerous file type), received 0x102,
+    // total unknown (all ones), streamId 0, fileName "f.zip", origin, dangerText "!".
+    let decoded = roundtrip(
+        download_state(),
+        expect!["[3A, 00, 00, 00, 26, 01, 00, 00, 10, 00, 00, 00, 03, 00, 00, 00, 05, 01, 02, 01, 00, 00, 00, 00, 00, 00, FF, FF, FF, FF, FF, FF, FF, FF, 00, 00, 00, 00, 05, 66, 2E, 7A, 69, 70, 00, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00, 01, 21, 00]"],
+    );
+    let NowBrowserMessage::DownloadState(state) = decoded else {
+        panic!("expected a download state")
+    };
+    assert_eq!(state.known_total(), None);
+}
+
+#[test]
+fn download_total_is_known_unless_all_ones() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_DOWNLOAD_STATE_MSG
+    let mut state = download_state();
+    state.total = 0xFFFF_FFFF_FFFF_FFFE;
+    assert_eq!(state.known_total(), Some(0xFFFF_FFFF_FFFF_FFFE));
+    state.total = 0;
+    assert_eq!(state.known_total(), Some(0));
+}
+
+#[test]
+fn download_action_and_removed_roundtrip() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_DOWNLOAD_ACTION_MSG
+    // downloadId 0x10, action 5 (deliver).
+    roundtrip(
+        NowBrowserDownloadActionMsg::new(0x10, NowBrowserDownloadAction::DELIVER),
+        expect!["[05, 00, 00, 00, 26, 02, 00, 00, 10, 00, 00, 00, 05]"],
+    );
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_DOWNLOAD_REMOVED_MSG
+    roundtrip(
+        NowBrowserDownloadRemovedMsg { download_id: 0x10 },
+        expect!["[04, 00, 00, 00, 26, 03, 00, 00, 10, 00, 00, 00]"],
+    );
+}
+
+#[test]
+fn capset_negotiation_delivers_downloads_only_with_transfer_push() {
+    // oracle: spec protocols/docs/NOW-BROWSER-spec.md §Capability Dependencies
+    let client = NowBrowserCapsetMsg::new("client")
+        .with_download_caps(NowBrowserDownloadCaps::all())
+        .with_capability(NowBrowserMessageClass::TRANSFER, 0x4);
+    let server = NowBrowserCapsetMsg::new("server").with_download_caps(NowBrowserDownloadCaps::all());
+    assert_eq!(
+        client.negotiate(&server).unwrap().download_caps(),
+        NowBrowserDownloadCaps::STATE | NowBrowserDownloadCaps::DANGER
+    );
+
+    let server = server.with_capability(NowBrowserMessageClass::TRANSFER, 0x4);
+    let reply = client.negotiate(&server).unwrap();
+    assert_eq!(reply.download_caps(), NowBrowserDownloadCaps::all());
+    client.check_reply(&reply).unwrap();
+}

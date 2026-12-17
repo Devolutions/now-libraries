@@ -8,7 +8,7 @@ use ironrdp_core::{ensure_size, invalid_field_err, DecodeResult, EncodeResult, R
 use now_proto_pdu::{NowMessageClass, NowProtoError};
 
 use crate::wire::{count_size, impl_encode_via_body, read_count, read_str, str_size, write_count, write_str, Body};
-use crate::{NowBrowserCancelReason, NowBrowserMessageClass, NowBrowserTabCaps};
+use crate::{NowBrowserCancelReason, NowBrowserDownloadCaps, NowBrowserMessageClass, NowBrowserTabCaps};
 
 /// The protocol version this crate implements.
 pub const NOW_BROWSER_VERSION_MAJOR: u16 = 1;
@@ -109,6 +109,11 @@ impl NowBrowserCapsetMsg {
     }
 
     #[must_use]
+    pub fn with_download_caps(self, caps: NowBrowserDownloadCaps) -> Self {
+        self.with_capability(NowBrowserMessageClass::DOWNLOAD, caps.bits())
+    }
+
+    #[must_use]
     pub fn with_languages(mut self, languages: impl Into<String>) -> Self {
         self.languages = languages.into();
         self
@@ -130,6 +135,11 @@ impl NowBrowserCapsetMsg {
     /// The tab class flags, with unknown ones dropped.
     pub fn tab_caps(&self) -> NowBrowserTabCaps {
         NowBrowserTabCaps::from_bits_truncate(self.flags(NowBrowserMessageClass::TAB))
+    }
+
+    /// The download class flags, with unknown ones dropped.
+    pub fn download_caps(&self) -> NowBrowserDownloadCaps {
+        NowBrowserDownloadCaps::from_bits_truncate(self.flags(NowBrowserMessageClass::DOWNLOAD))
     }
 
     /// The server's reply to this capset from a client: the client's major version and the smaller
@@ -235,7 +245,7 @@ const CAPABILITY_DEPENDENCIES: &[CapabilityDependency] = &[
     // NOW_BROWSER_CAP_DOWNLOAD_DELIVER needs NOW_BROWSER_CAP_TRANSFER_PUSH.
     CapabilityDependency {
         class: NowBrowserMessageClass::DOWNLOAD,
-        flag: 0x0000_0002,
+        flag: NowBrowserDownloadCaps::DELIVER.bits(),
         requires: &[&[TRANSFER_PUSH]],
     },
     // NOW_BROWSER_CAP_PICKER_DELIVER_STREAM needs NOW_BROWSER_CAP_TRANSFER_READ.

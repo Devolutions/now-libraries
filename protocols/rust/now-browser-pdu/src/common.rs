@@ -97,6 +97,46 @@ impl NowBrowserOrigin {
     }
 }
 
+/// A rectangle in remote desktop coordinates, in pixels.
+///
+/// NOW-BROWSER: NOW_BROWSER_RECT
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct NowBrowserRect {
+    /// The left edge.
+    pub x: i32,
+    /// The top edge.
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl NowBrowserRect {
+    pub(crate) const SIZE: usize = 16;
+
+    pub fn new(x: i32, y: i32, width: u32, height: u32) -> Self {
+        Self { x, y, width, height }
+    }
+
+    pub(crate) fn encode(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: "NOW_BROWSER_RECT", in: dst, size: Self::SIZE);
+        dst.write_i32(self.x);
+        dst.write_i32(self.y);
+        dst.write_u32(self.width);
+        dst.write_u32(self.height);
+        Ok(())
+    }
+
+    pub(crate) fn decode(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_RECT", in: src, size: Self::SIZE);
+        Ok(Self {
+            x: src.read_i32(),
+            y: src.read_i32(),
+            width: src.read_u32(),
+            height: src.read_u32(),
+        })
+    }
+}
+
 /// An answer to a question the user was asked.
 ///
 /// NOW-BROWSER: NOW_BROWSER_DECISION

@@ -171,6 +171,11 @@ namespace Devolutions.NowProto.Browser
             return WithCapability(NowBrowserMessageClass.Tab, (uint)caps);
         }
 
+        public NowMsgBrowserCapset WithDownloadCaps(NowBrowserDownloadCaps caps)
+        {
+            return WithCapability(NowBrowserMessageClass.Download, (uint)caps);
+        }
+
         /// <summary>
         /// The flags announced for the class, 0 if none.
         /// </summary>
@@ -196,6 +201,12 @@ namespace Devolutions.NowProto.Browser
         /// The tab class flags, with unknown ones dropped.
         /// </summary>
         public NowBrowserTabCaps TabCaps => (NowBrowserTabCaps)(FlagsOf(NowBrowserMessageClass.Tab) & KnownTabCaps);
+
+        /// <summary>
+        /// The download class flags, with unknown ones dropped.
+        /// </summary>
+        public NowBrowserDownloadCaps DownloadCaps =>
+            (NowBrowserDownloadCaps)(FlagsOf(NowBrowserMessageClass.Download) & KnownDownloadCaps);
 
         /// <summary>
         /// The server's reply to this capset from a client: the client's major version and the
@@ -313,7 +324,7 @@ namespace Devolutions.NowProto.Browser
         private static readonly CapabilityDependency[] CapabilityDependencies =
         [
             // NOW_BROWSER_CAP_DOWNLOAD_DELIVER needs NOW_BROWSER_CAP_TRANSFER_PUSH.
-            new(NowBrowserMessageClass.Download, 0x0000_0002, [[TransferPush]]),
+            new(NowBrowserMessageClass.Download, (uint)NowBrowserDownloadCaps.Deliver, [[TransferPush]]),
             // NOW_BROWSER_CAP_PICKER_DELIVER_STREAM needs NOW_BROWSER_CAP_TRANSFER_READ.
             new(NowBrowserMessageClass.Picker, 0x0000_1000, [[TransferRead]]),
             // NOW_BROWSER_CAP_PICKER_FILE_OPEN and NOW_BROWSER_CAP_PICKER_FOLDER need a delivery:
@@ -334,6 +345,7 @@ namespace Devolutions.NowProto.Browser
 
         private const uint KnownPromptCaps = 0x0000_0FFF;
         private const uint KnownTabCaps = 0x0000_00FF;
+        private const uint KnownDownloadCaps = 0x0000_0007;
     }
 
     /// <summary>

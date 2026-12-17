@@ -95,4 +95,14 @@
         Rsp = 0x02,
         Cancel = 0x03,
     }
+
+    /// <summary>
+    /// Message types of the NOW-BROWSER download class.
+    /// </summary>
+    public enum BrowserDownloadMessageKind : byte
+    {
+        State = 0x01,
+        Action = 0x02,
+        Removed = 0x03,
+    }
 }

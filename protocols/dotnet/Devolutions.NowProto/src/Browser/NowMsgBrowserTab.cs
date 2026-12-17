@@ -1,4 +1,5 @@
-﻿using Devolutions.NowProto.Types;
+﻿using Devolutions.NowProto.Exceptions;
+using Devolutions.NowProto.Types;
 
 namespace Devolutions.NowProto.Browser
 {
@@ -280,6 +281,17 @@ namespace Devolutions.NowProto.Browser
         public const uint DispositionBackgroundTab = 2;
         public const uint DispositionWindow = 3;
 
+        /// <summary>
+        /// Find flag: search forward from the current match rather than backward.
+        /// </summary>
+        public const uint FindForward = 0x1;
+        public const uint FindMatchCase = 0x2;
+
+        /// <summary>
+        /// Find flag: move to the next match of the same text rather than start a new search.
+        /// </summary>
+        public const uint FindNext = 0x4;
+
         public uint Value { get; init; }
         public string Text { get; init; } = "";
 
@@ -318,5 +330,311 @@ namespace Devolutions.NowProto.Browser
         }
 
         private const uint FixedPartSize = 10;
+    }
+
+    /// <summary>
+    /// Reports the status text, such as the target of a hovered link. Empty text hides it.
+    ///
+    /// NOW-BROWSER: NOW_BROWSER_TAB_STATUS_TEXT_MSG
+    /// </summary>
+    public sealed record NowMsgBrowserTabStatusText(uint TabId, string Text)
+        : INowSerialize, INowDeserialize<NowMsgBrowserTabStatusText>
+    {
+        // -- INowMessage --
+
+        public static byte TypeMessageClass => NowBrowserMessageClass.Tab;
+        public static byte TypeMessageKind => (byte)BrowserTabMessageKind.StatusText;
+
+        byte INowMessage.MessageClass => NowBrowserMessageClass.Tab;
+        byte INowMessage.MessageKind => (byte)BrowserTabMessageKind.StatusText;
+
+        // -- INowDeserialize --
+
+        static NowMsgBrowserTabStatusText INowDeserialize<NowMsgBrowserTabStatusText>.Deserialize(ushort flags, NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(FixedPartSize);
+            var tabId = cursor.ReadUInt32Le();
+            var text = cursor.ReadBrowserStr();
+            return new NowMsgBrowserTabStatusText(tabId, text);
+        }
+
+        // -- INowSerialize --
+
+        ushort INowSerialize.Flags => 0;
+        uint INowSerialize.BodySize => FixedPartSize + NowVarStr.LengthOf(Text);
+
+        void INowSerialize.SerializeBody(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(FixedPartSize);
+            cursor.WriteUint32Le(TabId);
+            cursor.WriteBrowserStr(Text);
+        }
+
+        private const uint FixedPartSize = 4;
+    }
+
+    /// <summary>
+    /// Reports find-in-page progress for the last Find command: the number of matches so far, the
+    /// 1-based position of the highlighted match or 0, and the rectangle around it.
+    ///
+    /// NOW-BROWSER: NOW_BROWSER_TAB_FIND_RESULT_MSG
+    /// </summary>
+    public sealed record NowMsgBrowserTabFindResult(uint TabId, uint Matches, uint ActiveOrdinal, NowBrowserRect ActiveRect)
+        : INowSerialize, INowDeserialize<NowMsgBrowserTabFindResult>
+    {
+        /// <summary>
+        /// The count of matches is final.
+        /// </summary>
+        public bool IsFinal { get; init; }
+
+        // -- INowMessage --
+
+        public static byte TypeMessageClass => NowBrowserMessageClass.Tab;
+        public static byte TypeMessageKind => (byte)BrowserTabMessageKind.FindResult;
+
+        byte INowMessage.MessageClass => NowBrowserMessageClass.Tab;
+        byte INowMessage.MessageKind => (byte)BrowserTabMessageKind.FindResult;
+
+        // -- INowDeserialize --
+
+        static NowMsgBrowserTabFindResult INowDeserialize<NowMsgBrowserTabFindResult>.Deserialize(ushort flags, NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(Size);
+            var tabId = cursor.ReadUInt32Le();
+            var matches = cursor.ReadUInt32Le();
+            var activeOrdinal = cursor.ReadUInt32Le();
+            var activeRect = NowBrowserRect.Deserialize(cursor);
+            return new NowMsgBrowserTabFindResult(tabId, matches, activeOrdinal, activeRect)
+            {
+                IsFinal = (flags & FinalFlag) != 0,
+            };
+        }
+
+        // -- INowSerialize --
+
+        ushort INowSerialize.Flags => IsFinal ? FinalFlag : (ushort)0;
+        uint INowSerialize.BodySize => Size;
+
+        void INowSerialize.SerializeBody(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(Size);
+            cursor.WriteUint32Le(TabId);
+            cursor.WriteUint32Le(Matches);
+            cursor.WriteUint32Le(ActiveOrdinal);
+            ActiveRect.Serialize(cursor);
+        }
+
+        /// <summary>
+        /// NOW-BROWSER: NOW_BROWSER_FIND_FINAL
+        /// </summary>
+        private const ushort FinalFlag = 0x0001;
+
+        private const uint Size = 12 + NowBrowserRect.Size;
+    }
+
+    /// <summary>
+    /// Asks for a tab's session history, for a back or forward menu.
+    ///
+    /// NOW-BROWSER: NOW_BROWSER_TAB_HISTORY_REQ_MSG
+    /// </summary>
+    public sealed record NowMsgBrowserTabHistoryReq(uint RequestId, uint TabId)
+        : INowSerialize, INowDeserialize<NowMsgBrowserTabHistoryReq>
+    {
+        // -- INowMessage --
+
+        public static byte TypeMessageClass => NowBrowserMessageClass.Tab;
+        public static byte TypeMessageKind => (byte)BrowserTabMessageKind.HistoryReq;
+
+        byte INowMessage.MessageClass => NowBrowserMessageClass.Tab;
+        byte INowMessage.MessageKind => (byte)BrowserTabMessageKind.HistoryReq;
+
+        // -- INowDeserialize --
+
+        static NowMsgBrowserTabHistoryReq INowDeserialize<NowMsgBrowserTabHistoryReq>.Deserialize(ushort flags, NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(Size);
+            var requestId = cursor.ReadUInt32Le();
+            var tabId = cursor.ReadUInt32Le();
+            return new NowMsgBrowserTabHistoryReq(requestId, tabId);
+        }
+
+        // -- INowSerialize --
+
+        ushort INowSerialize.Flags => 0;
+        uint INowSerialize.BodySize => Size;
+
+        void INowSerialize.SerializeBody(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(Size);
+            cursor.WriteUint32Le(RequestId);
+            cursor.WriteUint32Le(TabId);
+        }
+
+        private const uint Size = 8;
+    }
+
+    /// <summary>
+    /// One entry of a tab's session history: a NOW_BROWSER_IMAGE_REF for its icon (0 for none), the
+    /// page title, which is page-controlled, and the URL formatted for display.
+    /// </summary>
+    public sealed record NowBrowserHistoryEntry(uint Icon, string Title, string Url)
+    {
+        internal uint Size => 4 + NowVarStr.LengthOf(Title) + NowVarStr.LengthOf(Url);
+
+        internal void Serialize(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(4);
+            cursor.WriteUint32Le(Icon);
+            cursor.WriteBrowserStr(Title);
+            cursor.WriteBrowserStr(Url);
+        }
+
+        internal static NowBrowserHistoryEntry Deserialize(NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(4);
+            var icon = cursor.ReadUInt32Le();
+            var title = cursor.ReadBrowserStr();
+            var url = cursor.ReadBrowserStr();
+            return new NowBrowserHistoryEntry(icon, title, url);
+        }
+    }
+
+    /// <summary>
+    /// The server's answer to a <see cref="NowMsgBrowserTabHistoryReq"/>: the tab's session history,
+    /// oldest first.
+    ///
+    /// NOW-BROWSER: NOW_BROWSER_TAB_HISTORY_RSP_MSG
+    /// </summary>
+    public sealed class NowMsgBrowserTabHistoryRsp : INowSerialize, INowDeserialize<NowMsgBrowserTabHistoryRsp>
+    {
+        // -- INowMessage --
+
+        public static byte TypeMessageClass => NowBrowserMessageClass.Tab;
+        public static byte TypeMessageKind => (byte)BrowserTabMessageKind.HistoryRsp;
+
+        byte INowMessage.MessageClass => NowBrowserMessageClass.Tab;
+        byte INowMessage.MessageKind => (byte)BrowserTabMessageKind.HistoryRsp;
+
+        // -- INowDeserialize --
+
+        /// <summary>
+        /// A successful answer whose current index names no entry is malformed; an error answer's
+        /// history is ignored.
+        /// </summary>
+        static NowMsgBrowserTabHistoryRsp INowDeserialize<NowMsgBrowserTabHistoryRsp>.Deserialize(ushort flags, NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(4);
+            var requestId = cursor.ReadUInt32Le();
+            var status = NowStatus.Deserialize(cursor);
+            cursor.EnsureEnoughBytes(4);
+            var currentIndex = cursor.ReadUInt32Le();
+            var count = cursor.ReadCount();
+            var entries = new List<NowBrowserHistoryEntry>();
+            for (var i = 0; i < count; i++)
+            {
+                entries.Add(NowBrowserHistoryEntry.Deserialize(cursor));
+            }
+
+            if (!status.IsSuccess)
+            {
+                return new NowMsgBrowserTabHistoryRsp(requestId, status, 0, []);
+            }
+
+            if (currentIndex >= entries.Count)
+            {
+                throw new NowDecodeException(NowDecodeException.ErrorKind.InvalidHistoryIndex);
+            }
+
+            return new NowMsgBrowserTabHistoryRsp(requestId, status, currentIndex, entries);
+        }
+
+        // -- INowSerialize --
+
+        ushort INowSerialize.Flags => 0;
+
+        uint INowSerialize.BodySize =>
+            8
+            + _status.Size
+            + NowVarU32.LengthOf((uint)Entries.Count)
+            + Entries.Aggregate(0u, (size, entry) => size + entry.Size);
+
+        void INowSerialize.SerializeBody(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(4);
+            cursor.WriteUint32Le(RequestId);
+            _status.Serialize(cursor);
+            cursor.EnsureEnoughBytes(4);
+            cursor.WriteUint32Le(CurrentIndex);
+            cursor.WriteVarU32((uint)Entries.Count);
+            foreach (var entry in Entries)
+            {
+                entry.Serialize(cursor);
+            }
+        }
+
+        // -- impl --
+
+        private NowMsgBrowserTabHistoryRsp(
+            uint requestId,
+            NowStatus status,
+            uint currentIndex,
+            IReadOnlyList<NowBrowserHistoryEntry> entries
+        )
+        {
+            RequestId = requestId;
+            _status = status;
+            CurrentIndex = currentIndex;
+            Entries = entries;
+        }
+
+        /// <summary>
+        /// A successful answer.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// When <paramref name="currentIndex"/> names none of <paramref name="entries"/>.
+        /// </exception>
+        public NowMsgBrowserTabHistoryRsp(uint requestId, uint currentIndex, IReadOnlyList<NowBrowserHistoryEntry> entries)
+            : this(requestId, NowStatus.Success(), currentIndex, entries)
+        {
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(currentIndex, (uint)entries.Count);
+        }
+
+        /// <summary>
+        /// An answer reporting that the server failed, which carries no history.
+        /// </summary>
+        public static NowMsgBrowserTabHistoryRsp FromError(uint requestId, NowStatusException error)
+        {
+            return new NowMsgBrowserTabHistoryRsp(requestId, NowStatus.Error(error), 0, []);
+        }
+
+        public uint RequestId { get; }
+
+        /// <summary>
+        /// The index of the current entry in <see cref="Entries"/>. The Go to history entry command
+        /// takes an offset from it.
+        /// </summary>
+        public uint CurrentIndex { get; }
+
+        /// <summary>
+        /// The entries, oldest first; empty in an error answer.
+        /// </summary>
+        public IReadOnlyList<NowBrowserHistoryEntry> Entries { get; }
+
+        /// <summary>
+        /// The entry the tab shows, null in an error answer.
+        /// </summary>
+        public NowBrowserHistoryEntry? CurrentEntry => CurrentIndex < Entries.Count ? Entries[(int)CurrentIndex] : null;
+
+        public bool IsSuccess => _status.IsSuccess;
+
+        /// <summary>
+        /// Throws the server's error if the response carries one.
+        /// </summary>
+        public void ThrowIfError()
+        {
+            _status.ThrowIfError();
+        }
+
+        private readonly NowStatus _status;
     }
 }

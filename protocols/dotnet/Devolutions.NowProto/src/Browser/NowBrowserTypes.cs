@@ -78,6 +78,35 @@ namespace Devolutions.NowProto.Browser
     }
 
     /// <summary>
+    /// A rectangle in remote desktop coordinates, in pixels: the top-left corner and the size.
+    ///
+    /// NOW-BROWSER: NOW_BROWSER_RECT
+    /// </summary>
+    public readonly record struct NowBrowserRect(int X, int Y, uint Width, uint Height)
+    {
+        internal const uint Size = 16;
+
+        internal void Serialize(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(Size);
+            cursor.WriteUint32Le(unchecked((uint)X));
+            cursor.WriteUint32Le(unchecked((uint)Y));
+            cursor.WriteUint32Le(Width);
+            cursor.WriteUint32Le(Height);
+        }
+
+        internal static NowBrowserRect Deserialize(NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(Size);
+            var x = unchecked((int)cursor.ReadUInt32Le());
+            var y = unchecked((int)cursor.ReadUInt32Le());
+            var width = cursor.ReadUInt32Le();
+            var height = cursor.ReadUInt32Le();
+            return new NowBrowserRect(x, y, width, height);
+        }
+    }
+
+    /// <summary>
     /// An answer to a question the user was asked.
     ///
     /// NOW-BROWSER: NOW_BROWSER_DECISION
@@ -136,6 +165,31 @@ namespace Devolutions.NowProto.Browser
         /// The client follows tab states without drawing any tab interface.
         /// </summary>
         State = 0x0000_0080,
+    }
+
+    /// <summary>
+    /// Download class capabilities.
+    /// </summary>
+    [Flags]
+    public enum NowBrowserDownloadCaps : uint
+    {
+        None = 0,
+
+        /// <summary>
+        /// The client shows download progress and offers download actions.
+        /// </summary>
+        State = 0x0000_0001,
+
+        /// <summary>
+        /// Finished downloads are pushed to the client, which stores them where its user chooses.
+        /// Needs the transfer class's push capability.
+        /// </summary>
+        Deliver = 0x0000_0002,
+
+        /// <summary>
+        /// The client asks its user to keep or discard dangerous downloads.
+        /// </summary>
+        Danger = 0x0000_0004,
     }
 
     /// <summary>

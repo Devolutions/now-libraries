@@ -671,5 +671,248 @@ namespace Devolutions.NowProto.Tests
             );
             Assert.Equal(NowDecodeException.ErrorKind.ListCountExceedsMessage, exception.Kind);
         }
+
+        [Fact]
+        public void FindCommandCarriesItsFlagsInValue()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_COMMAND_MSG
+            // command 0x0010, value 0x1 forward | 0x2 match case = 0x3, text "a".
+            var msg = new NowMsgBrowserTabCommand(3, NowBrowserTabCommand.Find)
+            {
+                Value = NowMsgBrowserTabCommand.FindForward | NowMsgBrowserTabCommand.FindMatchCase,
+                Text = "a",
+            };
+
+            var encoded = new byte[]
+            {
+                0x0D, 0x00, 0x00, 0x00, 0x21, 0x03, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x10, 0x00, 0x03, 0x00,
+                0x00, 0x00, 0x01, 0x61, 0x00
+            };
+
+            Assert.Equal(msg, NowTest.MessageRoundtrip(msg, encoded));
+            Assert.Equal(0x4u, NowMsgBrowserTabCommand.FindNext);
+        }
+
+        [Fact]
+        public void TabStatusText()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_STATUS_TEXT_MSG
+            // tabId 3, text "a.b".
+            var msg = new NowMsgBrowserTabStatusText(3, "a.b");
+
+            var encoded = new byte[]
+            {
+                0x09, 0x00, 0x00, 0x00, 0x21, 0x06, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x03, 0x61, 0x2E, 0x62,
+                0x00
+            };
+
+            Assert.Equal(msg, NowTest.MessageRoundtrip(msg, encoded));
+        }
+
+        private static NowMsgBrowserTabFindResult SampleFindResult() =>
+            new(3, 5, 2, new NowBrowserRect(-1, 20, 30, 40)) { IsFinal = true };
+
+        [Fact]
+        public void TabFindResult()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_FIND_RESULT_MSG
+            // msgFlags FINAL; tabId 3, matches 5, activeOrdinal 2, activeRect x -1 (signed), y 20, 30 x 40.
+            var encoded = new byte[]
+            {
+                0x1C, 0x00, 0x00, 0x00, 0x21, 0x07, 0x01, 0x00, 0x03, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00,
+                0x02, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x14, 0x00, 0x00, 0x00, 0x1E, 0x00, 0x00, 0x00,
+                0x28, 0x00, 0x00, 0x00
+            };
+
+            var decoded = NowTest.MessageRoundtrip(SampleFindResult(), encoded);
+
+            Assert.Equal(SampleFindResult(), decoded);
+            Assert.True(decoded.IsFinal);
+            Assert.Equal(-1, decoded.ActiveRect.X);
+        }
+
+        [Fact]
+        public void TruncatedTabFindResultIsRejected()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_RECT
+            // The rectangle is 16 bytes; one short of it cannot be decoded.
+            var encoded = Encode(SampleFindResult());
+            var truncated = encoded[..^1];
+            truncated[0] -= 1;
+
+            Assert.Throws<NowDecodeException>(
+                () => NowMessage.Read(new NowReadCursor(truncated)).Deserialize<NowMsgBrowserTabFindResult>()
+            );
+        }
+
+        [Fact]
+        public void TabHistoryRequest()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_HISTORY_REQ_MSG
+            // requestId 0x80000001 (client-allocated), tabId 3.
+            var msg = new NowMsgBrowserTabHistoryReq(0x8000_0001, 3);
+
+            var encoded = new byte[]
+            {
+                0x08, 0x00, 0x00, 0x00, 0x21, 0x08, 0x00, 0x00, 0x01, 0x00, 0x00, 0x80, 0x03, 0x00, 0x00, 0x00
+            };
+
+            Assert.Equal(msg, NowTest.MessageRoundtrip(msg, encoded));
+        }
+
+        private static NowMsgBrowserTabHistoryRsp SampleHistory() => new(
+            0x8000_0001,
+            1,
+            [new NowBrowserHistoryEntry(0, "A", "a.b"), new NowBrowserHistoryEntry(9, "B", "c.d")]
+        );
+
+        [Fact]
+        public void TabHistoryResponse()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_HISTORY_RSP_MSG
+            // requestId, a 10-byte success NOW_STATUS, currentIndex 1, two entries of icon, title and URL.
+            var encoded = new byte[]
+            {
+                0x2B, 0x00, 0x00, 0x00, 0x21, 0x09, 0x00, 0x00, 0x01, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00,
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x01,
+                0x41, 0x00, 0x03, 0x61, 0x2E, 0x62, 0x00, 0x09, 0x00, 0x00, 0x00, 0x01, 0x42, 0x00, 0x03, 0x63,
+                0x2E, 0x64, 0x00
+            };
+
+            var decoded = NowTest.MessageRoundtrip(SampleHistory(), encoded);
+
+            Assert.True(decoded.IsSuccess);
+            Assert.Equal(0x8000_0001u, decoded.RequestId);
+            Assert.Equal(1u, decoded.CurrentIndex);
+            Assert.Equal(SampleHistory().Entries, decoded.Entries);
+            Assert.Equal(new NowBrowserHistoryEntry(9, "B", "c.d"), decoded.CurrentEntry);
+        }
+
+        [Fact]
+        public void TabHistoryErrorResponseCarriesNoHistory()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_HISTORY_RSP_MSG
+            // An error NOW_STATUS (NOW_CODE_NOT_FOUND, 0x0004), currentIndex 0, no entries.
+            var response = NowMsgBrowserTabHistoryRsp.FromError(
+                0x8000_0001,
+                new NowProtocolException(NowProtocolErrorCode.NotFound)
+            );
+
+            var encoded = new byte[]
+            {
+                0x13, 0x00, 0x00, 0x00, 0x21, 0x09, 0x00, 0x00, 0x01, 0x00, 0x00, 0x80, 0x01, 0x00, 0x01, 0x00,
+                0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+            };
+
+            var decoded = NowTest.MessageRoundtrip(response, encoded);
+
+            Assert.False(decoded.IsSuccess);
+            var exception = Assert.Throws<NowProtocolException>(() => decoded.ThrowIfError());
+            Assert.Equal(NowProtocolErrorCode.NotFound, exception.NowProtocolError);
+            Assert.Empty(decoded.Entries);
+            Assert.Null(decoded.CurrentEntry);
+
+            // The receiver ignores the history of an error answer, so a non-zero index (at offset 22)
+            // does not make it malformed.
+            encoded[22] = 5;
+            var ignored = NowMessage.Read(new NowReadCursor(encoded)).Deserialize<NowMsgBrowserTabHistoryRsp>();
+            Assert.Equal(0u, ignored.CurrentIndex);
+        }
+
+        [Fact]
+        public void TabHistoryCurrentIndexMustNameAnEntry()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_HISTORY_RSP_MSG
+            // currentIndex is the index of the current entry in entries, so a success without one is
+            // malformed.
+            var entry = new NowBrowserHistoryEntry(0, "", "");
+            Assert.Throws<ArgumentOutOfRangeException>(() => new NowMsgBrowserTabHistoryRsp(1, 2, [entry, entry]));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new NowMsgBrowserTabHistoryRsp(1, 0, []));
+
+            // currentIndex is at offset 22, after the header, the request identifier and the status.
+            var encoded = Encode(SampleHistory());
+            Assert.Equal(1, encoded[22]);
+            encoded[22] = 2;
+
+            var exception = Assert.Throws<NowDecodeException>(
+                () => NowMessage.Read(new NowReadCursor(encoded)).Deserialize<NowMsgBrowserTabHistoryRsp>()
+            );
+            Assert.Equal(NowDecodeException.ErrorKind.InvalidHistoryIndex, exception.Kind);
+        }
+
+        private static NowMsgBrowserDownloadState SampleDownloadState() =>
+            new(0x10, "f.zip", new NowBrowserOrigin("https://a.b", "a.b"))
+            {
+                TabId = 3,
+                State = NowBrowserDownloadState.Waiting,
+                Danger = NowBrowserDownloadDanger.DangerousFileType,
+                Received = 0x0102,
+                DangerText = "!",
+            };
+
+        [Fact]
+        public void DownloadState()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_DOWNLOAD_STATE_MSG
+            // downloadId 0x10, tabId 3, state 5 (waiting), danger 1 (dangerous file type), received
+            // 0x102, total unknown (all ones), streamId 0, fileName "f.zip", origin, dangerText "!".
+            var encoded = new byte[]
+            {
+                0x3A, 0x00, 0x00, 0x00, 0x26, 0x01, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00,
+                0x05, 0x01, 0x02, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x05, 0x66, 0x2E, 0x7A, 0x69, 0x70, 0x00, 0x0B, 0x68, 0x74,
+                0x74, 0x70, 0x73, 0x3A, 0x2F, 0x2F, 0x61, 0x2E, 0x62, 0x00, 0x03, 0x61, 0x2E, 0x62, 0x00, 0x01,
+                0x21, 0x00
+            };
+
+            var decoded = NowTest.MessageRoundtrip(SampleDownloadState(), encoded);
+
+            Assert.Equal(SampleDownloadState(), decoded);
+            Assert.Null(decoded.KnownTotal);
+        }
+
+        [Fact]
+        public void DownloadTotalIsKnownUnlessAllOnes()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_DOWNLOAD_STATE_MSG
+            Assert.Equal(0xFFFF_FFFF_FFFF_FFFEul, (SampleDownloadState() with { Total = 0xFFFF_FFFF_FFFF_FFFE }).KnownTotal);
+            Assert.Equal(0ul, (SampleDownloadState() with { Total = 0 }).KnownTotal);
+        }
+
+        [Fact]
+        public void DownloadActionAndRemoved()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_DOWNLOAD_ACTION_MSG
+            // downloadId 0x10, action 5 (deliver).
+            var action = new NowMsgBrowserDownloadAction(0x10, NowBrowserDownloadAction.Deliver);
+            Assert.Equal(
+                action,
+                NowTest.MessageRoundtrip(action, [0x05, 0x00, 0x00, 0x00, 0x26, 0x02, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x05])
+            );
+
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_DOWNLOAD_REMOVED_MSG
+            var removed = new NowMsgBrowserDownloadRemoved(0x10);
+            Assert.Equal(
+                removed,
+                NowTest.MessageRoundtrip(removed, [0x04, 0x00, 0x00, 0x00, 0x26, 0x03, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00])
+            );
+        }
+
+        [Fact]
+        public void CapsetNegotiationDeliversDownloadsOnlyWithTransferPush()
+        {
+            // oracle: spec protocols/docs/NOW-BROWSER-spec.md §Capability Dependencies
+            var all = NowBrowserDownloadCaps.State | NowBrowserDownloadCaps.Deliver | NowBrowserDownloadCaps.Danger;
+            var client = new NowMsgBrowserCapset("client")
+                .WithDownloadCaps(all)
+                .WithCapability(NowBrowserMessageClass.Transfer, 0x4);
+            var server = new NowMsgBrowserCapset("server").WithDownloadCaps(all);
+
+            Assert.Equal(NowBrowserDownloadCaps.State | NowBrowserDownloadCaps.Danger, client.Negotiate(server).DownloadCaps);
+
+            var reply = client.Negotiate(server.WithCapability(NowBrowserMessageClass.Transfer, 0x4));
+            Assert.Equal(all, reply.DownloadCaps);
+            client.CheckReply(reply);
+        }
     }
 }

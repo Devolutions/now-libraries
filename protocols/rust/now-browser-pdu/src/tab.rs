@@ -1,13 +1,17 @@
 //! Tab class messages: tab states and the commands of a client that draws the browser interface.
 
 use alloc::string::String;
+use alloc::vec::Vec;
 
 use bitflags::bitflags;
-use ironrdp_core::{ensure_size, DecodeResult, EncodeResult, ReadCursor, WriteCursor};
-use now_proto_pdu::NowMessageClass;
+use ironrdp_core::{
+    ensure_size, invalid_field_err, Decode as _, DecodeResult, Encode as _, EncodeResult, IntoOwned as _, ReadCursor,
+    WriteCursor,
+};
+use now_proto_pdu::{NowMessageClass, NowStatus, NowStatusError};
 
-use crate::wire::{impl_encode_via_body, read_str, str_size, write_str, Body};
-use crate::{NowBrowserContext, NowBrowserMessageClass, NowBrowserOrigin};
+use crate::wire::{count_size, impl_encode_via_body, read_count, read_str, str_size, write_count, write_str, Body};
+use crate::{NowBrowserContext, NowBrowserMessageClass, NowBrowserOrigin, NowBrowserRect};
 
 /// Message types of the tab class.
 pub struct NowBrowserTabMsgKind;
@@ -326,6 +330,12 @@ impl NowBrowserTabCommandMsg {
     pub const DISPOSITION_BACKGROUND_TAB: u32 = 2;
     pub const DISPOSITION_WINDOW: u32 = 3;
 
+    /// Find flag: search forward from the current match rather than backward.
+    pub const FIND_FORWARD: u32 = 0x1;
+    pub const FIND_MATCH_CASE: u32 = 0x2;
+    /// Find flag: move to the next match of the same text rather than start a new search.
+    pub const FIND_NEXT: u32 = 0x4;
+
     pub fn new(tab_id: u32, command: NowBrowserTabCommand) -> Self {
         Self {
             tab_id,
@@ -377,3 +387,341 @@ impl Body for NowBrowserTabCommandMsg {
 }
 
 impl_encode_via_body!(NowBrowserTabCommandMsg);
+
+/// Reports the status text, such as the target of a hovered link. Empty text hides it.
+///
+/// NOW-BROWSER: NOW_BROWSER_TAB_STATUS_TEXT_MSG
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowBrowserTabStatusTextMsg {
+    pub tab_id: u32,
+    pub text: String,
+}
+
+impl NowBrowserTabStatusTextMsg {
+    const FIXED_PART_SIZE: usize = 4;
+
+    pub fn new(tab_id: u32, text: impl Into<String>) -> Self {
+        Self {
+            tab_id,
+            text: text.into(),
+        }
+    }
+
+    pub(crate) fn decode_body(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_TAB_STATUS_TEXT_MSG", in: src, size: Self::FIXED_PART_SIZE);
+        Ok(Self {
+            tab_id: src.read_u32(),
+            text: read_str(src)?,
+        })
+    }
+}
+
+impl Body for NowBrowserTabStatusTextMsg {
+    const NAME: &'static str = "NOW_BROWSER_TAB_STATUS_TEXT_MSG";
+    const CLASS: NowMessageClass = NowBrowserMessageClass::TAB;
+    const KIND: u8 = NowBrowserTabMsgKind::STATUS_TEXT;
+
+    fn body_size(&self) -> usize {
+        Self::FIXED_PART_SIZE.saturating_add(str_size(&self.text))
+    }
+
+    fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: Self::NAME, in: dst, size: self.body_size());
+        dst.write_u32(self.tab_id);
+        write_str(dst, &self.text)
+    }
+}
+
+impl_encode_via_body!(NowBrowserTabStatusTextMsg);
+
+/// Reports find-in-page progress for the last Find command.
+///
+/// NOW-BROWSER: NOW_BROWSER_TAB_FIND_RESULT_MSG
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NowBrowserTabFindResultMsg {
+    /// The count of matches is final.
+    pub is_final: bool,
+    pub tab_id: u32,
+    /// The number of matches so far.
+    pub matches: u32,
+    /// The 1-based position of the highlighted match, or 0.
+    pub active_ordinal: u32,
+    /// The rectangle around the highlighted match.
+    pub active_rect: NowBrowserRect,
+}
+
+impl NowBrowserTabFindResultMsg {
+    const FINAL: u16 = 0x0001;
+    const SIZE: usize = 12 + NowBrowserRect::SIZE;
+
+    /// A result that is not final: more results for the same search follow.
+    pub fn new(tab_id: u32, matches: u32, active_ordinal: u32, active_rect: NowBrowserRect) -> Self {
+        Self {
+            is_final: false,
+            tab_id,
+            matches,
+            active_ordinal,
+            active_rect,
+        }
+    }
+
+    #[must_use]
+    pub fn with_final(mut self, is_final: bool) -> Self {
+        self.is_final = is_final;
+        self
+    }
+
+    pub(crate) fn decode_body(flags: u16, src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_TAB_FIND_RESULT_MSG", in: src, size: Self::SIZE);
+        Ok(Self {
+            is_final: flags & Self::FINAL != 0,
+            tab_id: src.read_u32(),
+            matches: src.read_u32(),
+            active_ordinal: src.read_u32(),
+            active_rect: NowBrowserRect::decode(src)?,
+        })
+    }
+}
+
+impl Body for NowBrowserTabFindResultMsg {
+    const NAME: &'static str = "NOW_BROWSER_TAB_FIND_RESULT_MSG";
+    const CLASS: NowMessageClass = NowBrowserMessageClass::TAB;
+    const KIND: u8 = NowBrowserTabMsgKind::FIND_RESULT;
+
+    fn flags(&self) -> u16 {
+        if self.is_final {
+            Self::FINAL
+        } else {
+            0
+        }
+    }
+
+    fn body_size(&self) -> usize {
+        Self::SIZE
+    }
+
+    fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: Self::NAME, in: dst, size: Self::SIZE);
+        dst.write_u32(self.tab_id);
+        dst.write_u32(self.matches);
+        dst.write_u32(self.active_ordinal);
+        self.active_rect.encode(dst)
+    }
+}
+
+impl_encode_via_body!(NowBrowserTabFindResultMsg);
+
+/// Asks for a tab's session history, for a back or forward menu.
+///
+/// NOW-BROWSER: NOW_BROWSER_TAB_HISTORY_REQ_MSG
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NowBrowserTabHistoryReqMsg {
+    pub request_id: u32,
+    pub tab_id: u32,
+}
+
+impl NowBrowserTabHistoryReqMsg {
+    const SIZE: usize = 8;
+
+    pub fn new(request_id: u32, tab_id: u32) -> Self {
+        Self { request_id, tab_id }
+    }
+
+    pub(crate) fn decode_body(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_TAB_HISTORY_REQ_MSG", in: src, size: Self::SIZE);
+        Ok(Self {
+            request_id: src.read_u32(),
+            tab_id: src.read_u32(),
+        })
+    }
+}
+
+impl Body for NowBrowserTabHistoryReqMsg {
+    const NAME: &'static str = "NOW_BROWSER_TAB_HISTORY_REQ_MSG";
+    const CLASS: NowMessageClass = NowBrowserMessageClass::TAB;
+    const KIND: u8 = NowBrowserTabMsgKind::HISTORY_REQ;
+
+    fn body_size(&self) -> usize {
+        Self::SIZE
+    }
+
+    fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: Self::NAME, in: dst, size: Self::SIZE);
+        dst.write_u32(self.request_id);
+        dst.write_u32(self.tab_id);
+        Ok(())
+    }
+}
+
+impl_encode_via_body!(NowBrowserTabHistoryReqMsg);
+
+/// One entry of a tab's session history.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct NowBrowserHistoryEntry {
+    /// A NOW_BROWSER_IMAGE_REF for the entry's icon, 0 for none.
+    pub icon: u32,
+    /// The page title. Page-controlled.
+    pub title: String,
+    /// The entry's URL, formatted for display.
+    pub url: String,
+}
+
+impl NowBrowserHistoryEntry {
+    pub fn new(icon: u32, title: impl Into<String>, url: impl Into<String>) -> Self {
+        Self {
+            icon,
+            title: title.into(),
+            url: url.into(),
+        }
+    }
+
+    fn size(&self) -> usize {
+        4usize
+            .saturating_add(str_size(&self.title))
+            .saturating_add(str_size(&self.url))
+    }
+
+    fn encode(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: "NOW_BROWSER_TAB_HISTORY_RSP_MSG", in: dst, size: 4);
+        dst.write_u32(self.icon);
+        write_str(dst, &self.title)?;
+        write_str(dst, &self.url)
+    }
+
+    fn decode(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_TAB_HISTORY_RSP_MSG", in: src, size: 4);
+        Ok(Self {
+            icon: src.read_u32(),
+            title: read_str(src)?,
+            url: read_str(src)?,
+        })
+    }
+}
+
+/// The server's answer to a [`NowBrowserTabHistoryReqMsg`]: the tab's session history, oldest first.
+///
+/// NOW-BROWSER: NOW_BROWSER_TAB_HISTORY_RSP_MSG
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowBrowserTabHistoryRspMsg {
+    request_id: u32,
+    status: NowStatus<'static>,
+    current_index: u32,
+    entries: Vec<NowBrowserHistoryEntry>,
+}
+
+impl NowBrowserTabHistoryRspMsg {
+    /// A successful answer. Fails unless `current_index` names one of `entries`.
+    pub fn new(request_id: u32, current_index: u32, entries: Vec<NowBrowserHistoryEntry>) -> EncodeResult<Self> {
+        if !Self::index_in_range(current_index, &entries) {
+            return Err(invalid_field_err!("currentIndex", "not the index of an entry"));
+        }
+        Ok(Self {
+            request_id,
+            status: NowStatus::new_success(),
+            current_index,
+            entries,
+        })
+    }
+
+    /// An answer reporting that the server failed, which carries no history.
+    pub fn from_error(request_id: u32, error: impl Into<NowStatusError>) -> Self {
+        Self {
+            request_id,
+            status: NowStatus::new_error(error),
+            current_index: 0,
+            entries: Vec::new(),
+        }
+    }
+
+    pub fn to_result(&self) -> Result<(), NowStatusError> {
+        self.status.to_result()
+    }
+
+    pub fn request_id(&self) -> u32 {
+        self.request_id
+    }
+
+    /// The index of the current entry in [`Self::entries`]. The Go to history entry command takes
+    /// an offset from it.
+    pub fn current_index(&self) -> u32 {
+        self.current_index
+    }
+
+    /// The entries, oldest first; empty in an error answer.
+    pub fn entries(&self) -> &[NowBrowserHistoryEntry] {
+        &self.entries
+    }
+
+    /// The entry the tab shows, `None` in an error answer.
+    pub fn current_entry(&self) -> Option<&NowBrowserHistoryEntry> {
+        usize::try_from(self.current_index)
+            .ok()
+            .and_then(|index| self.entries.get(index))
+    }
+
+    fn index_in_range(current_index: u32, entries: &[NowBrowserHistoryEntry]) -> bool {
+        usize::try_from(current_index).is_ok_and(|index| index < entries.len())
+    }
+
+    /// Decodes the answer. A successful answer whose `currentIndex` names no entry is malformed; an
+    /// error answer's history is ignored.
+    pub(crate) fn decode_body(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_TAB_HISTORY_RSP_MSG", in: src, size: 4);
+        let request_id = src.read_u32();
+        let status = NowStatus::decode(src)?.into_owned();
+        ensure_size!(ctx: "NOW_BROWSER_TAB_HISTORY_RSP_MSG", in: src, size: 4);
+        let current_index = src.read_u32();
+        let count = read_count(src)?;
+        let mut entries = Vec::new();
+        for _ in 0..count {
+            entries.push(NowBrowserHistoryEntry::decode(src)?);
+        }
+        if status.to_result().is_err() {
+            return Ok(Self {
+                request_id,
+                status,
+                current_index: 0,
+                entries: Vec::new(),
+            });
+        }
+        if !Self::index_in_range(current_index, &entries) {
+            return Err(invalid_field_err!("currentIndex", "not the index of an entry"));
+        }
+        Ok(Self {
+            request_id,
+            status,
+            current_index,
+            entries,
+        })
+    }
+}
+
+impl Body for NowBrowserTabHistoryRspMsg {
+    const NAME: &'static str = "NOW_BROWSER_TAB_HISTORY_RSP_MSG";
+    const CLASS: NowMessageClass = NowBrowserMessageClass::TAB;
+    const KIND: u8 = NowBrowserTabMsgKind::HISTORY_RSP;
+
+    fn body_size(&self) -> usize {
+        self.entries.iter().fold(
+            8usize
+                .saturating_add(self.status.size())
+                .saturating_add(count_size(self.entries.len())),
+            |size, entry| size.saturating_add(entry.size()),
+        )
+    }
+
+    fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: Self::NAME, in: dst, size: 4);
+        dst.write_u32(self.request_id);
+        self.status.encode(dst)?;
+        ensure_size!(ctx: Self::NAME, in: dst, size: 4);
+        dst.write_u32(self.current_index);
+        write_count(dst, self.entries.len())?;
+        for entry in &self.entries {
+            entry.encode(dst)?;
+        }
+        Ok(())
+    }
+}
+
+impl_encode_via_body!(NowBrowserTabHistoryRspMsg);

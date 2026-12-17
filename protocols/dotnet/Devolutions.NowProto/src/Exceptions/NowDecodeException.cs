@@ -29,6 +29,7 @@ namespace Devolutions.NowProto.Exceptions
             MaxMessageSizeTooSmall,
             InvalidStringTerminator,
             StringContainsNull,
+            InvalidHistoryIndex,
         }
 
         private static string KindToMessage(ErrorKind kind)
@@ -49,6 +50,7 @@ namespace Devolutions.NowProto.Exceptions
                 ErrorKind.MaxMessageSizeTooSmall => "The maximum message size is below the minimum.",
                 ErrorKind.InvalidStringTerminator => "The string terminator is not 0x00.",
                 ErrorKind.StringContainsNull => "The string contains U+0000.",
+                ErrorKind.InvalidHistoryIndex => "The current history index names no entry.",
                 _ => throw new UnreachableException("Should not be constructed with invalid kind."),
             };
         }

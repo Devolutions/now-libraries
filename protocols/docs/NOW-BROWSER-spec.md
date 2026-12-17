@@ -843,6 +843,9 @@ packet-beta
   160-191: "entries (variable)"
 ```
 
+**status (variable)**: A NOW_STATUS. On error, `currentIndex` is 0 and `entries` is empty, and the
+client ignores both.
+
 **currentIndex (4 bytes)**: The index of the current entry in `entries`.
 
 **entries (variable)**: A NOW_BROWSER_LIST of entries, oldest first, each a NOW_BROWSER_IMAGE_REF
