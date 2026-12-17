@@ -115,11 +115,14 @@ The NOW_VARSTR structure is used to represent variable-length strings that could
 packet-beta
   0-31: "len (variable)"
   32-63: "str (variable)"
+  64-71: "null"
 ```
 
 **len (variable)**: A NOW_VARU32 structure containing the string length, excluding the null terminator.
 
 **str (variable)**: The UTF-8 encoded string excluding the null terminator.
+
+**null (1 byte)**: The null terminator, 0x00. A receiver rejects a string with any other value here.
 
 ##### NOW_GUID
 
@@ -129,11 +132,14 @@ The NOW_GUID structure is a GUID encoded in a NOW_VARSTR structure, as a lowerca
 packet-beta
   0-31: "len (variable)"
   32-63: "str (variable)"
+  64-71: "null"
 ```
 
 **len (variable)**: A NOW_VARU32 structure containing the string length (36), excluding the null terminator.
 
 **str (variable)**: The UTF-8 encoded lowercase GUID string, excluding the null terminator, like this: 00112233-4455-6677-8899-aabbccddeeff. If the value is omitted, use the null GUID value: 00000000-0000-0000-0000-000000000000.
+
+**null (1 byte)**: The null terminator, 0x00.
 
 #### NOW_BUFFER
 

@@ -1,5 +1,7 @@
 ﻿using System.Text;
 
+using Devolutions.NowProto.Exceptions;
+
 namespace Devolutions.NowProto.Types
 {
     /// <summary>
@@ -22,7 +24,10 @@ namespace Devolutions.NowProto.Types
         {
             var length = cursor.ReadVarU32();
             var data = cursor.ReadBytes(length);
-            cursor.ReadByte(); // null terminator
+            if (cursor.ReadByte() != 0)
+            {
+                throw new NowDecodeException(NowDecodeException.ErrorKind.InvalidStringTerminator);
+            }
 
             return Encoding.UTF8.GetString(data);
         }
