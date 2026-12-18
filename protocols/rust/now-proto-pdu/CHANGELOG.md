@@ -6,6 +6,83 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [[0.5.1](https://github.com/Devolutions/now-libraries/compare/now-proto-pdu-v0.5.0...now-proto-pdu-v0.5.1)] - 2026-12-18
+
+### <!-- 1 -->Features
+
+- Add NOW-BROWSER, the browser interface extension ([#149](https://github.com/Devolutions/now-libraries/issues/149)) ([6e6d764074](https://github.com/Devolutions/now-libraries/commit/6e6d764074b87085846441da31d16beda910835e)) 
+
+  NOW-BROWSER is a virtual channel extension, on the
+  "Devolutions::Now::Browser" dynamic channel, for remoting a web browser
+  over RDP. Its goal is to let the client draw browser UI that RDP cannot
+  carry. Examples are permission prompts, JavaScript dialogs, HTTP
+  authentication and confirmations, which a server would otherwise have to
+  draw into the remote desktop.
+  
+  It reuses NOW-PROTO's core structures (header, variable-length numbers,
+  strings, buffers, GUIDs and status) as well as its heartbeat and close
+  messages. It adds its own message classes, and the two sides negotiate
+  which of them the client handles.
+  
+  - `protocols/docs/NOW-BROWSER-spec.md` specifies the channel, capability
+  negotiation and the message classes.
+  - `now-browser-pdu` is the Rust implementation of the channel class
+  (capabilities and resynchronization) and the prompt class (requests,
+  responses and cancellations). Messages of classes it does not model
+  decode as unknown and keep their bytes.
+  - `now-proto-pdu` makes its core encodings public so that both protocols
+  share one implementation of them. The wire format does not change.
+  - `now-proto-testsuite` adds round-trip and negotiation tests for the
+  new messages.
+  - `Devolutions.NowProto` implements the same messages in the
+  `Devolutions.NowProto.Browser` namespace. Its tests check the same byte
+  vectors as the Rust tests, so the two implementations agree on the wire.
+  The messages live in that library rather than a separate one because its
+  message interfaces and core encodings are internal to it.
+  
+  Notes for reviewers:
+  
+  - The specification states that text carries its null terminator, which
+  is how NOW-PROTO encodes strings.
+  - The IronRDP browser server and agent use this crate pinned to 9ce8dc5
+  on this branch, with end-to-end tests for both client-drawn and
+  server-drawn prompts. A client of another major version gets a channel
+  close instead of a capset.
+  
+  🤖 Generated with [Claude Code](https://claude.com/claude-code)
+  
+  ---------
+
+### <!-- 4 -->Bug Fixes
+
+- Reject NOW_VARSTR strings without a 0x00 terminator ([#150](https://github.com/Devolutions/now-libraries/issues/150)) ([1da68b7d35](https://github.com/Devolutions/now-libraries/commit/1da68b7d35b11a1ea62bbeb4f274d2c1157a1a51)) 
+
+  Every NOW_VARSTR ends with a 0x00 byte. The specification mentioned it
+  ("excluding the null terminator") but did not show it as a field, and
+  the Rust and .NET decoders read it without checking its value.
+  
+  This change:
+  
+  - adds the terminator to the NOW_VARSTR and NOW_GUID diagrams in
+  `NOW-spec.md`, and states that a receiver rejects a string whose
+  terminator is not 0x00;
+  - makes `now-proto-pdu` and `Devolutions.NowProto` reject such strings
+  (`invalid_field` error in Rust, `NowDecodeException` with the new
+  `InvalidStringTerminator` kind in .NET);
+  - adds a regression test in each language.
+  
+  **Compatibility.** The encoding does not change, and both encoders in
+  this repository already write 0x00, so peers built on these libraries
+  are unaffected. A separate implementation that writes any other byte
+  there would decode today and fail after this change. The protocol
+  version is not bumped, since the wire format is the same.
+  
+  #149 adds the same two diagram lines without the receiver rule, so
+  whichever PR merges second needs a one-line conflict resolution in
+  `NOW-spec.md` and in the `NowDecodeException` error kinds.
+
+
+
 ## [[0.5.0](https://github.com/Devolutions/now-libraries/compare/now-proto-pdu-v0.4.4...now-proto-pdu-v0.5.0)] - 2026-10-30
 
 ### <!-- 1 -->Features
