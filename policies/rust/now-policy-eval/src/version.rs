@@ -4,9 +4,15 @@
 
 use core::cmp::Ordering;
 
-/// A version of the contract's version scheme.
+use crate::values::Manager;
+
+/// A version of the contract's version scheme ([§version-scheme]).
+///
+/// Versions compare as the scheme orders them, so `1.2` equals `1.2.0` and build metadata never affects a comparison.
+///
+/// [§version-scheme]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#version-scheme
 #[derive(Debug, Clone)]
-pub(crate) struct Version {
+pub struct Version {
     /// Release components without leading zeros, with trailing zero components removed.
     release: Vec<String>,
     /// The number of release components as written.
@@ -17,7 +23,7 @@ pub(crate) struct Version {
 
 impl Version {
     /// Reads `text` as a version, or returns `None` when it is not one.
-    pub(crate) fn parse(text: &str) -> Option<Self> {
+    pub fn parse(text: &str) -> Option<Self> {
         let text = text.strip_prefix(['v', 'V']).unwrap_or(text);
 
         let (text, build) = match text.split_once('+') {
@@ -74,7 +80,16 @@ impl Version {
         self.release_count
     }
 
-    pub(crate) fn has_prerelease(&self) -> bool {
+    /// Returns whether the version is a pre-release under `manager` ([§def-pre-release]).
+    ///
+    /// A version is a pre-release when it has a pre-release, except under `Winget`, where no version is a pre-release.
+    ///
+    /// [§def-pre-release]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#def-pre-release
+    pub fn is_prerelease(&self, manager: Manager) -> bool {
+        self.has_prerelease() && manager != Manager::Winget
+    }
+
+    fn has_prerelease(&self) -> bool {
         !self.prerelease.is_empty()
     }
 }

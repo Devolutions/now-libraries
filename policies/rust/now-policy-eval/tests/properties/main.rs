@@ -1,8 +1,8 @@
 //! Properties of the evaluator over generated policies and requests, and of the reader over malformed input.
 
 use now_policy_eval::{
-    Check, CustomInstallLocation, CustomParameters, Decision, Elevation, Manager, Operation, OptIns, Outcome, Package,
-    Policy, Request, Scope, Source, evaluate, parse_policy,
+    BypassReading, Check, CustomInstallLocation, CustomParameters, Decision, Elevation, Manager, Operation, OptIns,
+    Outcome, Package, Policy, Request, Scope, Source, evaluate, parse_policy, read_bypass,
 };
 use proptest::prelude::*;
 use proptest::sample::select;
@@ -117,11 +117,46 @@ proptest! {
         // The outcome of a decision follows the check and audit flag.
         let result = evaluate(&policy.parse(&policy.default_ids()), &request, time);
         prop_assert_eq!(result.is_ok(), is_well_formed(&request), "{:?}", result);
+        prop_assert_eq!(request.is_well_formed(), is_well_formed(&request));
         if let Ok(decision) = result {
             let allowed = decision.check == Check::AllowRules || decision.audited;
             prop_assert_eq!(decision.outcome == Outcome::Allow, allowed);
         }
     }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(2000))]
+
+    #[test]
+    fn bypass_request_with_source_is_read_as_its_package_request(
+        policy in generators::policy(),
+        request in generators::request().prop_map(as_bypass_install_or_update),
+        time in generators::time(),
+    ) {
+        // oracle: contract policies/CONTRACT.wire.md §bypass-reading
+        // oracle: contract policies/CONTRACT.policy.md §precedence
+        // A bypass request with `Source` is read as the package request with the same members, which the evaluator finds unreadable exactly when its decision has the check `UnreadableRequest`, whatever the policy and time.
+        let decision = decide(&policy.parse(&policy.default_ids()), &request, time);
+        let expected = match decision.check {
+            Check::UnreadableRequest => BypassReading::Unreadable,
+            _ => BypassReading::Readable { source: request.source.clone() },
+        };
+        prop_assert_eq!(read_bypass(&request), Ok(expected), "{:?}", request);
+    }
+}
+
+/// Makes `request` a bypass Install or Update that keeps its source: an Uninstall becomes an Update, and only `NoUpgrade` remains of its opt-ins and nothing of its architecture.
+fn as_bypass_install_or_update(mut request: Request) -> Request {
+    if request.operation == Operation::Uninstall {
+        request.operation = Operation::Update;
+    }
+    request.opt_ins = OptIns {
+        no_upgrade: request.opt_ins.no_upgrade,
+        ..OptIns::default()
+    };
+    request.package.architecture = None;
+    request
 }
 
 /// Evaluates a request that the generators build well-formed.
@@ -166,7 +201,7 @@ fn is_well_formed(request: &Request) -> bool {
         .as_ref()
         .map_or(&[][..], |p| &p.values[..]);
     !(request.scope == Some(Scope::Machine) && request.elevation == Elevation::NonElevated)
-        && within(&request.source.name, 128)
+        && request.source.as_ref().is_some_and(|source| within(&source.name, 128))
         && within(&request.package.id, 256)
         && request.package.id.chars().all(package_id_character)
         && request
@@ -189,7 +224,7 @@ fn arbitrary_request() -> impl Strategy<Value = Request> {
     (
         select(Operation::ALL),
         select(Manager::ALL),
-        text(),
+        prop::option::weighted(0.9, text()),
         text(),
         prop::option::of(text()),
         prop::option::of(select(Scope::ALL)),
@@ -201,7 +236,7 @@ fn arbitrary_request() -> impl Strategy<Value = Request> {
             |(operation, manager, source, id, version, scope, elevation, location, parameters)| Request {
                 operation,
                 manager,
-                source: Source { name: source },
+                source: source.map(|name| Source { name }),
                 package: Package {
                     id,
                     version,

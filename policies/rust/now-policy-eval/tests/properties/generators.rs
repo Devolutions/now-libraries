@@ -299,7 +299,9 @@ pub(crate) fn request() -> impl Strategy<Value = Request> {
                     "Pip" => "pip",
                     _ => "main",
                 };
-                request.source.name = source.unwrap_or(usual_source).to_owned();
+                request.source = Some(Source {
+                    name: source.unwrap_or(usual_source).to_owned(),
+                });
                 request.package.id = id.to_owned();
                 // Scoop cannot pin a version, so it rarely gets one.
                 if manager != "Scoop" {
@@ -348,7 +350,7 @@ fn request_through(operation: &str, manager: &str) -> Request {
     Request {
         operation: Operation::from_name(operation).expect("generator operation"),
         manager: Manager::from_name(manager).expect("generator manager"),
-        source: Source { name: String::new() },
+        source: None,
         package: Package {
             id: String::new(),
             version: None,

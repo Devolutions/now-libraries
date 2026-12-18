@@ -6,7 +6,9 @@ use now_policy_eval::{
 };
 use rstest::rstest;
 
-use crate::common::{ALLOW_ALL, check_of, evaluate_rules, request, winget_install, with_location, with_parameters};
+use crate::common::{
+    ALLOW_ALL, check_of, evaluate_rules, request, source_named, winget_install, with_location, with_parameters,
+};
 
 /// A request through `manager` installing `id` at `version` from `source`.
 fn install(manager: &str, source: &str, id: &str, version: &str) -> Request {
@@ -125,7 +127,7 @@ fn package_id_of_256_allowed_characters_is_readable() {
 fn input_bounds_at_their_maximum_are_readable() {
     // oracle: contract policies/CONTRACT.wire.md §package-request
     let mut request = with_location(winget_install(), &format!("C:\\{}", "a".repeat(2045)));
-    request.source.name = "s".repeat(128);
+    request.source = source_named(&"s".repeat(128));
     request.package.version = Some("1".repeat(128));
     request.opt_ins.custom_parameters = Some(CustomParameters {
         values: vec!["p".repeat(512); 64],

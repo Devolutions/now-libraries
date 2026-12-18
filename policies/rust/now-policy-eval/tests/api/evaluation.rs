@@ -193,7 +193,7 @@ fn source_compares_ignoring_case_with_unicode_simple_uppercase() {
     // oracle: spec Unicode 16.0.0 UnicodeData.txt
     // U+017F maps to U+0053 in the simple uppercase mapping, so the selector equals `msstore` ignoring case.
     let mut request = winget_install();
-    request.source.name = "msstore".to_owned();
+    request.source = common::source_named("msstore");
     let trusted = r#"[{"Manager":"Winget","Source":"mſstore"}]"#;
     assert_eq!(
         evaluate(&document(trusted, ALLOW_ALL), &request).check,
@@ -685,11 +685,11 @@ fn precedence_outside_the_validity_window(#[case] change: fn(&mut Request), #[ca
     "InstallLocation"
 )]
 #[case::missing_version_over_untrusted_source(
-    |r: &mut Request| { r.package.version = None; r.source.name = "msstore".to_owned(); },
+    |r: &mut Request| { r.package.version = None; r.source = common::source_named("msstore"); },
     "MissingVersion"
 )]
 #[case::untrusted_source_over_deny_rule(
-    |r: &mut Request| { r.source.name = "msstore".to_owned(); },
+    |r: &mut Request| { r.source = common::source_named("msstore"); },
     "UntrustedSource"
 )]
 #[case::deny_rule_over_ungranted_opt_in(
@@ -710,7 +710,7 @@ fn precedence_of_checks(#[case] change: fn(&mut Request), #[case] check: &str) {
 #[rstest]
 // oracle: contract policies/CONTRACT.policy.md §audit-mode
 #[case::untrusted_source(
-    |r: &mut Request| { r.source.name = "msstore".to_owned(); },
+    |r: &mut Request| { r.source = common::source_named("msstore"); },
     expected("Allow", "UntrustedSource", &[], &[], true)
 )]
 #[case::deny_rule(

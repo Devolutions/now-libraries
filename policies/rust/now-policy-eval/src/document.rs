@@ -24,11 +24,29 @@ const SUPPORTED_FORMAT_VERSION: &str = "2.0.0";
 /// A valid policy document in format 2.x.
 #[derive(Debug, Clone)]
 pub struct Policy {
+    id: String,
+    revision: u32,
     pub(crate) valid_from: Option<Timestamp>,
     pub(crate) valid_until: Option<Timestamp>,
     pub(crate) audit_mode: bool,
     pub(crate) trusted_sources: Vec<SourceSelector>,
     pub(crate) rules: Vec<Rule>,
+}
+
+impl Policy {
+    /// Returns the policy's `Metadata.Id`, a non-empty string ([§metadata]).
+    ///
+    /// [§metadata]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#metadata
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// Returns the policy's `Metadata.Revision`, from 1 to 2147483647 ([§metadata]).
+    ///
+    /// [§metadata]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#metadata
+    pub fn revision(&self) -> u32 {
+        self.revision
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -366,9 +384,9 @@ impl Validator {
             ],
         );
 
-        let (valid_from, valid_until) = match self.required(top, "Metadata") {
+        let metadata = match self.required(top, "Metadata") {
             Some((value, pointer)) => self.metadata(value, pointer),
-            None => (None, None),
+            None => Metadata::default(),
         };
 
         let audit_mode = match top.get("Enforcement") {
@@ -396,20 +414,22 @@ impl Validator {
         }
 
         Policy {
-            valid_from,
-            valid_until,
+            id: metadata.id,
+            revision: metadata.revision,
+            valid_from: metadata.valid_from,
+            valid_until: metadata.valid_until,
             audit_mode,
             trusted_sources,
             rules,
         }
     }
 
-    /// Validates the metadata and returns its validity window ([§metadata]).
+    /// Validates the metadata and returns what the policy keeps of it ([§metadata]).
     ///
     /// [§metadata]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#metadata
-    fn metadata(&mut self, value: &Value, pointer: String) -> (Option<Timestamp>, Option<Timestamp>) {
+    fn metadata(&mut self, value: &Value, pointer: String) -> Metadata {
         let Some(metadata) = self.object(value, pointer) else {
-            return (None, None);
+            return Metadata::default();
         };
 
         self.known_keys(
@@ -426,22 +446,29 @@ impl Validator {
             ],
         );
 
-        for key in ["Id", "Publisher"] {
-            if let Some((value, pointer)) = self.required(&metadata, key) {
-                self.non_empty_string(value, pointer);
-            }
+        let id = self
+            .required(&metadata, "Id")
+            .and_then(|(value, pointer)| self.non_empty_string(value, pointer))
+            .unwrap_or_default();
+
+        if let Some((value, pointer)) = self.required(&metadata, "Publisher") {
+            self.non_empty_string(value, pointer);
         }
 
-        if let Some((value, pointer)) = self.required(&metadata, "Revision") {
-            match value {
-                Value::Number(spelling) => {
-                    if !is_revision(spelling) {
-                        self.error(ErrorCode::InvalidValue, pointer);
-                    }
+        let revision = match self.required(&metadata, "Revision") {
+            Some((Value::Number(spelling), pointer)) => {
+                let revision = parse_revision(spelling);
+                if revision.is_none() {
+                    self.error(ErrorCode::InvalidValue, pointer);
                 }
-                _ => self.error(ErrorCode::WrongType, pointer),
+                revision
             }
-        }
+            Some((_, pointer)) => {
+                self.error(ErrorCode::WrongType, pointer);
+                None
+            }
+            None => None,
+        };
 
         if let Some((value, pointer)) = self.required(&metadata, "PublishedAt") {
             self.timestamp(value, pointer);
@@ -466,7 +493,13 @@ impl Validator {
             self.non_empty_string(value, pointer);
         }
 
-        (valid_from, valid_until)
+        Metadata {
+            id,
+            // A document without a valid revision reports an error, so this value never reaches a policy.
+            revision: revision.unwrap_or_default(),
+            valid_from,
+            valid_until,
+        }
     }
 
     /// Validates `Enforcement` and returns its audit mode ([§audit-mode]).
@@ -792,17 +825,31 @@ impl Validator {
     }
 }
 
-/// Returns whether a number spelled `spelling` is an integer from 1 to 2147483647 without a fraction or an exponent.
-fn is_revision(spelling: &str) -> bool {
+/// The metadata a policy keeps ([§metadata]).
+///
+/// [§metadata]: https://github.com/Devolutions/now-libraries/blob/master/policies/CONTRACT.policy.md#metadata
+#[derive(Debug, Default)]
+struct Metadata {
+    id: String,
+    revision: u32,
+    valid_from: Option<Timestamp>,
+    valid_until: Option<Timestamp>,
+}
+
+/// Returns the revision a number spelled `spelling` gives, or `None` when it is not an integer from 1 to 2147483647 without a fraction or an exponent.
+fn parse_revision(spelling: &str) -> Option<u32> {
     if spelling.starts_with('-') || !spelling.bytes().all(|b| b.is_ascii_digit()) {
-        return false;
+        return None;
     }
     // The spelling is all digits and the reader accepts no leading zero in the integer part of a number other than `0`,
     // so a longer spelling is a larger number.
-    spelling.len() <= 10
-        && spelling
-            .parse::<u64>()
-            .is_ok_and(|revision| (1..=2_147_483_647).contains(&revision))
+    if !(spelling.len() <= 10) {
+        return None;
+    }
+    spelling
+        .parse::<u32>()
+        .ok()
+        .filter(|revision| (1..=2_147_483_647).contains(revision))
 }
 
 /// Returns whether `id` is an ASCII letter or digit followed by ASCII letters, digits, `.`, `_`, `:` and `-`.
