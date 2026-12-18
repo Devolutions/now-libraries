@@ -1,0 +1,306 @@
+{
+  "cases": [
+    {
+      "name": "status-completed-full-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Every member; `Completed` means the manager process was launched and exited on its own with code 0.",
+      "type": "StatusResponse",
+      "input": {"Status": "Completed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 0, "Message": "done"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-completed-without-message-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "`Message` is optional.",
+      "type": "StatusResponse",
+      "input": {"Status": "Completed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 0},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-starting-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "A `Starting` operation has not launched its manager process and is not terminal, so `Status` is its only member.",
+      "type": "StatusResponse",
+      "input": {"Status": "Starting"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-running-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "A `Running` operation has launched its manager process, so `StartedAt` is present.",
+      "type": "StatusResponse",
+      "input": {"Status": "Running", "StartedAt": "2026-03-01T12:00:00Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-running-without-started-at-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Control: status-running-valid without `StartedAt`; `Running` means the manager process was launched (§operations), so `StartedAt` is present.",
+      "type": "StatusResponse",
+      "input": {"Status": "Running"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-canceling-before-launch-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "A `Canceling` operation may or may not have launched its manager process.",
+      "type": "StatusResponse",
+      "input": {"Status": "Canceling"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-canceling-after-launch-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "type": "StatusResponse",
+      "input": {"Status": "Canceling", "StartedAt": "2026-03-01T12:00:00Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-failed-before-launch-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "An operation that ran no step ends `Failed` without launching its manager process, so only `CompletedAt` joins `Status`.",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "CompletedAt": "2026-03-01T12:05:00Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-failed-exit-code-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "A manager process that exited on its own with a non-zero code; the control for the exit code bounds.",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 1603},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-exit-code-without-started-at-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Control: status-failed-exit-code-valid without `StartedAt`. `ExitCode` means the manager process exited on its own, so it was launched, and `StartedAt` is present once it was launched; a response lacking a member its table makes present is not allowed (§errors).",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 1603},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-failed-timed-out-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "A manager process the broker stopped for running too long did not exit on its own, so there is no `ExitCode`.",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-canceled-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "type": "StatusResponse",
+      "input": {"Status": "Canceled", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-completed-without-completed-at-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Control: status-completed-full-valid without `CompletedAt`, which a terminal status has.",
+      "type": "StatusResponse",
+      "input": {"Status": "Completed", "StartedAt": "2026-03-01T12:00:00Z", "ExitCode": 0, "Message": "done"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-failed-without-completed-at-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Control: status-failed-exit-code-valid without `CompletedAt`, which a terminal status has.",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "StartedAt": "2026-03-01T12:00:00Z", "ExitCode": 1603},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-canceled-without-completed-at-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Control: status-canceled-valid without `CompletedAt`.",
+      "type": "StatusResponse",
+      "input": {"Status": "Canceled", "StartedAt": "2026-03-01T12:00:00Z"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-completed-without-exit-code-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Control: status-completed-full-valid without `ExitCode`; `Completed` means the manager process exited on its own (§operations), so `ExitCode` is present.",
+      "type": "StatusResponse",
+      "input": {"Status": "Completed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "Message": "done"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-completed-without-started-at-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Control: status-completed-full-valid without `StartedAt`; `Completed` means the manager process was launched.",
+      "type": "StatusResponse",
+      "input": {"Status": "Completed", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 0, "Message": "done"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-exit-code-min-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "An exit code at a bound of -2147483648 to 2147483647.",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": -2147483648},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-exit-code-max-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "An exit code at a bound of -2147483648 to 2147483647.",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 2147483647},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-exit-code-below-min-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Control: status-failed-exit-code-valid with `ExitCode` -2147483649, one past a bound.",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": -2147483649},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-exit-code-above-max-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Control: status-failed-exit-code-valid with `ExitCode` 2147483648, one past a bound.",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 2147483648},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-exit-code-fraction-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Control: status-failed-exit-code-valid with `ExitCode` 1.5, which is not an integer.",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 1.5},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-exit-code-hex-string-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Control: status-failed-exit-code-valid with the code as a string.",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": "0x80070643"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-number-exit-code-0-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "`ExitCode` 0 written `0`; `Completed` allows `ExitCode`, written as text; the control for the next case.",
+      "type": "StatusResponse",
+      "inputText": "{\"Status\": \"Completed\", \"StartedAt\": \"2026-03-01T12:00:00Z\", \"CompletedAt\": \"2026-03-01T12:05:00Z\", \"ExitCode\": 0}",
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-number-exit-code-minus-zero-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: status-number-exit-code-0-valid. `ExitCode` is written `-0`, with a minus sign on zero, so it is not an integer.",
+      "type": "StatusResponse",
+      "inputText": "{\"Status\": \"Completed\", \"StartedAt\": \"2026-03-01T12:00:00Z\", \"CompletedAt\": \"2026-03-01T12:05:00Z\", \"ExitCode\": -0}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-number-exit-code-3-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "`ExitCode` 3 written `3`, as text; the control for the cases that write 3 with a fraction or an exponent.",
+      "type": "StatusResponse",
+      "inputText": "{\"Status\": \"Failed\", \"StartedAt\": \"2026-03-01T12:00:00Z\", \"CompletedAt\": \"2026-03-01T12:05:00Z\", \"ExitCode\": 3}",
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-number-exit-code-3-point-0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: status-number-exit-code-3-valid. `ExitCode` is written `3.0`, with a fraction, so it is not an integer.",
+      "type": "StatusResponse",
+      "inputText": "{\"Status\": \"Failed\", \"StartedAt\": \"2026-03-01T12:00:00Z\", \"CompletedAt\": \"2026-03-01T12:05:00Z\", \"ExitCode\": 3.0}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-number-exit-code-3e0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: status-number-exit-code-3-valid. `ExitCode` is written `3e0`, with an exponent, so it is not an integer.",
+      "type": "StatusResponse",
+      "inputText": "{\"Status\": \"Failed\", \"StartedAt\": \"2026-03-01T12:00:00Z\", \"CompletedAt\": \"2026-03-01T12:05:00Z\", \"ExitCode\": 3e0}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-number-exit-code-3-upper-e0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: status-number-exit-code-3-valid. `ExitCode` is written `3E0`, with an uppercase exponent, so it is not an integer.",
+      "type": "StatusResponse",
+      "inputText": "{\"Status\": \"Failed\", \"StartedAt\": \"2026-03-01T12:00:00Z\", \"CompletedAt\": \"2026-03-01T12:05:00Z\", \"ExitCode\": 3E0}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-number-exit-code-minus-3-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "`ExitCode` -3 written `-3`, as text, within -2147483648 to 2147483647; the control for the next case.",
+      "type": "StatusResponse",
+      "inputText": "{\"Status\": \"Failed\", \"StartedAt\": \"2026-03-01T12:00:00Z\", \"CompletedAt\": \"2026-03-01T12:05:00Z\", \"ExitCode\": -3}",
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-number-exit-code-minus-3-point-0-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: status-number-exit-code-minus-3-valid. `ExitCode` is written `-3.0`, with a fraction, so it is not an integer.",
+      "type": "StatusResponse",
+      "inputText": "{\"Status\": \"Failed\", \"StartedAt\": \"2026-03-01T12:00:00Z\", \"CompletedAt\": \"2026-03-01T12:05:00Z\", \"ExitCode\": -3.0}",
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-message-2048-bytes-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "1024 two-byte characters: 2048 bytes in UTF-8, the upper bound.",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 1603, "Message": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-message-2049-bytes-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Control: status-message-2048-bytes-valid plus `a`: 2049 bytes in 1025 characters.",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 1603, "Message": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééa"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-message-empty-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "`Message` is at most 2048 bytes and has no lower bound.",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 1603, "Message": ""},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "status-message-null-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Control: status-failed-exit-code-valid plus `Message` `null`, which is not a string.",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 1603, "Message": null},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-missing-status-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Control: status-failed-exit-code-valid without `Status`.",
+      "type": "StatusResponse",
+      "input": {"StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 1603},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-started-at-invalid-timestamp-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §status",
+      "note": "Control: status-failed-exit-code-valid with a lowercase `z` in `StartedAt`, which makes it not a timestamp.",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "StartedAt": "2026-03-01T12:00:00z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 1603},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "status-unknown-member-ignored",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "status-failed-exit-code-valid plus `Progress`, which the client ignores.",
+      "type": "StatusResponse",
+      "input": {"Status": "Failed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 1603, "Progress": 50},
+      "expect": {"accepted": true, "serializesAs": {"Status": "Failed", "StartedAt": "2026-03-01T12:00:00Z", "CompletedAt": "2026-03-01T12:05:00Z", "ExitCode": 1603}}
+    }
+  ]
+}

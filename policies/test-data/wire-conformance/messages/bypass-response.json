@@ -1,0 +1,67 @@
+{
+  "cases": [
+    {
+      "name": "bypass-resp-full-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "The control for this file.",
+      "type": "BypassResponse",
+      "input": {"OperationId": "op-7", "Status": "Starting", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-7"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "bypass-resp-without-event-pipe-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "type": "BypassResponse",
+      "input": {"OperationId": "op-7", "Status": "Starting"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "bypass-resp-missing-operationid-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "Control: bypass-resp-full-valid without `OperationId`, which is always present.",
+      "type": "BypassResponse",
+      "input": {"Status": "Starting", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-7"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-resp-missing-status-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "Control: bypass-resp-full-valid without `Status`, which is always present.",
+      "type": "BypassResponse",
+      "input": {"OperationId": "op-7", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-7"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-resp-operation-id-colon-first-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: bypass-resp-full-valid. `OperationId` is an identifier, which starts with a letter or digit.",
+      "type": "BypassResponse",
+      "input": {"OperationId": ":op", "Status": "Starting", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-7"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-resp-event-pipe-colon-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "Control: bypass-resp-full-valid. The pipe name is as in §execute, which excludes `:`.",
+      "type": "BypassResponse",
+      "input": {"OperationId": "op-7", "Status": "Starting", "EventPipe": "events:op-7"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "bypass-resp-status-failed-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §bypass",
+      "note": "An operation may already be terminal when the response is written, such as one that ran no step and ended `Failed`.",
+      "type": "BypassResponse",
+      "input": {"OperationId": "op-7", "Status": "Failed", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-7"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "bypass-resp-unknown-member-ignored",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "bypass-resp-full-valid plus `Note`, which the client ignores.",
+      "type": "BypassResponse",
+      "input": {"OperationId": "op-7", "Status": "Starting", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-7", "Note": "x"},
+      "expect": {"accepted": true, "serializesAs": {"OperationId": "op-7", "Status": "Starting", "EventPipe": "Devolutions.Now.PackageBroker.Events.op-7"}}
+    }
+  ]
+}

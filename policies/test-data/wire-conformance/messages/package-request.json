@@ -1,0 +1,819 @@
+{
+  "cases": [
+    {
+      "name": "pkg-full-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Every optional member and every opt-in; the control for most cases in this file.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-minimal-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Only the required members; the control for cases that build on a minimal request.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-missing-operation-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-minimal-valid. An absent required member is BadRequest.",
+      "type": "EvaluationRequest",
+      "input": {"Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-missing-manager-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-minimal-valid. An absent required member is BadRequest.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-missing-source-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-minimal-valid. An absent required member is BadRequest.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-missing-package-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-minimal-valid. An absent required member is BadRequest.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-missing-elevation-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-minimal-valid. An absent required member is BadRequest.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-missing-source-name-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-minimal-valid. `Source` is `{}`, so its required `Name` is absent.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-missing-package-id-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-minimal-valid. `Package` is `{}`, so its required `Id` is absent.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-scope-null-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid. An optional member is absent rather than `null`, and `null` is a value of the wrong type (CONTRACT.policy.md §json).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": null, "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-package-version-null-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid. An optional member is absent rather than `null`, and `null` is a value of the wrong type (CONTRACT.policy.md §json).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": null, "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-package-architecture-null-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid. An optional member is absent rather than `null`, and `null` is a value of the wrong type (CONTRACT.policy.md §json).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": null}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-opt-ins-null-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid. An optional member is absent rather than `null`, and `null` is a value of the wrong type (CONTRACT.policy.md §json).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": null},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-operation-null-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid. `null` in a required member is a value of the wrong type (CONTRACT.policy.md §json).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": null, "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-elevation-null-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid. `null` in a required member is a value of the wrong type (CONTRACT.policy.md §json).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": null, "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-unknown-member-channel",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid plus `Channel`, a member the package request table does not list.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}, "Channel": "stable"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-unknown-member-pre-release",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid plus `PreRelease`, a member the package request table does not list.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}, "PreRelease": false},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-unknown-member-owner",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid plus `Owner`, a member the package request table does not list.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}, "Owner": "S-1-5-21-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-unknown-member-in-source",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid. `Source` has exactly one member, `Name`.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget", "Url": "https://example.com/feed"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-unknown-member-in-package",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid. `Scope` is not a member of the package object.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64", "Scope": "Machine"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-key-other-case-unknown",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid with the optional key `Scope` spelled `scope`; keys match with their exact characters (CONTRACT.policy.md §json), so `scope` is an unknown member.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}, "scope": "Machine"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-reordered-keys-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "pkg-full-valid with its members in reverse order; key order carries no meaning.",
+      "type": "EvaluationRequest",
+      "input": {"OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}, "Elevation": "Elevated", "Scope": "Machine", "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Source": {"Name": "winget"}, "Manager": "Winget", "Operation": "Install"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-operation-lowercase-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: pkg-full-valid with `Operation` set to `install`, which differs from a value of the closed set only in case, and a value matches only with its exact characters.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-operation-uppercase-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: pkg-full-valid with `Operation` set to `INSTALL`, which differs from a value of the closed set only in case, and a value matches only with its exact characters.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "INSTALL", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-operation-unknown-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-full-valid with `Operation` set to `Upgrade`, which is not in the closed set.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Upgrade", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-operation-integer-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid with `Operation` set to the integer 0; the value is a string, so an integer is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": 0, "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-operation-object-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid with `Operation` set to the object `{\"Install\": null}`; the value is a string, so an object is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": {"Install": null}, "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-manager-lowercase-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: pkg-full-valid with `Manager` set to `winget`, which differs from a value of the closed set only in case, and a value matches only with its exact characters.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-manager-other-case-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: pkg-full-valid with `Manager` set to `WinGet`, which differs from a value of the closed set only in case, and a value matches only with its exact characters.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "WinGet", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-manager-unknown-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-full-valid with `Manager` set to `Brew`, which is not in the closed set.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Brew", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-manager-integer-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid with `Manager` set to the integer 0; the value is a string, so an integer is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": 0, "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-scope-lowercase-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: pkg-full-valid with `Scope` set to `machine`, which differs from a value of the closed set only in case, and a value matches only with its exact characters.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-scope-unknown-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-full-valid with `Scope` set to `System`, which is not in the closed set.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "System", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-scope-integer-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid with `Scope` set to the integer 1; the value is a string, so an integer is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": 1, "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-elevation-lowercase-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: pkg-full-valid with `Elevation` set to `elevated`, which differs from a value of the closed set only in case, and a value matches only with its exact characters.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-elevation-unknown-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-full-valid with `Elevation` set to `Admin`, which is not in the closed set.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Admin", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-elevation-integer-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid with `Elevation` set to the integer 1; the value is a string, so an integer is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": 1, "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-elevation-object-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid with `Elevation` set to the object `{\"Elevated\": {}}`; the value is a string, so an object is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": {"Elevated": {}}, "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-architecture-lowercase-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: pkg-full-valid with `Package.Architecture` set to `x64`, which differs from a value of the closed set only in case, and a value matches only with its exact characters.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "x64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-architecture-unknown-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-full-valid with `Package.Architecture` set to `AMD64`, which is not in the closed set.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "AMD64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-architecture-integer-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-full-valid with `Package.Architecture` set to the integer 1; the value is a string, so an integer is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": 1}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-operation-install-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with each operation of CONTRACT.policy.md §request-properties.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-operation-update-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with each operation of CONTRACT.policy.md §request-properties.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Update", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-operation-uninstall-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with each operation of CONTRACT.policy.md §request-properties.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Uninstall", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-winget-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-powershell-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "PowerShell", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-powershell7-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "PowerShell7", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-apt-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Apt", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-bun-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Bun", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-cargo-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Cargo", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-chocolatey-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Chocolatey", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-dnf-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Dnf", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-dotnet-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Dotnet", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-flatpak-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Flatpak", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-homebrew-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Homebrew", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-npm-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Npm", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-pacman-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Pacman", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-pip-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Pip", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-scoop-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Scoop", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-snap-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Snap", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-vcpkg-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with a manager identifier from CONTRACT.policy.md §managers; a manager the broker builds no command for is still well-formed (the request is unreadable, which is not BadRequest).",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Vcpkg", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-manager-powershell-other-case-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: pkg-manager-powershell-valid. `Powershell` differs from the identifier `PowerShell` in case.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Powershell", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-architecture-x86-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with each architecture of CONTRACT.policy.md §request-properties.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Architecture": "X86"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-architecture-x64-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with each architecture of CONTRACT.policy.md §request-properties.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Architecture": "X64"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-architecture-arm64-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with each architecture of CONTRACT.policy.md §request-properties.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Architecture": "Arm64"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-architecture-neutral-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "pkg-minimal-valid with each architecture of CONTRACT.policy.md §request-properties.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Architecture": "Neutral"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-architecture-arm64-upper-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: pkg-architecture-arm64-valid. `ARM64` differs from `Arm64` in case.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Architecture": "ARM64"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-source-string-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-minimal-valid. `Source` is an object; a string is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": "winget", "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-request-as-array-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-minimal-valid. A request body is an object; a list holding its member values in order is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": ["Install", "Winget", {"Name": "winget"}, {"Id": "Contoso.Tool"}, "NonElevated"],
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-source-array-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-minimal-valid. `Source` is an object; a list holding its member values in order is the wrong JSON type.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": ["winget"], "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-package-id-integer-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-minimal-valid with `Package.Id` the integer 123 instead of a string.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": 123}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-package-version-integer-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: pkg-version-128-bytes-valid with `Package.Version` the integer 1 instead of a string.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": 1}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-scope-absent-elevated-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "`Scope` is optional, and only a `Scope` of `User` makes an elevated request `BadRequest`.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "Elevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-scope-machine-elevated-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Only `Machine` with `NonElevated` and `User` with `Elevated` are `BadRequest`.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "Elevated", "Scope": "Machine"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-scope-user-elevated-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-scope-user-nonelevated-valid with `Elevation` `Elevated`.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "Elevated", "Scope": "User"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-scope-user-nonelevated-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Only `Machine` with `NonElevated` and `User` with `Elevated` are `BadRequest`.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "Scope": "User"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-scope-machine-nonelevated-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-scope-machine-elevated-valid with `Elevation` `NonElevated`.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "Scope": "Machine"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-source-name-128-bytes-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "32 four-byte characters: 128 bytes in UTF-8, the upper bound.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-source-name-129-bytes-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-source-name-128-bytes-valid plus `a`: 129 bytes, though only 33 characters and 65 UTF-16 code units.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀a"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-source-name-empty-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-minimal-valid. `Name` has at least 1 byte.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": ""}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-source-name-1-byte-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "w"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-version-128-bytes-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "32 four-byte characters: 128 bytes in UTF-8, the upper bound.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-version-129-bytes-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-version-128-bytes-valid plus `a`: 129 bytes in 33 characters.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀a"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-version-empty-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-version-128-bytes-valid. `Version` has at least 1 byte.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": ""}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-version-free-text-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "`Version` is any string of 1 to 128 bytes; the wire does not check its scheme.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.0.0-beta+build 7"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-id-every-allowed-character-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Every punctuation character the `Package.Id` row allows.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "a.b_c+d@e/f:g[h]i,j#k$l%m{n}o-p"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-id-first-character-dash-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "`Package.Id` has no first-character rule, unlike an identifier.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "-pkg"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-id-first-character-at-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "`Package.Id` has no first-character rule, unlike an identifier.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "@scope/name"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-id-first-character-brace-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "`Package.Id` has no first-character rule, unlike an identifier.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "{2F9B6C1E-0000-4000-8000-000000000001}"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-id-first-character-dot-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "`Package.Id` has no first-character rule, unlike an identifier.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": ".hidden"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-id-first-character-hash-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "`Package.Id` has no first-character rule, unlike an identifier.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "#tag"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-id-256-characters-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "256 ASCII characters, the upper bound.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, "Elevation": "NonElevated"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "pkg-id-257-characters-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-id-256-characters-valid plus one character.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-id-empty-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-minimal-valid. `Package.Id` has at least 1 character.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": ""}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-id-space-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-minimal-valid with ` ` inserted into `Package.Id`, a character its row does not allow.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-id-non-ascii-letter-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-minimal-valid with `é` inserted into `Package.Id`, a character its row does not allow.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "ContosoéTool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-id-tilde-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-minimal-valid with `~` inserted into `Package.Id`, a character its row does not allow.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso~Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-id-backslash-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-minimal-valid with `\\` inserted into `Package.Id`, a character its row does not allow.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso\\Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-id-asterisk-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-minimal-valid with `*` inserted into `Package.Id`, a character its row does not allow.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso*Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-id-exclamation-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-minimal-valid with `!` inserted into `Package.Id`, a character its row does not allow.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso!Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-id-apostrophe-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-minimal-valid with `'` inserted into `Package.Id`, a character its row does not allow.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso'Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "pkg-id-equals-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: pkg-minimal-valid with `=` inserted into `Package.Id`, a character its row does not allow.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso=Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    }
+  ]
+}

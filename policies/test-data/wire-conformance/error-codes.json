@@ -1,0 +1,25 @@
+{
+  "errorCodes": [
+    {"code": "BrokerBusy", "status": 503},
+    {"code": "UnknownEndpoint", "status": 404},
+    {"code": "UnsupportedMediaType", "status": 415},
+    {"code": "Unauthenticated", "status": 401},
+    {"code": "AdministratorRequired", "status": 403},
+    {"code": "RequestTooLarge", "status": 413},
+    {"code": "BadRequest", "status": 400},
+    {"code": "PolicyUnavailable", "status": 503},
+    {"code": "RequestIdConflict", "status": 409},
+    {"code": "NotRunnable", "status": 422},
+    {"code": "BypassTokenRejected", "status": 403},
+    {"code": "ProtectedPackage", "status": 422},
+    {"code": "BypassRequestUnreadable", "status": 422},
+    {"code": "OperationNotFound", "status": 404},
+    {"code": "StaleStoreToken", "status": 409},
+    {"code": "PolicyNotWritable", "status": 409},
+    {"code": "InvalidPolicy", "status": 422},
+    {"code": "RevisionNotHigher", "status": 409},
+    {"code": "PersistenceFailed", "status": 500},
+    {"code": "ActivationFailed", "status": 500},
+    {"code": "InternalError", "status": 500}
+  ]
+}

@@ -1,0 +1,227 @@
+{
+  "cases": [
+    {
+      "name": "rid-evaluation-request-with-request-id-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §evaluate",
+      "note": "Control: pkg-minimal-valid plus `RequestId`; a `RequestId` in an evaluation request is BadRequest.",
+      "type": "EvaluationRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "req-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-execution-minimal-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "pkg-minimal-valid plus `RequestId`; the control for the cases in this file.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "req-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "rid-execution-full-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "Machine", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}, "RequestId": "req-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "rid-execution-missing-request-id-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "Control: rid-execution-minimal-valid without `RequestId`, a required member.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-execution-request-id-null-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: rid-execution-minimal-valid with `RequestId` `null`.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": null},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-execution-request-id-integer-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: rid-execution-minimal-valid with `RequestId` the integer 1.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": 1},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-execution-scope-absent-elevated-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "rid-execution-full-valid without `Scope`: only a `Scope` of `User` makes an elevated request `BadRequest`.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}, "RequestId": "req-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "rid-execution-user-elevated-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: rid-execution-full-valid with `Scope` `User`.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool", "Version": "1.2.3", "Architecture": "X64"}, "Scope": "User", "Elevation": "Elevated", "OptIns": {"Interactive": {}, "SkipHashCheck": {}, "CustomInstallLocation": {"Path": "C:\\Apps\\Tool"}, "CustomParameters": {"Values": ["--locale", "en-US"]}, "InstallerArguments": {"Arguments": "/quiet", "Mode": "Append"}, "PrePostCommands": {"Pre": "cmd /c echo pre", "Post": "cmd /c echo post"}, "KillBeforeOperation": {"Processes": ["tool.exe"]}, "UninstallPrevious": {}, "NoUpgrade": {}}, "RequestId": "req-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-execution-machine-nonelevated-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §package-request",
+      "note": "Control: rid-execution-minimal-valid plus `Scope` `Machine`, with `Elevation` `NonElevated`.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "req-1", "Scope": "Machine"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-execution-uninstall-with-source-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "`Source` is required in an execution request whatever the operation; only a bypass request drops it for an Uninstall.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Uninstall", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "req-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "rid-execution-uninstall-without-source-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §execute",
+      "note": "Control: rid-execution-uninstall-with-source-valid without `Source`, which an execution request requires.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Uninstall", "Manager": "Winget", "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "req-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-execution-unknown-member-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §json",
+      "note": "Control: rid-execution-minimal-valid plus `OperationId`, which the execution request does not list.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "req-1", "OperationId": "op-1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-identifier-one-digit-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "An identifier: the lower bound, 1 character, a digit.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "rid-identifier-128-characters-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "An identifier: the upper bound.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "rid-identifier-every-punctuation-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "An identifier: every punctuation character an identifier allows, none first.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "r:e.q_u-1"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "rid-identifier-digit-first-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "An identifier: a digit may come first.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "9req"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "rid-identifier-uppercase-first-valid",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "An identifier: an uppercase ASCII letter may come first.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "Req"},
+      "expect": {"accepted": true}
+    },
+    {
+      "name": "rid-identifier-empty-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: rid-execution-minimal-valid with a `RequestId` that has fewer than 1 character.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": ""},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-identifier-129-characters-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: rid-execution-minimal-valid with a `RequestId` that has 129 characters, one past the bound (control: rid-identifier-128-characters-valid).",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-identifier-dash-first-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: rid-execution-minimal-valid with a `RequestId` that starts with `-`.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "-req"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-identifier-dot-first-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: rid-execution-minimal-valid with a `RequestId` that starts with `.`.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": ".req"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-identifier-underscore-first-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: rid-execution-minimal-valid with a `RequestId` that starts with `_`.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "_req"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-identifier-colon-first-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: rid-execution-minimal-valid with a `RequestId` that starts with `:`.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": ":req"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-identifier-space-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: rid-execution-minimal-valid with a `RequestId` that contains a space.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "req 1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-identifier-slash-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: rid-execution-minimal-valid with a `RequestId` that contains `/`.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "req/1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-identifier-tilde-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: rid-execution-minimal-valid with a `RequestId` that contains `~`, which a store token allows but an identifier does not.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "req~1"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-identifier-non-ascii-letter-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: rid-execution-minimal-valid with a `RequestId` that contains a non-ASCII letter.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "réq"},
+      "expect": {"rejected": true}
+    },
+    {
+      "name": "rid-identifier-percent-rejected",
+      "oracle": "contract policies/CONTRACT.wire.md §values",
+      "note": "Control: rid-execution-minimal-valid with a `RequestId` that contains `%`.",
+      "type": "ExecutionRequest",
+      "input": {"Operation": "Install", "Manager": "Winget", "Source": {"Name": "winget"}, "Package": {"Id": "Contoso.Tool"}, "Elevation": "NonElevated", "RequestId": "req%201"},
+      "expect": {"rejected": true}
+    }
+  ]
+}
