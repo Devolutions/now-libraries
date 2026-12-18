@@ -5,6 +5,7 @@ Devolutions NOW policy evaluation for .NET
 It is the C# counterpart of the Rust crate `now-policy-eval`, and both pass the same conformance suite in `policies/test-data/policy-conformance`.
 
 `PolicyReader.Read` takes the bytes of a document and returns either a `Policy` or the non-empty list of its `ValidationError` values, each with an error code and an RFC 6901 pointer.
+`RiskGuidance.Evaluate` takes a valid `Policy` and returns the `RiskWarning` values that `policies/CONTRACT.policy.md` §risk-guidance describes, each with a level, a table row and a JSON Pointer.
 `Timestamp` reads the contract's timestamps and compares them as instants at nanosecond precision.
 
 `PolicyEvaluator.Evaluate` takes a `Policy`, a `PackageRequest` and an evaluation `Timestamp`, and returns a `Decision`: the outcome, the check that produced it, the rules and opt-ins it names, and whether audit mode let a denied request run.
