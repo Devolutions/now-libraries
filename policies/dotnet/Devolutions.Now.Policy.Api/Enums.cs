@@ -35,6 +35,10 @@ internal class ExactCaseStringEnumConverter<TEnum> : JsonConverter<TEnum>
     }
 }
 
+internal sealed class ExactCaseOperationConverter : ExactCaseStringEnumConverter<Operation>;
+internal sealed class ExactCaseManagerNameConverter : ExactCaseStringEnumConverter<ManagerName>;
+internal sealed class ExactCaseScopeConverter : ExactCaseStringEnumConverter<Scope>;
+internal sealed class ExactCaseArchitectureConverter : ExactCaseStringEnumConverter<Architecture>;
 internal sealed class ExactCaseTransportConverter : ExactCaseStringEnumConverter<Transport>;
 internal sealed class ExactCaseErrorCodeConverter : ExactCaseStringEnumConverter<ErrorCode>;
 

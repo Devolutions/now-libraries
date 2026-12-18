@@ -167,6 +167,7 @@ Grant execution relies on these limits:
 It posts to `/v1/package-operations/execute-grant` only, sends the grant in the single `X-Devolutions-Package-Grant` header, and never retries or falls back to `/execute`.
 The grant must be 1 to 2,048 ASCII characters matching `[A-Za-z0-9][A-Za-z0-9._~:-]*`.
 `request.RequestId` must already be a lowercase hyphenated UUID and is sent unchanged, `CaptureOutput` must be true, and `IncludeCommandPreview` must be false.
+Capabilities preflight allows Scoop updates, which `/v1/capabilities` omits only for local self-service.
 Status and cancellation use the existing methods with the returned operation ID and no grant.
 
 The client authenticates the pipe server before writing any byte.

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -71,6 +72,9 @@ public static class BrokerSerializer
             case PolicyResponse response:
                 PolicySerializer.ValidateRequiredCollectionElements(response.Policy, "$.Policy");
                 break;
+            case CapabilitiesResponse capabilities:
+                ValidateCapabilities(capabilities);
+                break;
             case PolicyManagementResponse response:
                 ValidateManagement(response.Management, "$.Management");
                 break;
@@ -125,8 +129,9 @@ public static class BrokerSerializer
         typeof(T) == typeof(PolicyValidationRequest) ? Cast<T>(BrokerPolicyStrictSerializerContext.Default.PolicyValidationRequest) :
         typeof(T) == typeof(PolicyReplacementRequest) ? Cast<T>(BrokerPolicyStrictSerializerContext.Default.PolicyReplacementRequest) :
         typeof(T) == typeof(HealthResponse) ? Cast<T>(BrokerStrictSerializerContext.Default.HealthResponse) :
-        typeof(T) == typeof(CapabilitiesResponse) ? Cast<T>(BrokerStrictSerializerContext.Default.CapabilitiesResponse) :
-        typeof(T) == typeof(PolicyResponse) ? Cast<T>(BrokerPolicyStrictSerializerContext.Default.PolicyResponse) :
+            typeof(T) == typeof(CapabilitiesResponse)
+                ? Cast<T>(BrokerCapabilitiesStrictSerializerContext.Default.CapabilitiesResponse) :
+            typeof(T) == typeof(PolicyResponse) ? Cast<T>(BrokerPolicyStrictSerializerContext.Default.PolicyResponse) :
         typeof(T) == typeof(PolicyManagementResponse) ? Cast<T>(BrokerPolicyStrictSerializerContext.Default.PolicyManagementResponse) :
         typeof(T) == typeof(PolicyValidationResponse) ? Cast<T>(BrokerPolicyStrictSerializerContext.Default.PolicyValidationResponse) :
         typeof(T) == typeof(PolicyReplacementResponse) ? Cast<T>(BrokerPolicyStrictSerializerContext.Default.PolicyReplacementResponse) :
@@ -199,6 +204,40 @@ public static class BrokerSerializer
         {
             ValidateValidation(validation, "$.Validation");
         }
+    }
+
+    internal static void ValidateCapabilities(CapabilitiesResponse capabilities)
+    {
+        if (!IsApiVersion(capabilities.ResponseVersion))
+        {
+            throw new JsonException("$.ResponseVersion must match '^[0-9]+\\.[0-9]+$'.");
+        }
+
+        var serverVersionLength = capabilities.Server.ServerVersion.EnumerateRunes().Count();
+        if (serverVersionLength is < 1 or > 128)
+        {
+            throw new JsonException("$.Server.ServerVersion must contain between 1 and 128 characters.");
+        }
+
+        RejectNullElements(capabilities.Managers, "$.Managers");
+        if (capabilities.MaxRequestBodyBytes < 0)
+        {
+            throw new JsonException("$.MaxRequestBodyBytes must be non-negative.");
+        }
+    }
+
+    private static bool IsApiVersion(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return false;
+        }
+
+        var dot = value.IndexOf('.');
+        return dot > 0
+            && dot < value.Length - 1
+            && value.IndexOf('.', dot + 1) < 0
+            && value.All(static c => c == '.' || c is >= '0' and <= '9');
     }
 
     private static void ValidateValidation(
@@ -331,10 +370,13 @@ public static class BrokerSerializer
             BrokerPolicySerializerContext.Default.PolicyReplacementRequest));
         options.Converters.Add(new DuplicatePropertyNameRejectingConverter<HealthResponse>(
             BrokerSerializerContext.Default.HealthResponse));
-        options.Converters.Add(new DuplicatePropertyNameRejectingConverter<CapabilitiesResponse>(
-            BrokerSerializerContext.Default.CapabilitiesResponse));
-        options.Converters.Add(new DuplicatePropertyNameRejectingConverter<ManagerCapability>(
-            BrokerSerializerContext.Default.ManagerCapability));
+        options.Converters.Add(new CapabilitiesJsonConverter<CapabilitiesResponse>(
+            BrokerCapabilitiesSerializerContext.Default.CapabilitiesResponse,
+            BrokerCapabilitiesStrictSerializerContext.Default.CapabilitiesResponse,
+            ValidateCapabilities));
+        options.Converters.Add(new CapabilitiesJsonConverter<ManagerCapability>(
+            BrokerCapabilitiesSerializerContext.Default.ManagerCapability,
+            BrokerCapabilitiesStrictSerializerContext.Default.ManagerCapability));
         options.Converters.Add(new DuplicatePropertyNameRejectingConverter<PolicyResponse>(
             BrokerPolicySerializerContext.Default.PolicyResponse));
         options.Converters.Add(new DuplicatePropertyNameRejectingConverter<PolicyManagementResponse>(
@@ -426,6 +468,7 @@ public static class BrokerSerializer
             || typeInfo.Type == typeof(PolicyDraftDocument)
             || typeInfo.Type == typeof(PolicyMetadata)
             || typeInfo.Type == typeof(PolicyDraftMetadata)
+            || typeInfo.Type == typeof(CapabilitiesResponse)
             || typeInfo.Type == typeof(PolicyManagementSnapshot)
             || typeInfo.Type == typeof(PolicyValidationResult))
         {
@@ -516,3 +559,104 @@ internal sealed partial class BrokerErrorSerializerContext : JsonSerializerConte
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow)]
 [JsonSerializable(typeof(ErrorResponse))]
 internal sealed partial class BrokerErrorStrictSerializerContext : JsonSerializerContext;
+
+[JsonSourceGenerationOptions(
+    Converters = new[]
+    {
+        typeof(ExactCaseTransportConverter),
+        typeof(ExactCaseManagerNameConverter),
+        typeof(ExactCaseOperationConverter),
+        typeof(ExactCaseScopeConverter),
+        typeof(ExactCaseArchitectureConverter),
+    },
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    RespectNullableAnnotations = true,
+    WriteIndented = false)]
+[JsonSerializable(typeof(CapabilitiesResponse))]
+[JsonSerializable(typeof(ManagerCapability))]
+internal sealed partial class BrokerCapabilitiesSerializerContext : JsonSerializerContext;
+
+[JsonSourceGenerationOptions(
+    Converters = new[]
+    {
+        typeof(ExactCaseTransportConverter),
+        typeof(ExactCaseManagerNameConverter),
+        typeof(ExactCaseOperationConverter),
+        typeof(ExactCaseScopeConverter),
+        typeof(ExactCaseArchitectureConverter),
+    },
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    RespectNullableAnnotations = true,
+    WriteIndented = false,
+    UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow)]
+[JsonSerializable(typeof(CapabilitiesResponse))]
+[JsonSerializable(typeof(ManagerCapability))]
+internal sealed partial class BrokerCapabilitiesStrictSerializerContext : JsonSerializerContext;
+
+internal sealed class CapabilitiesJsonConverter<T>(
+    JsonTypeInfo<T> fallbackTypeInfo,
+    JsonTypeInfo<T> strictFallbackTypeInfo,
+    Action<T>? validate = null)
+    : JsonConverter<T>, IDuplicatePropertyNameRejectingConverter
+    where T : class
+{
+    private readonly ConditionalWeakTable<JsonSerializerOptions, JsonTypeInfo<T>> _effectiveTypeInfos = new();
+
+    public override T? Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options)
+    {
+        PolicyJsonInput.RejectDuplicatePropertyNames(ref reader);
+        var value = JsonSerializer.Deserialize(ref reader, EffectiveTypeInfo(options));
+        if (value is not null)
+        {
+            validate?.Invoke(value);
+        }
+
+        return value;
+    }
+
+    public override void Write(
+        Utf8JsonWriter writer,
+        T value,
+        JsonSerializerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        validate?.Invoke(value);
+        JsonSerializer.Serialize(writer, value, EffectiveTypeInfo(options));
+    }
+
+    private JsonTypeInfo<T> EffectiveTypeInfo(JsonSerializerOptions options)
+        => _effectiveTypeInfos.GetValue(options, CreateEffectiveTypeInfo);
+
+    private JsonTypeInfo<T> CreateEffectiveTypeInfo(JsonSerializerOptions options)
+    {
+        if (options.TypeInfoResolver is null)
+        {
+            return options.UnmappedMemberHandling == JsonUnmappedMemberHandling.Disallow
+                ? strictFallbackTypeInfo
+                : fallbackTypeInfo;
+        }
+
+        var innerOptions = new JsonSerializerOptions(options)
+        {
+            TypeInfoResolver = BrokerCapabilitiesSerializerContext.Default,
+        };
+        for (var index = innerOptions.Converters.Count - 1; index >= 0; index--)
+        {
+            if (innerOptions.Converters[index] is IDuplicatePropertyNameRejectingConverter)
+            {
+                innerOptions.Converters.RemoveAt(index);
+            }
+        }
+
+        innerOptions.Converters.Insert(0, new ExactCaseTransportConverter());
+        innerOptions.Converters.Insert(0, new ExactCaseManagerNameConverter());
+        innerOptions.Converters.Insert(0, new ExactCaseOperationConverter());
+        innerOptions.Converters.Insert(0, new ExactCaseScopeConverter());
+        innerOptions.Converters.Insert(0, new ExactCaseArchitectureConverter());
+
+        return (JsonTypeInfo<T>)innerOptions.GetTypeInfo(typeof(T));
+    }
+}
