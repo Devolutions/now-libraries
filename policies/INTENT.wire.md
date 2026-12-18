@@ -12,9 +12,11 @@ A denial names an opt-in by the key the request used.
 ## Scope and elevation
 
 Scope and elevation are request fields side by side, outside the opt-ins, because elevation is a targeting choice.
-The elevation values are `NonElevated` and `Elevated`, and a user-scope request may run elevated.
+The elevation values are `NonElevated` and `Elevated`.
 A request whose `Scope` is `Machine` and that asks to run non-elevated contradicts itself and is refused as a bad request rather than silently elevated.
 A request that installs, updates or uninstalls machine-wide without saying so in `Scope`, through its manager's default or a custom parameter, and asks to run non-elevated is unreadable, so that the wire needs no knowledge of managers.
+A request whose `Scope` is `User` and that asks to run elevated is refused as a bad request, and one that works for the user alone through its manager's default or a custom parameter and asks to run elevated is unreadable, because a run as administrator would write with administrator rights into folders that the user's non-elevated processes can change.
+An elevated request without `Scope` runs machine-wide where its manager's command can say so, and is unreadable where it cannot, so that leaving `Scope` out never makes a run as administrator work for the user alone.
 
 <a id="fields"></a>
 ## Fields
@@ -33,7 +35,7 @@ A policy with another `Id` may replace it.
 A bypass operation has a 2.0 route of its own, so that dropping the earlier routes does not drop remote package management, and so that its request is typed for what a remote operation may ask.
 A bypass request is a 2.0 package request loosened only where remote use needs it: it may leave the source to the manager's default, and an uninstall names none, because the inventory DVLS selects from does not always name a package's source.
 A bypass response carries no decision and no policy identity, because no policy decided it.
-A bypass token authorizes exactly one operation: the broker runs the request the token binds, as the user it binds, at most once, and a token that started an operation is used up even if the run fails or its response is lost.
+A bypass token authorizes exactly one operation: the broker runs the request the token binds, for the user it binds and never with another user's token, at most once, and a token that started an operation is used up even if the run fails or its response is lost.
 A bypass token that has not started an operation stops authorizing one a short, bounded time after the Agent gives it, so that a token that leaks or is lost cannot start an operation later.
 A rejected bypass request proves only that it started nothing.
 This wire format defines the bypass route, its request, response and errors; how the Agent issues a bypass token and what it binds it to is the Agent's contract, which cites this one, so that the broker side can be built and tested from this repository alone.

@@ -497,40 +497,9 @@
       "expect": {"outcome": "Deny", "check": "DefaultDeny", "rules": [], "optIns": [], "audited": false}
     },
     {
-      "name": "eval-selection-elevation-requested",
-      "oracle": "contract policies/CONTRACT.policy.md §selection",
-      "note": "Elevation Elevated makes the elevation Elevated.",
-      "policy": {
-        "PolicyFormatVersion": "2.0.0",
-        "Metadata": {
-          "Id": "conformance-eval",
-          "Publisher": "Conformance suite",
-          "Revision": 1,
-          "PublishedAt": "2026-01-01T00:00:00Z"
-        },
-        "TrustedSources": [{"Manager": "Winget", "AnySource": true}],
-        "Rules": [{"Id": "allow-sel", "Decision": "Allow", "Select": {"Elevation": "Elevated"}}]
-      },
-      "request": {
-        "Operation": "Install",
-        "Manager": "Winget",
-        "Source": {"Name": "winget"},
-        "Package": {"Id": "Contoso.Tool", "Version": "1.2.3"},
-        "Scope": "User",
-        "Elevation": "Elevated"
-      },
-      "expect": {
-        "outcome": "Allow",
-        "check": "AllowRules",
-        "rules": [{"id": "allow-sel"}],
-        "optIns": [],
-        "audited": false
-      }
-    },
-    {
       "name": "eval-selection-elevation-machine-scope",
       "oracle": "contract policies/CONTRACT.policy.md §selection",
-      "note": "Scope Machine makes the elevation Elevated.",
+      "note": "Elevation Elevated makes the elevation Elevated. Control: eval-selection-elevation-not-elevated.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {

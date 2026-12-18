@@ -3235,6 +3235,368 @@
         "optIns": [],
         "audited": false
       }
+    },
+    {
+      "name": "read-location-plain-dotnet-install",
+      "oracle": "contract policies/CONTRACT.policy.md §install-location",
+      "note": "A plain local path through Dotnet, whose reading refuses only a path that starts with '@' (§manager-dotnet), and a policy that grants it. Control for read-location-leading-at-drive-dotnet-install.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "Contoso.Tool",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated",
+        "OptIns": {
+          "CustomInstallLocation": {
+            "Path": "C:\\Tools"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-location-leading-at-drive-dotnet-install",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-dotnet",
+      "note": "A Dotnet request whose OptIns.CustomInstallLocation.Path starts with '@' is unreadable, because dotnet reads an argument that starts with '@' as the name of a response file (§manager-dotnet), whatever the operation, here Install; the policy grants the location. The path is not a plain local path either, so the install location check holds as well, and UnreadableRequest, which is higher in §precedence, produces the decision. Control: read-location-plain-dotnet-install, which has the path without the leading '@'.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "Contoso.Tool",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated",
+        "OptIns": {
+          "CustomInstallLocation": {
+            "Path": "@C:\\Tools"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-location-plain-dotnet-update",
+      "oracle": "contract policies/CONTRACT.policy.md §install-location",
+      "note": "A plain local path through Dotnet, whose reading refuses only a path that starts with '@' (§manager-dotnet), and a policy that grants it. Control for read-location-leading-at-drive-dotnet-update.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "Contoso.Tool",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated",
+        "OptIns": {
+          "CustomInstallLocation": {
+            "Path": "C:\\Tools"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-location-leading-at-drive-dotnet-update",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-dotnet",
+      "note": "A Dotnet request whose OptIns.CustomInstallLocation.Path starts with '@' is unreadable, because dotnet reads an argument that starts with '@' as the name of a response file (§manager-dotnet), whatever the operation, here Update; the policy grants the location. The path is not a plain local path either, so the install location check holds as well, and UnreadableRequest, which is higher in §precedence, produces the decision. Control: read-location-plain-dotnet-update, which has the path without the leading '@'.",
+      "request": {
+        "Operation": "Update",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "Contoso.Tool",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated",
+        "OptIns": {
+          "CustomInstallLocation": {
+            "Path": "@C:\\Tools"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-location-plain-dotnet-uninstall",
+      "oracle": "contract policies/CONTRACT.policy.md §install-location",
+      "note": "A plain local path through Dotnet, whose reading refuses only a path that starts with '@' (§manager-dotnet), and a policy that grants it. Control for read-location-leading-at-drive-dotnet-uninstall.",
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "Contoso.Tool"
+        },
+        "Elevation": "NonElevated",
+        "OptIns": {
+          "CustomInstallLocation": {
+            "Path": "C:\\Tools"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-location-leading-at-drive-dotnet-uninstall",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-dotnet",
+      "note": "A Dotnet request whose OptIns.CustomInstallLocation.Path starts with '@' is unreadable, because dotnet reads an argument that starts with '@' as the name of a response file (§manager-dotnet), whatever the operation, here Uninstall; the policy grants the location. The path is not a plain local path either, so the install location check holds as well, and UnreadableRequest, which is higher in §precedence, produces the decision. Control: read-location-plain-dotnet-uninstall, which has the path without the leading '@'.",
+      "request": {
+        "Operation": "Uninstall",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "Contoso.Tool"
+        },
+        "Elevation": "NonElevated",
+        "OptIns": {
+          "CustomInstallLocation": {
+            "Path": "@C:\\Tools"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-location-leading-at-relative-dotnet-install",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-dotnet",
+      "note": "The path '@args.rsp' starts with '@', so a Dotnet request that has it is unreadable (§manager-dotnet). The path is not a plain local path either, so the install location check holds as well, and UnreadableRequest, which is higher in §precedence, produces the decision. Controls: read-location-not-plain-relative-dotnet-install, which has a relative path without the '@' and is denied by the check alone, and read-location-leading-at-relative-powershell-install, which differs in the manager only.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "Contoso.Tool",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated",
+        "OptIns": {
+          "CustomInstallLocation": {
+            "Path": "@args.rsp"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-location-leading-at-alone-dotnet-install",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-dotnet",
+      "note": "The path '@' starts with '@', so a Dotnet request that has it is unreadable (§manager-dotnet). The path is not a plain local path either, so the install location check holds as well, and UnreadableRequest, which is higher in §precedence, produces the decision. Control: read-location-plain-dotnet-install.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "Contoso.Tool",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated",
+        "OptIns": {
+          "CustomInstallLocation": {
+            "Path": "@"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "UnreadableRequest",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-location-inner-at-dotnet-install",
+      "oracle": "contract policies/CONTRACT.policy.md §manager-dotnet",
+      "note": "A '@' that is not the first character of the path is not the rule: 'C:\\Tools@v2' is a plain local path (§install-location) and its segment has no character the check refuses, so the Dotnet request is readable. Control for read-location-leading-at-drive-dotnet-install.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "Contoso.Tool",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated",
+        "OptIns": {
+          "CustomInstallLocation": {
+            "Path": "C:\\Tools@v2"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Allow",
+        "check": "AllowRules",
+        "rules": [
+          {
+            "id": "allow-all"
+          }
+        ],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-location-not-plain-relative-dotnet-install",
+      "oracle": "contract policies/CONTRACT.policy.md §install-location",
+      "note": "A relative path that does not start with '@' is readable through Dotnet and fails the install location check, so the decision is InstallLocation, not UnreadableRequest. Control for read-location-leading-at-relative-dotnet-install, whose path adds a leading '@'.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Dotnet",
+        "Source": {
+          "Name": "nuget.org"
+        },
+        "Package": {
+          "Id": "Contoso.Tool",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated",
+        "OptIns": {
+          "CustomInstallLocation": {
+            "Path": "args.rsp"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "InstallLocation",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-location-leading-at-drive-cargo-install",
+      "oracle": "contract policies/CONTRACT.policy.md §install-location",
+      "note": "The rule on a path that starts with '@' names Dotnet (§manager-dotnet), so a Cargo request with '@C:\\Tools' is readable, and the path, which is not a plain local path, fails the install location check. The decision is InstallLocation, where the Dotnet request with the same path, read-location-leading-at-drive-dotnet-install, is UnreadableRequest.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "Cargo",
+        "Source": {
+          "Name": "crates.io"
+        },
+        "Package": {
+          "Id": "serde",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated",
+        "OptIns": {
+          "CustomInstallLocation": {
+            "Path": "@C:\\Tools"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "InstallLocation",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
+    },
+    {
+      "name": "read-location-leading-at-relative-powershell-install",
+      "oracle": "contract policies/CONTRACT.policy.md §install-location",
+      "note": "The rule on a path that starts with '@' names Dotnet (§manager-dotnet), so a PowerShell request with '@args.rsp' is readable, and the path fails the install location check. The decision is InstallLocation, where the Dotnet request with the same path, read-location-leading-at-relative-dotnet-install, is UnreadableRequest.",
+      "request": {
+        "Operation": "Install",
+        "Manager": "PowerShell",
+        "Source": {
+          "Name": "PSGallery"
+        },
+        "Package": {
+          "Id": "Contoso.Tool",
+          "Version": "1.2.3"
+        },
+        "Elevation": "NonElevated",
+        "OptIns": {
+          "CustomInstallLocation": {
+            "Path": "@args.rsp"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "Deny",
+        "check": "InstallLocation",
+        "rules": [],
+        "optIns": [],
+        "audited": false
+      }
     }
   ]
 }

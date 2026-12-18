@@ -642,145 +642,6 @@
       }
     },
     {
-      "name": "read-elevation-elevated-user-scope",
-      "oracle": "contract policies/CONTRACT.policy.md §request-properties",
-      "note": "The observer has one Allow rule per value and a catch-all; a known property also matches its value rule, while an unknown one matches none (§applicability), so only the catch-all applies to it.",
-      "policy": {
-        "PolicyFormatVersion": "2.0.0",
-        "Metadata": {
-          "Id": "conformance-reading",
-          "Publisher": "Policy conformance suite",
-          "Revision": 1,
-          "PublishedAt": "2026-01-01T00:00:00Z"
-        },
-        "TrustedSources": [
-          {
-            "Manager": "Winget",
-            "AnySource": true
-          },
-          {
-            "Manager": "PowerShell",
-            "AnySource": true
-          },
-          {
-            "Manager": "PowerShell7",
-            "AnySource": true
-          },
-          {
-            "Manager": "Apt",
-            "AnySource": true
-          },
-          {
-            "Manager": "Bun",
-            "AnySource": true
-          },
-          {
-            "Manager": "Cargo",
-            "AnySource": true
-          },
-          {
-            "Manager": "Chocolatey",
-            "AnySource": true
-          },
-          {
-            "Manager": "Dnf",
-            "AnySource": true
-          },
-          {
-            "Manager": "Dotnet",
-            "AnySource": true
-          },
-          {
-            "Manager": "Flatpak",
-            "AnySource": true
-          },
-          {
-            "Manager": "Homebrew",
-            "AnySource": true
-          },
-          {
-            "Manager": "Npm",
-            "AnySource": true
-          },
-          {
-            "Manager": "Pacman",
-            "AnySource": true
-          },
-          {
-            "Manager": "Pip",
-            "AnySource": true
-          },
-          {
-            "Manager": "Scoop",
-            "AnySource": true
-          },
-          {
-            "Manager": "Snap",
-            "AnySource": true
-          },
-          {
-            "Manager": "Vcpkg",
-            "AnySource": true
-          }
-        ],
-        "Rules": [
-          {
-            "Id": "allow-nonelevated",
-            "Decision": "Allow",
-            "Select": {
-              "Elevation": "NonElevated"
-            }
-          },
-          {
-            "Id": "allow-elevated",
-            "Decision": "Allow",
-            "Select": {
-              "Elevation": "Elevated"
-            }
-          },
-          {
-            "Id": "allow-any",
-            "Decision": "Allow",
-            "Select": {},
-            "Grants": {
-              "CustomParameters": {
-                "Patterns": [
-                  "*"
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "request": {
-        "Operation": "Install",
-        "Manager": "Winget",
-        "Source": {
-          "Name": "winget"
-        },
-        "Package": {
-          "Id": "Contoso.Tool",
-          "Version": "1.2.3"
-        },
-        "Scope": "User",
-        "Elevation": "Elevated"
-      },
-      "expect": {
-        "outcome": "Allow",
-        "check": "AllowRules",
-        "rules": [
-          {
-            "id": "allow-elevated"
-          },
-          {
-            "id": "allow-any"
-          }
-        ],
-        "optIns": [],
-        "audited": false
-      }
-    },
-    {
       "name": "read-elevation-reads-scope-field-not-property",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
       "note": "Chocolatey's scope is Machine when Scope is absent (§manager-chocolatey), and Elevation is NonElevated, so the request is unreadable (§reading). Control: read-chocolatey-scope-default-machine, which is Elevated.",
@@ -1051,156 +912,9 @@
       }
     },
     {
-      "name": "read-elevation-known-when-scope-unknown",
+      "name": "read-elevation-powershell-uninstall-user",
       "oracle": "contract policies/CONTRACT.policy.md §request-properties",
-      "note": "The scope is set twice and unknown (§reading), but Scope is Machine, and elevation is never unknown.",
-      "policy": {
-        "PolicyFormatVersion": "2.0.0",
-        "Metadata": {
-          "Id": "conformance-reading",
-          "Publisher": "Policy conformance suite",
-          "Revision": 1,
-          "PublishedAt": "2026-01-01T00:00:00Z"
-        },
-        "TrustedSources": [
-          {
-            "Manager": "Winget",
-            "AnySource": true
-          },
-          {
-            "Manager": "PowerShell",
-            "AnySource": true
-          },
-          {
-            "Manager": "PowerShell7",
-            "AnySource": true
-          },
-          {
-            "Manager": "Apt",
-            "AnySource": true
-          },
-          {
-            "Manager": "Bun",
-            "AnySource": true
-          },
-          {
-            "Manager": "Cargo",
-            "AnySource": true
-          },
-          {
-            "Manager": "Chocolatey",
-            "AnySource": true
-          },
-          {
-            "Manager": "Dnf",
-            "AnySource": true
-          },
-          {
-            "Manager": "Dotnet",
-            "AnySource": true
-          },
-          {
-            "Manager": "Flatpak",
-            "AnySource": true
-          },
-          {
-            "Manager": "Homebrew",
-            "AnySource": true
-          },
-          {
-            "Manager": "Npm",
-            "AnySource": true
-          },
-          {
-            "Manager": "Pacman",
-            "AnySource": true
-          },
-          {
-            "Manager": "Pip",
-            "AnySource": true
-          },
-          {
-            "Manager": "Scoop",
-            "AnySource": true
-          },
-          {
-            "Manager": "Snap",
-            "AnySource": true
-          },
-          {
-            "Manager": "Vcpkg",
-            "AnySource": true
-          }
-        ],
-        "Rules": [
-          {
-            "Id": "allow-nonelevated",
-            "Decision": "Allow",
-            "Select": {
-              "Elevation": "NonElevated"
-            }
-          },
-          {
-            "Id": "allow-elevated",
-            "Decision": "Allow",
-            "Select": {
-              "Elevation": "Elevated"
-            }
-          },
-          {
-            "Id": "allow-any",
-            "Decision": "Allow",
-            "Select": {},
-            "Grants": {
-              "CustomParameters": {
-                "Patterns": [
-                  "*"
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "request": {
-        "Operation": "Install",
-        "Manager": "Winget",
-        "Source": {
-          "Name": "winget"
-        },
-        "Package": {
-          "Id": "Contoso.Tool",
-          "Version": "1.2.3"
-        },
-        "Scope": "Machine",
-        "Elevation": "Elevated",
-        "OptIns": {
-          "CustomParameters": {
-            "Values": [
-              "--scope",
-              "user"
-            ]
-          }
-        }
-      },
-      "expect": {
-        "outcome": "Allow",
-        "check": "AllowRules",
-        "rules": [
-          {
-            "id": "allow-elevated"
-          },
-          {
-            "id": "allow-any"
-          }
-        ],
-        "optIns": [],
-        "audited": false
-      }
-    },
-    {
-      "name": "read-elevation-powershell-uninstall-machine",
-      "oracle": "contract policies/CONTRACT.policy.md §request-properties",
-      "note": "The scope of a PowerShell Uninstall is unknown (§manager-powershell); elevation is read from Elevation and is never unknown.",
+      "note": "The scope of a PowerShell Uninstall is unknown whatever Scope says (§manager-powershell), and the request is readable because Elevation is NonElevated (§reading); elevation is read from Elevation and is never unknown, so allow-nonelevated applies although the scope is unknown. The Elevated request is unreadable, so a known elevation next to an unknown scope shows only through a NonElevated one.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -1317,15 +1031,15 @@
         "Package": {
           "Id": "Contoso.Tool"
         },
-        "Scope": "Machine",
-        "Elevation": "Elevated"
+        "Scope": "User",
+        "Elevation": "NonElevated"
       },
       "expect": {
         "outcome": "Allow",
         "check": "AllowRules",
         "rules": [
           {
-            "id": "allow-elevated"
+            "id": "allow-nonelevated"
           },
           {
             "id": "allow-any"
@@ -1953,7 +1667,7 @@
     {
       "name": "read-scope-default-machine-field",
       "oracle": "contract policies/CONTRACT.policy.md §managers",
-      "note": "Under the default reading the scope is Scope (§managers). The observer has one Allow rule per value and a catch-all.",
+      "note": "Chocolatey's reading changes the scope only when Scope is absent (§manager-chocolatey), so with Scope Machine the default reading applies and the scope is Scope, Machine (§managers); the request is Elevated, so a Machine scope is readable. The observer has one Allow rule per value and a catch-all. Every other manager that keeps the default scope reading refuses an Elevated request or a Machine scope, or states its own scope.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -2067,12 +1781,12 @@
       },
       "request": {
         "Operation": "Install",
-        "Manager": "PowerShell",
+        "Manager": "Chocolatey",
         "Source": {
-          "Name": "PSGallery"
+          "Name": "chocolatey"
         },
         "Package": {
-          "Id": "Contoso.Tool",
+          "Id": "git",
           "Version": "1.2.3"
         },
         "Scope": "Machine",
@@ -3040,7 +2754,7 @@
     {
       "name": "read-scope-unknown-matches-deny",
       "oracle": "contract policies/CONTRACT.policy.md §manager-winget",
-      "note": "Winget's scope is unknown when neither Scope nor --scope sets it (§manager-winget); an unknown property matches a Deny rule's selection. Control: read-scope-known-user-not-denied.",
+      "note": "Winget's scope is unknown when Scope is absent, no custom parameter names --scope and Elevation is NonElevated (§manager-winget); an unknown property matches a Deny rule's selection. Control: read-scope-known-user-not-denied.",
       "policy": {
         "PolicyFormatVersion": "2.0.0",
         "Metadata": {
@@ -3658,7 +3372,7 @@
     {
       "name": "read-scope-unknown-powershell-uninstall-nonelevated",
       "oracle": "contract policies/CONTRACT.policy.md §reading",
-      "note": "The scope of a PowerShell Uninstall is unknown without a custom parameter (§manager-powershell), which keeps a NonElevated request readable.",
+      "note": "The scope of a PowerShell Uninstall is unknown without a custom parameter (§manager-powershell), which keeps a NonElevated request readable. Control for read-powershell-scope-uninstall-absent-elevated.",
       "request": {
         "Operation": "Uninstall",
         "Manager": "PowerShell",

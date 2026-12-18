@@ -269,6 +269,7 @@ A package object has these members.
 | `Architecture` | no       | an architecture ([CONTRACT.policy.md §request-properties](CONTRACT.policy.md#request-properties))     |
 
 A package request whose `Scope` is `Machine` and whose `Elevation` is `NonElevated` is `BadRequest`, because it contradicts itself; the broker does not elevate it silently.
+A package request whose `Scope` is `User` and whose `Elevation` is `Elevated` is `BadRequest`, because a run as administrator would write with administrator rights into folders that the user's non-elevated processes can change.
 A package request that is not `BadRequest` is well-formed.
 This contract defines only the shape of a package request: a well-formed request may still be unreadable under [CONTRACT.policy.md §reading](CONTRACT.policy.md#reading), and evaluating it then gives a decision, `Deny` with the check `UnreadableRequest`, not an error.
 
@@ -470,7 +471,8 @@ It is read in the same way, with the `Source.Name` this list gives it, or with n
 - under `Vcpkg`, the request has no `Source.Name`, the broker passes `Package.Id` as it is, so the command uses its triplet, or Vcpkg's default triplet when it has none, and the architecture is unknown;
 - in every other case, the request has no `Source.Name`, and the broker passes no source to the manager, which uses the sources configured for it.
 
-An Install or Update without `Source` whose `Elevation` is `Elevated` is unreadable unless its manager is `Winget` or `Chocolatey`, because a run as administrator uses only sources from machine-wide configuration, and only an administrator can change the sources those two managers are configured with.
+An Install or Update without `Source` whose `Elevation` is `Elevated` is unreadable unless its manager is `Winget` or `Chocolatey`, because a run as administrator uses only sources from machine-wide configuration that only an administrator can change, and the sources that those two managers are configured with are such sources.
+Under `PowerShell`, an `Elevated` bypass request is unreadable with or without `Source`, whatever its operation, as [CONTRACT.policy.md §manager-powershell](CONTRACT.policy.md#manager-powershell) states for every `Elevated` request.
 
 <a id="operations"></a>
 ## Operations
