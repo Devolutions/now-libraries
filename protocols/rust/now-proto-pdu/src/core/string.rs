@@ -15,7 +15,7 @@ use crate::VarU32;
 ///
 /// NOW-PROTO: NOW_VARSTR
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub(crate) struct NowVarStr<'a>(Cow<'a, str>);
+pub struct NowVarStr<'a>(Cow<'a, str>);
 
 impl IntoOwned for NowVarStr<'_> {
     type Owned = NowVarStr<'static>;
@@ -29,7 +29,7 @@ impl<'a> NowVarStr<'a> {
     const NAME: &'static str = "NOW_VARSTR";
 
     /// Creates `NowVarStr` from std string. Returns error if string is too big for the protocol.
-    pub(crate) fn new(value: impl Into<Cow<'a, str>>) -> EncodeResult<Self> {
+    pub fn new(value: impl Into<Cow<'a, str>>) -> EncodeResult<Self> {
         let value = value.into();
         // IMPORTANT: we need to check for encoded UTF-8 size, not the string length.
 

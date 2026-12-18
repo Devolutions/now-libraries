@@ -1,0 +1,29 @@
+[package]
+name = "now-browser-pdu"
+version = "0.1.0"
+readme = "README.md"
+description = "NOW-BROWSER PDU encoding and decoding"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish = true
+
+[lib]
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bitflags = "2"
+ironrdp-core = { version = "0.2", features = ["alloc"] }
+now-proto-pdu = { workspace = true }
+
+[features]
+std = ["ironrdp-core/std", "now-proto-pdu/std"]
+default = []

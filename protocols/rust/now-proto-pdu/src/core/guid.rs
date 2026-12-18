@@ -12,7 +12,7 @@ use crate::NowVarStr;
 ///
 /// NOW-PROTO: NOW_GUID (encoded as NOW_VARSTR)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) struct NowGuid {
+pub struct NowGuid {
     inner: Uuid,
 }
 
@@ -20,7 +20,7 @@ impl NowGuid {
     const NAME: &'static str = "NOW_GUID";
 
     /// Create a new GUID from a UUID
-    pub(crate) fn new(uuid: Uuid) -> Self {
+    pub fn new(uuid: Uuid) -> Self {
         Self { inner: uuid }
     }
 
@@ -32,7 +32,7 @@ impl NowGuid {
     }
 
     /// Get the UUID representation
-    pub(crate) fn as_uuid(&self) -> Uuid {
+    pub fn as_uuid(&self) -> Uuid {
         self.inner
     }
 }

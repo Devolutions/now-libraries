@@ -14,10 +14,10 @@ namespace Devolutions.NowProto.Types
     {
         public static uint LengthOf(string str)
         {
-            var encodedStr = Encoding.UTF8.GetBytes(str, 0, str.Length);
-            var headerLen = NowVarU32.LengthOf((uint)encodedStr.Length);
+            var encodedLength = (uint)Encoding.UTF8.GetByteCount(str);
+            var headerLen = NowVarU32.LengthOf(encodedLength);
 
-            return headerLen + (uint)encodedStr.Length + 1;
+            return headerLen + encodedLength + 1;
         }
 
         public static string ReadVarStr(this NowReadCursor cursor)
