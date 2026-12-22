@@ -413,10 +413,10 @@ public sealed class BrokerClient : IDisposable
 
         var packageRequest = BuildPackageRequest(request, requestId);
         var capabilities = await GetGrantCapabilities(endpoint, cancellationToken).ConfigureAwait(false);
-        EnsurePackageRequestSupported(packageRequest, capabilities, endpoint);
+        EnsurePackageRequestSupported(packageRequest, capabilities, endpoint, allowBypass: true);
 
         var body = BrokerSerializer.Serialize(packageRequest);
-        EnsureRequestBodySize(body, capabilities, endpoint);
+        EnsureRequestBodySize(body, capabilities, endpoint, noWorkStarted: true);
 
         var transportRequest = new BrokerTransportRequest
         {
@@ -551,6 +551,17 @@ public sealed class BrokerClient : IDisposable
         {
             throw GrantRequestRejected(
                 "Grant execution requires a named install feed, a named or default update feed, and no uninstall feed.",
+                endpoint);
+        }
+
+        if (string.IsNullOrEmpty(request.Package?.Id)
+            || request.Options?.CustomParameters is null
+            || request.Options.CustomParameters.Any(string.IsNullOrEmpty)
+            || request.Options.KillBeforeOperation is null
+            || request.Options.KillBeforeOperation.Any(string.IsNullOrEmpty))
+        {
+            throw GrantRequestRejected(
+                "Grant execution requires a non-empty Package.Id and non-null, non-empty Options.CustomParameters and Options.KillBeforeOperation values.",
                 endpoint);
         }
 
@@ -803,16 +814,21 @@ public sealed class BrokerClient : IDisposable
     }
 
     // The capabilities preflight uses an unauthenticated connection, so a failure must not carry
-    // server-supplied text into the grant caller's exception.
+    // server-supplied text into the grant caller's exception or report a grant-route BrokerError.
     private async Task<CapabilitiesResponse> GetGrantCapabilities(string endpoint, CancellationToken cancellationToken)
     {
         try
         {
             return await GetCachedCapabilities(cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            var kind = ex is BrokerClientException brokerException ? brokerException.Kind : BrokerClientErrorKind.BrokerUnavailable;
+            var kind = ex switch
+            {
+                OperationCanceledException or TimeoutException => BrokerClientErrorKind.Timeout,
+                BrokerClientException { Kind: not BrokerClientErrorKind.BrokerError } brokerException => brokerException.Kind,
+                _ => BrokerClientErrorKind.BrokerUnavailable,
+            };
             throw new BrokerClientException(
                 kind,
                 "The broker capabilities could not be read before grant execution.",
@@ -902,9 +918,18 @@ public sealed class BrokerClient : IDisposable
         }
     }
 
-    private void EnsurePackageRequestSupported(PackageRequest request, CapabilitiesResponse capabilities, string endpoint)
+    private void EnsurePackageRequestSupported(
+        PackageRequest request,
+        CapabilitiesResponse capabilities,
+        string endpoint,
+        bool allowBypass = false)
     {
-        EnsureTransportSupported(capabilities, _transport.Kind, $"send package operation requests to {endpoint}", endpoint);
+        EnsureTransportSupported(
+            capabilities,
+            _transport.Kind,
+            $"send package operation requests to {endpoint}",
+            endpoint,
+            noWorkStarted: allowBypass);
 
         var manager = capabilities.Managers.FirstOrDefault(manager => manager.Manager == request.Manager);
         if (manager is null)
@@ -912,15 +937,21 @@ public sealed class BrokerClient : IDisposable
             throw new BrokerClientException(
                 BrokerClientErrorKind.UnsupportedCapability,
                 $"Broker does not advertise support for package manager '{request.Manager}'.",
-                endpoint);
+                noWorkStarted: allowBypass,
+                endpoint: endpoint);
         }
 
-        if (!manager.Operations.Contains(request.Operation))
+        // Local policy omits Scoop updates because Scoop updates from the bucket recorded at install.
+        // A bypass token authorizes updating the installed app without proving that bucket.
+        var supportsOperation = manager.Operations.Contains(request.Operation)
+            || (allowBypass && request.Manager == ManagerName.Scoop && request.Operation == Operation.Update);
+        if (!supportsOperation)
         {
             throw new BrokerClientException(
                 BrokerClientErrorKind.UnsupportedCapability,
                 $"Broker package manager '{request.Manager}' does not support operation '{request.Operation}'.",
-                endpoint);
+                noWorkStarted: allowBypass,
+                endpoint: endpoint);
         }
 
         if (request.Options.Scope is { } scope && !manager.Scopes.Contains(scope))
@@ -928,7 +959,8 @@ public sealed class BrokerClient : IDisposable
             throw new BrokerClientException(
                 BrokerClientErrorKind.UnsupportedCapability,
                 $"Broker package manager '{request.Manager}' does not support scope '{scope}'.",
-                endpoint);
+                noWorkStarted: allowBypass,
+                endpoint: endpoint);
         }
 
         if (request.Package.Architecture is { } architecture && !manager.Architectures.Contains(architecture))
@@ -936,7 +968,8 @@ public sealed class BrokerClient : IDisposable
             throw new BrokerClientException(
                 BrokerClientErrorKind.UnsupportedCapability,
                 $"Broker package manager '{request.Manager}' does not support architecture '{architecture}'.",
-                endpoint);
+                noWorkStarted: allowBypass,
+                endpoint: endpoint);
         }
 
         if (request.Options.CustomParameters.Count > 0 && !manager.SupportsCustomParameters)
@@ -944,7 +977,8 @@ public sealed class BrokerClient : IDisposable
             throw new BrokerClientException(
                 BrokerClientErrorKind.UnsupportedCapability,
                 $"Broker package manager '{request.Manager}' does not support custom parameters.",
-                endpoint);
+                noWorkStarted: allowBypass,
+                endpoint: endpoint);
         }
 
         if (!string.IsNullOrWhiteSpace(request.Options.CustomInstallLocation) && !manager.SupportsCustomInstallLocation)
@@ -952,7 +986,8 @@ public sealed class BrokerClient : IDisposable
             throw new BrokerClientException(
                 BrokerClientErrorKind.UnsupportedCapability,
                 $"Broker package manager '{request.Manager}' does not support custom install locations.",
-                endpoint);
+                noWorkStarted: allowBypass,
+                endpoint: endpoint);
         }
 
         if (request.CaptureOutput && !manager.SupportsCaptureOutput)
@@ -960,7 +995,8 @@ public sealed class BrokerClient : IDisposable
             throw new BrokerClientException(
                 BrokerClientErrorKind.UnsupportedCapability,
                 $"Broker package manager '{request.Manager}' does not support captured operation output.",
-                endpoint);
+                noWorkStarted: allowBypass,
+                endpoint: endpoint);
         }
     }
 
@@ -968,21 +1004,31 @@ public sealed class BrokerClient : IDisposable
         CapabilitiesResponse capabilities,
         Transport transport,
         string operationDescription,
-        string endpoint)
+        string endpoint,
+        bool noWorkStarted = false)
     {
         if (!capabilities.Transports.Contains(transport))
         {
             throw new BrokerClientException(
                 BrokerClientErrorKind.UnsupportedCapability,
                 $"Broker does not advertise '{transport}' transport support; cannot {operationDescription}.",
-                endpoint);
+                noWorkStarted: noWorkStarted,
+                endpoint: endpoint);
         }
     }
 
-    private static void EnsureRequestBodySize(string body, CapabilitiesResponse capabilities, string endpoint)
-        => EnsureRequestBodySize(body, capabilities.MaxRequestBodyBytes, endpoint);
+    private static void EnsureRequestBodySize(
+        string body,
+        CapabilitiesResponse capabilities,
+        string endpoint,
+        bool noWorkStarted = false)
+        => EnsureRequestBodySize(body, capabilities.MaxRequestBodyBytes, endpoint, noWorkStarted);
 
-    private static void EnsureRequestBodySize(string body, long maxBodyBytes, string endpoint)
+    private static void EnsureRequestBodySize(
+        string body,
+        long maxBodyBytes,
+        string endpoint,
+        bool noWorkStarted = false)
     {
         var bodyLength = Encoding.UTF8.GetByteCount(body);
         if (bodyLength <= maxBodyBytes)
@@ -993,7 +1039,8 @@ public sealed class BrokerClient : IDisposable
         throw new BrokerClientException(
             BrokerClientErrorKind.RequestTooLarge,
             $"Request body for {endpoint} is {bodyLength} bytes, which exceeds broker limit of {maxBodyBytes} bytes.",
-            endpoint);
+            noWorkStarted: noWorkStarted,
+            endpoint: endpoint);
     }
 
     private ClientContext CreateClientContext() => new()

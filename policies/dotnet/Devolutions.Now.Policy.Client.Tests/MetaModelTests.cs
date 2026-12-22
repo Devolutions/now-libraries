@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 using Devolutions.Now.Policy.Model;
 
@@ -169,6 +170,41 @@ public class MetaModelTests
         Assert.NotNull(JsonSerializer.Deserialize<PolicyResponse>(compact, BrokerSerializer.Options));
         Assert.NotNull(JsonSerializer.Deserialize<PolicyResponse>(pretty, BrokerSerializer.PrettyOptions));
         Assert.Contains(Environment.NewLine, pretty);
+    }
+
+    // oracle: reference policies/rust/now-policy-api/openapi/now-policy-api.yaml
+    // oracle: mutant ignoring caller UnmappedMemberHandling on CapabilitiesResponse or standalone ManagerCapability
+    [Fact]
+    public void Capabilities_options_preserve_caller_strictness_for_response_and_manager_capability()
+    {
+        var response = JsonNode.Parse(
+            File.ReadAllText(Path.Combine(TestData.SamplesDir, "responses", "capabilities.response.json")))!;
+        var manager = response["Managers"]![0]!.DeepClone();
+
+        var rootUnexpected = response.DeepClone();
+        rootUnexpected["Unexpected"] = true;
+
+        var nestedManagerUnexpected = response.DeepClone();
+        nestedManagerUnexpected["Managers"]![0]!["Unexpected"] = true;
+
+        var standaloneManagerUnexpected = manager.DeepClone();
+        standaloneManagerUnexpected["Unexpected"] = true;
+
+        var strictOptions = new JsonSerializerOptions(BrokerSerializer.Options)
+        {
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        };
+
+        Assert.NotNull(JsonSerializer.Deserialize<CapabilitiesResponse>(rootUnexpected.ToJsonString(), BrokerSerializer.Options));
+        Assert.NotNull(JsonSerializer.Deserialize<CapabilitiesResponse>(nestedManagerUnexpected.ToJsonString(), BrokerSerializer.Options));
+        Assert.NotNull(JsonSerializer.Deserialize<ManagerCapability>(standaloneManagerUnexpected.ToJsonString(), BrokerSerializer.Options));
+
+        Assert.Throws<JsonException>(
+            () => JsonSerializer.Deserialize<CapabilitiesResponse>(rootUnexpected.ToJsonString(), strictOptions));
+        Assert.Throws<JsonException>(
+            () => JsonSerializer.Deserialize<CapabilitiesResponse>(nestedManagerUnexpected.ToJsonString(), strictOptions));
+        Assert.Throws<JsonException>(
+            () => JsonSerializer.Deserialize<ManagerCapability>(standaloneManagerUnexpected.ToJsonString(), strictOptions));
     }
 
     [Fact]
