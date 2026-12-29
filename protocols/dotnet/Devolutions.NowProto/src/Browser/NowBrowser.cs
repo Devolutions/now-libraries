@@ -17,7 +17,7 @@
         /// </summary>
         public const ushort VersionMajor = 1;
 
-        public const ushort VersionMinor = 1;
+        public const ushort VersionMinor = 0;
 
         /// <summary>
         /// The largest message a side accepts unless it says otherwise.

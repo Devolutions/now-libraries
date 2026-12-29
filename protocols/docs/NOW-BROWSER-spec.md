@@ -3,7 +3,7 @@
 TOC is generated in [Obsidian](obsidian.md) via
 [TOC plugin](https://github.com/hipstersmoothie/obsidian-plugin-toc)
 -->
-# NOW-BROWSER 1.1
+# NOW-BROWSER 1.0
 - [Overview](#overview)
 	- [Purpose](#purpose)
 	- [Roles](#roles)
@@ -395,7 +395,7 @@ packet-beta
 |------|---------|
 | NOW_BROWSER_CAPSET_SET_HEARTBEAT<br>0x0001 | `heartbeatInterval` holds a value, with NOW_CHANNEL_SET_HEARTBEAT's meaning. |
 
-**versionMajor (2 bytes)**, **versionMinor (2 bytes)**: The protocol version, 1.1 for this
+**versionMajor (2 bytes)**, **versionMinor (2 bytes)**: The protocol version, 1.0 for this
 specification. A minor version adds messages, flags or capabilities that an older peer never
 receives, because they are negotiated.
 
@@ -3192,10 +3192,5 @@ in CEF's handlers:
 to the client must intercept them before they render, rather than translate their pixels.
 
 # Version History
-- 1.1
-    - Added `NOW_BROWSER_PROMPT_RELOAD` (`0x0010`) on `NOW_BROWSER_PROMPT_REQ_MSG` so leave-page prompts distinguish reloads without parsing localized title text.
-    - Added `NOW_BROWSER_RECORD_LIST` framing (`NOW_VARBUF` per structured record element) for all 17 structured element lists so future minor versions can append fields to list elements without breaking peers.
-    - Added `NOW_BROWSER_TRANSFER_COMMIT_REQ_MSG` (`0x25, 0x0B`) and `NOW_BROWSER_TRANSFER_COMMIT_RSP_MSG` (`0x25, 0x0C`) for acknowledged commits on writable transfer streams.
-    - Clarified `NOW_BROWSER_CANCEL_MSG` scope (excluding only `(0x22, 0x01)`, `(0x23, 0x01)`, and `(0x24, 0x01)`), empty `NOW_BROWSER_TAB_HISTORY_RSP_MSG`, `NOW_BROWSER_RESYNC_MSG` ordering and deduplication, `NOW_BROWSER_TAB_CLOSED_MSG` cleanup, and wire bounds (`PickedFile.name`/`:`, 64 KiB `TransferReadRsp`, `ImagePut` non-zero invariants, and 256 notification actions limit).
 - 1.0
     - Initial protocol version.

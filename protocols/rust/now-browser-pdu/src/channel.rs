@@ -19,7 +19,7 @@ use crate::{
 
 /// The protocol version this crate implements.
 pub const NOW_BROWSER_VERSION_MAJOR: u16 = 1;
-pub const NOW_BROWSER_VERSION_MINOR: u16 = 1;
+pub const NOW_BROWSER_VERSION_MINOR: u16 = 0;
 
 /// The largest message a side accepts unless it says otherwise.
 pub const DEFAULT_MAX_MESSAGE_SIZE: u32 = 1024 * 1024;
