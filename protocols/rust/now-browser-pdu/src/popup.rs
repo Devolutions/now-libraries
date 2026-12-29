@@ -7,7 +7,10 @@ use bitflags::bitflags;
 use ironrdp_core::{ensure_size, DecodeResult, EncodeResult, ReadCursor, WriteCursor};
 use now_proto_pdu::NowMessageClass;
 
-use crate::wire::{count_size, impl_encode_via_body, read_count, read_str, str_size, write_count, write_str, Body};
+use crate::wire::{
+    count_size, impl_encode_via_body, read_count, read_record, read_str, record_size, str_size, write_count,
+    write_record, write_str, Body,
+};
 use crate::{NowBrowserContext, NowBrowserMessageClass, NowBrowserRect};
 
 /// Message types of the popup class.
@@ -232,7 +235,7 @@ impl NowBrowserPopupShowMsg {
         let count = read_count(src)?;
         let mut items = Vec::new();
         for _ in 0..count {
-            items.push(NowBrowserPopupItem::decode(src)?);
+            items.push(read_record(src, NowBrowserPopupItem::decode)?);
         }
         Ok(Self {
             flags: NowBrowserPopupFlags::from_bits_retain(flags),
@@ -260,7 +263,7 @@ impl Body for NowBrowserPopupShowMsg {
     fn body_size(&self) -> usize {
         self.items.iter().fold(
             Self::FIXED_PART_SIZE.saturating_add(count_size(self.items.len())),
-            |size, item| size.saturating_add(item.size()),
+            |size, item| size.saturating_add(record_size(item.size())),
         )
     }
 
@@ -275,7 +278,7 @@ impl Body for NowBrowserPopupShowMsg {
         dst.write_u32(self.font_size);
         write_count(dst, self.items.len())?;
         for item in &self.items {
-            item.encode(dst)?;
+            write_record(dst, item.size(), |dst| item.encode(dst))?;
         }
         Ok(())
     }
@@ -314,7 +317,7 @@ impl NowBrowserPopupUpdateMsg {
         let count = read_count(src)?;
         let mut items = Vec::new();
         for _ in 0..count {
-            items.push(NowBrowserPopupItem::decode(src)?);
+            items.push(read_record(src, NowBrowserPopupItem::decode)?);
         }
         Ok(Self {
             popup_id,
@@ -333,7 +336,7 @@ impl Body for NowBrowserPopupUpdateMsg {
     fn body_size(&self) -> usize {
         self.items.iter().fold(
             Self::FIXED_PART_SIZE.saturating_add(count_size(self.items.len())),
-            |size, item| size.saturating_add(item.size()),
+            |size, item| size.saturating_add(record_size(item.size())),
         )
     }
 
@@ -344,7 +347,7 @@ impl Body for NowBrowserPopupUpdateMsg {
         dst.write_u32(self.selected_item_id);
         write_count(dst, self.items.len())?;
         for item in &self.items {
-            item.encode(dst)?;
+            write_record(dst, item.size(), |dst| item.encode(dst))?;
         }
         Ok(())
     }

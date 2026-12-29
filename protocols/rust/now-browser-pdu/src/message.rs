@@ -30,9 +30,10 @@ use crate::{
     NowBrowserTabFullscreenMsg, NowBrowserTabHistoryReqMsg, NowBrowserTabHistoryRspMsg, NowBrowserTabIndicatorsMsg,
     NowBrowserTabMsgKind, NowBrowserTabStateMsg, NowBrowserTabStatusTextMsg, NowBrowserTextCommitMsg,
     NowBrowserTextCompositionMsg, NowBrowserTextMsgKind, NowBrowserTextStateMsg, NowBrowserTooltipMsg,
-    NowBrowserTransferCloseMsg, NowBrowserTransferCreditMsg, NowBrowserTransferMsgKind, NowBrowserTransferOpenMsg,
-    NowBrowserTransferPushMsg, NowBrowserTransferReadReqMsg, NowBrowserTransferReadRspMsg,
-    NowBrowserTransferWriteReqMsg, NowBrowserTransferWriteRspMsg,
+    NowBrowserTransferCloseMsg, NowBrowserTransferCommitReqMsg, NowBrowserTransferCommitRspMsg,
+    NowBrowserTransferCreditMsg, NowBrowserTransferMsgKind, NowBrowserTransferOpenMsg, NowBrowserTransferPushMsg,
+    NowBrowserTransferReadReqMsg, NowBrowserTransferReadRspMsg, NowBrowserTransferWriteReqMsg,
+    NowBrowserTransferWriteRspMsg,
 };
 
 /// NOW-BROWSER message classes. Their values do not overlap NOW-PROTO's.
@@ -102,6 +103,8 @@ pub enum NowBrowserMessage {
     TransferPush(NowBrowserTransferPushMsg),
     TransferCredit(NowBrowserTransferCreditMsg),
     TransferClose(NowBrowserTransferCloseMsg),
+    TransferCommitReq(NowBrowserTransferCommitReqMsg),
+    TransferCommitRsp(NowBrowserTransferCommitRspMsg),
     ImagePut(NowBrowserImagePutMsg),
     ImageDelete(NowBrowserImageDeleteMsg),
     DownloadState(NowBrowserDownloadStateMsg),
@@ -148,6 +151,25 @@ pub enum NowBrowserMessage {
 
 impl NowBrowserMessage {
     const NAME: &'static str = "NOW_BROWSER_MSG";
+
+    /// Decodes one message, rejecting frames whose total size (header plus body) exceeds
+    /// `max_message_size`. Fields a newer minor version appends to a known message are skipped.
+    pub fn decode_with_max_size(src: &mut ReadCursor<'_>, max_message_size: u32) -> DecodeResult<Self> {
+        let frame = src.remaining();
+        let header = NowHeader::decode(src)?;
+        let total_size = u64::from(header.size) + NowHeader::FIXED_PART_SIZE as u64;
+        if total_size > u64::from(max_message_size) {
+            return Err(invalid_field_err!("msgSize", "message exceeds max_message_size"));
+        }
+        let size =
+            usize::try_from(header.size).map_err(|_| invalid_field_err!("msgSize", "message size does not fit"))?;
+        ensure_size!(ctx: Self::NAME, in: src, size: size);
+        let body = src.read_slice(size);
+        let frame = frame
+            .get(..NowHeader::FIXED_PART_SIZE.saturating_add(size))
+            .ok_or_else(|| invalid_field_err!("msgSize", "message size does not fit"))?;
+        Self::decode_frame(&header, frame, body)
+    }
 
     /// Decodes the message `frame` holds, header included, whose header is `header` and body `body`.
     fn decode_frame(header: &NowHeader, frame: &[u8], body: &[u8]) -> DecodeResult<Self> {
@@ -286,6 +308,12 @@ impl NowBrowserMessage {
             }
             (NowBrowserMessageClass::TRANSFER, NowBrowserTransferMsgKind::CLOSE) => {
                 Self::TransferClose(NowBrowserTransferCloseMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::TRANSFER, NowBrowserTransferMsgKind::COMMIT_REQ) => {
+                Self::TransferCommitReq(NowBrowserTransferCommitReqMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::TRANSFER, NowBrowserTransferMsgKind::COMMIT_RSP) => {
+                Self::TransferCommitRsp(NowBrowserTransferCommitRspMsg::decode_body(src)?)
             }
             (NowBrowserMessageClass::TRANSFER, NowBrowserTransferMsgKind::IMAGE_PUT) => {
                 Self::ImagePut(NowBrowserImagePutMsg::decode_body(src)?)
@@ -446,6 +474,8 @@ impl Encode for NowBrowserMessage {
             Self::TransferPush(message) => message.encode(dst),
             Self::TransferCredit(message) => message.encode(dst),
             Self::TransferClose(message) => message.encode(dst),
+            Self::TransferCommitReq(message) => message.encode(dst),
+            Self::TransferCommitRsp(message) => message.encode(dst),
             Self::ImagePut(message) => message.encode(dst),
             Self::ImageDelete(message) => message.encode(dst),
             Self::DownloadState(message) => message.encode(dst),
@@ -545,6 +575,8 @@ impl Encode for NowBrowserMessage {
             Self::TransferPush(message) => message.name(),
             Self::TransferCredit(message) => message.name(),
             Self::TransferClose(message) => message.name(),
+            Self::TransferCommitReq(message) => message.name(),
+            Self::TransferCommitRsp(message) => message.name(),
             Self::ImagePut(message) => message.name(),
             Self::ImageDelete(message) => message.name(),
             Self::DownloadState(message) => message.name(),
@@ -628,6 +660,8 @@ impl Encode for NowBrowserMessage {
             Self::TransferPush(message) => message.size(),
             Self::TransferCredit(message) => message.size(),
             Self::TransferClose(message) => message.size(),
+            Self::TransferCommitReq(message) => message.size(),
+            Self::TransferCommitRsp(message) => message.size(),
             Self::ImagePut(message) => message.size(),
             Self::ImageDelete(message) => message.size(),
             Self::DownloadState(message) => message.size(),
@@ -736,6 +770,8 @@ impl_from_message!(TransferWriteRsp, NowBrowserTransferWriteRspMsg);
 impl_from_message!(TransferPush, NowBrowserTransferPushMsg);
 impl_from_message!(TransferCredit, NowBrowserTransferCreditMsg);
 impl_from_message!(TransferClose, NowBrowserTransferCloseMsg);
+impl_from_message!(TransferCommitReq, NowBrowserTransferCommitReqMsg);
+impl_from_message!(TransferCommitRsp, NowBrowserTransferCommitRspMsg);
 impl_from_message!(ImagePut, NowBrowserImagePutMsg);
 impl_from_message!(ImageDelete, NowBrowserImageDeleteMsg);
 impl_from_message!(DownloadState, NowBrowserDownloadStateMsg);

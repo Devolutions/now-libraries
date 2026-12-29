@@ -4,10 +4,15 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use bitflags::bitflags;
-use ironrdp_core::{ensure_size, Decode as _, DecodeResult, Encode as _, EncodeResult, ReadCursor, WriteCursor};
+use ironrdp_core::{
+    ensure_size, invalid_field_err, Decode as _, DecodeResult, Encode as _, EncodeResult, ReadCursor, WriteCursor,
+};
 use now_proto_pdu::{NowGuid, NowMessageClass};
 
-use crate::wire::{count_size, impl_encode_via_body, read_count, read_str, str_size, write_count, write_str, Body};
+use crate::wire::{
+    count_size, impl_encode_via_body, read_count, read_record, read_str, record_size, str_size, write_count,
+    write_record, write_str, Body,
+};
 use crate::{NowBrowserMessageClass, NowBrowserOrigin};
 
 bitflags! {
@@ -119,6 +124,9 @@ pub struct NowBrowserNotificationShowMsg {
 
 impl NowBrowserNotificationShowMsg {
     const FIXED_PART_SIZE: usize = 24;
+    /// Maximum number of actions on a notification (limited by the 1-byte `actionIndex` in
+    /// [`NowBrowserNotificationEventMsg`]).
+    pub const MAX_ACTIONS: usize = 256;
 
     pub fn new(
         notification_id: NowGuid,
@@ -156,9 +164,12 @@ impl NowBrowserNotificationShowMsg {
         let body = read_str(src)?;
         let lang = read_str(src)?;
         let count = read_count(src)?;
+        if count > Self::MAX_ACTIONS {
+            return Err(invalid_field_err!("actions", "exceeds 256 notification actions"));
+        }
         let mut actions = Vec::new();
         for _ in 0..count {
-            actions.push(NowBrowserNotificationAction::decode(src)?);
+            actions.push(read_record(src, NowBrowserNotificationAction::decode)?);
         }
         Ok(Self {
             flags: NowBrowserNotificationFlags::from_bits_retain(flags),
@@ -195,10 +206,17 @@ impl Body for NowBrowserNotificationShowMsg {
             .saturating_add(str_size(&self.body))
             .saturating_add(str_size(&self.lang))
             .saturating_add(count_size(self.actions.len()))
-            .saturating_add(self.actions.iter().fold(0usize, |acc, a| acc.saturating_add(a.size())))
+            .saturating_add(
+                self.actions
+                    .iter()
+                    .fold(0usize, |acc, a| acc.saturating_add(record_size(a.size()))),
+            )
     }
 
     fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        if self.actions.len() > Self::MAX_ACTIONS {
+            return Err(invalid_field_err!("actions", "exceeds 256 notification actions"));
+        }
         self.notification_id.encode(dst)?;
         ensure_size!(ctx: Self::NAME, in: dst, size: Self::FIXED_PART_SIZE);
         dst.write_u32(self.tab_id);
@@ -212,7 +230,7 @@ impl Body for NowBrowserNotificationShowMsg {
         write_str(dst, &self.lang)?;
         write_count(dst, self.actions.len())?;
         for action in &self.actions {
-            action.encode(dst)?;
+            write_record(dst, action.size(), |dst| action.encode(dst))?;
         }
         Ok(())
     }

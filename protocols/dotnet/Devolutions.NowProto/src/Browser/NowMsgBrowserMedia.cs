@@ -114,11 +114,12 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => 0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             FixedPartSize
             + NowVarStr.LengthOf(Title)
             + NowVarStr.LengthOf(Artist)
-            + NowVarStr.LengthOf(Album);
+            + NowVarStr.LengthOf(Album)
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {

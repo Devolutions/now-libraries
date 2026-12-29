@@ -35,6 +35,15 @@
         /// NOW-BROWSER: NOW_BROWSER_ID
         /// </summary>
         public const uint ClientAllocatedId = 0x8000_0000;
+
+        /// <summary>
+        /// Returns whether <paramref name="message"/> is a NOW-PROTO channel capset
+        /// (<c>NOW_CHANNEL_CAPSET_MSG</c>, class <c>0x10</c>, kind <c>0x01</c>), which is forbidden on
+        /// the NOW-BROWSER channel.
+        /// </summary>
+        public static bool IsForbiddenChannelCapset(this NowMessage.NowMessageView message) =>
+            message.MessageClass == NowMessage.ClassChannel
+            && message.MessageKind == (byte)ChannelMessageKind.Capset;
     }
 
     /// <summary>
@@ -130,6 +139,8 @@
         Close = 0x08,
         ImagePut = 0x09,
         ImageDelete = 0x0A,
+        CommitReq = 0x0B,
+        CommitRsp = 0x0C,
     }
 
     /// <summary>

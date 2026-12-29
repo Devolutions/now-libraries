@@ -44,12 +44,13 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => (ushort)Flags;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             FixedPartSize
             + Origin.Size
             + EmbedderOrigin.Size
             + NowVarStr.LengthOf(Title)
-            + NowBrowserWire.PayloadSize(Payload.Size);
+            + NowBrowserWire.PayloadSize(Payload.Size)
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -146,7 +147,7 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => Suppress ? SuppressFlag : (ushort)0;
 
-        uint INowSerialize.BodySize => 4 + _status.Size + 1 + NowBrowserWire.PayloadSize((uint)_payload.Length);
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(4 + _status.Size + 1 + NowBrowserWire.PayloadSize((uint)_payload.Length)));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -306,7 +307,7 @@ namespace Devolutions.NowProto.Browser
     {
         internal const uint FixedPartSize = 4;
 
-        internal uint Size => FixedPartSize + Origin.Size + NowVarStr.LengthOf(Label);
+        internal uint Size => NowBrowserWire.CheckedSize(() => checked(FixedPartSize + Origin.Size + NowVarStr.LengthOf(Label)));
 
         internal void Serialize(NowWriteCursor cursor)
         {
@@ -323,13 +324,7 @@ namespace Devolutions.NowProto.Browser
             var origin = NowBrowserOrigin.Deserialize(cursor);
             cursor.EnsureEnoughBytes(FixedPartSize);
             var permission = (NowBrowserPermission)cursor.ReadUInt16Le();
-            var rawSetting = cursor.ReadByte();
-            if (rawSetting > (byte)NowBrowserSitePermissionSetting.Block)
-            {
-                throw new NowDecodeException(NowDecodeException.ErrorKind.InvalidSitePermissionSetting);
-            }
-
-            var setting = (NowBrowserSitePermissionSetting)rawSetting;
+            var setting = (NowBrowserSitePermissionSetting)cursor.ReadByte();
             var flags = (NowBrowserSitePermissionFlags)cursor.ReadByte();
             var label = cursor.ReadBrowserStr();
             return new NowBrowserSitePermissionEntry(origin, permission, setting, flags, label);
@@ -359,7 +354,7 @@ namespace Devolutions.NowProto.Browser
         }
 
         ushort INowSerialize.Flags => 0;
-        uint INowSerialize.BodySize => 4 + NowVarStr.LengthOf(Origin);
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(4 + NowVarStr.LengthOf(Origin)));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -391,7 +386,7 @@ namespace Devolutions.NowProto.Browser
             var entries = new List<NowBrowserSitePermissionEntry>();
             for (var i = 0; i < count; i++)
             {
-                entries.Add(NowBrowserSitePermissionEntry.Deserialize(cursor));
+                entries.Add(cursor.ReadRecord(NowBrowserSitePermissionEntry.Deserialize));
             }
 
             if (!status.IsSuccess)
@@ -404,11 +399,12 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => 0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             4
             + _status.Size
             + NowVarU32.LengthOf((uint)Entries.Count)
-            + Entries.Aggregate(0u, (size, entry) => size + entry.Size);
+            + Entries.Aggregate(0u, (size, entry) => checked(size + NowBrowserWire.RecordSize(entry.Size)))
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -418,7 +414,7 @@ namespace Devolutions.NowProto.Browser
             cursor.WriteVarU32((uint)Entries.Count);
             foreach (var entry in Entries)
             {
-                entry.Serialize(cursor);
+                cursor.WriteRecord(entry.Size, entry.Serialize);
             }
         }
 
@@ -478,17 +474,13 @@ namespace Devolutions.NowProto.Browser
 
             cursor.EnsureEnoughBytes(3);
             var permission = (NowBrowserPermission)cursor.ReadUInt16Le();
-            var rawSetting = cursor.ReadByte();
-            if (rawSetting > (byte)NowBrowserSitePermissionSetting.Block)
-            {
-                throw new NowDecodeException(NowDecodeException.ErrorKind.InvalidSitePermissionSetting);
-            }
+            var setting = (NowBrowserSitePermissionSetting)cursor.ReadByte();
 
-            return new NowMsgBrowserSitePermissionSet(origin, permission, (NowBrowserSitePermissionSetting)rawSetting);
+            return new NowMsgBrowserSitePermissionSet(origin, permission, setting);
         }
 
         ushort INowSerialize.Flags => 0;
-        uint INowSerialize.BodySize => NowVarStr.LengthOf(Origin) + 3;
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(NowVarStr.LengthOf(Origin) + 3));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -537,8 +529,9 @@ namespace Devolutions.NowProto.Browser
         NowBrowserIdentityAccountFlags Flags = NowBrowserIdentityAccountFlags.None
     )
     {
-        internal uint Size =>
-            NowVarStr.LengthOf(AccountId) + NowVarStr.LengthOf(Name) + NowVarStr.LengthOf(Email) + 5;
+        internal uint Size => NowBrowserWire.CheckedSize(() => checked(
+            NowVarStr.LengthOf(AccountId) + NowVarStr.LengthOf(Name) + NowVarStr.LengthOf(Email) + 5
+        ));
 
         internal void Serialize(NowWriteCursor cursor)
         {
@@ -591,7 +584,7 @@ namespace Devolutions.NowProto.Browser
     {
         private const uint FixedPartSize = 11;
 
-        internal uint Size => FixedPartSize + NowVarStr.LengthOf(Label) + NowVarStr.LengthOf(Detail);
+        internal uint Size => NowBrowserWire.CheckedSize(() => checked(FixedPartSize + NowVarStr.LengthOf(Label) + NowVarStr.LengthOf(Detail)));
 
         internal void Serialize(NowWriteCursor cursor)
         {
@@ -646,7 +639,7 @@ namespace Devolutions.NowProto.Browser
             var items = new List<NowBrowserChooserItem>();
             for (var i = 0; i < count; i++)
             {
-                items.Add(NowBrowserChooserItem.Deserialize(cursor));
+                items.Add(cursor.ReadRecord(NowBrowserChooserItem.Deserialize));
             }
 
             return new NowMsgBrowserChooserItems(requestId, items, (flags & ReplaceFlag) != 0);
@@ -654,10 +647,11 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => Replace ? ReplaceFlag : (ushort)0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             4
             + NowVarU32.LengthOf((uint)Items.Count)
-            + Items.Aggregate(0u, (size, item) => size + item.Size);
+            + Items.Aggregate(0u, (size, item) => checked(size + NowBrowserWire.RecordSize(item.Size)))
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -666,7 +660,7 @@ namespace Devolutions.NowProto.Browser
             cursor.WriteVarU32((uint)Items.Count);
             foreach (var item in Items)
             {
-                item.Serialize(cursor);
+                cursor.WriteRecord(item.Size, item.Serialize);
             }
         }
     }
@@ -704,7 +698,7 @@ namespace Devolutions.NowProto.Browser
         }
 
         ushort INowSerialize.Flags => 0;
-        uint INowSerialize.BodySize => 5 + NowVarStr.LengthOf(Message);
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(5 + NowVarStr.LengthOf(Message)));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {

@@ -65,7 +65,7 @@ namespace Devolutions.NowProto.Browser
     {
         private const uint FixedPartSize = 6;
 
-        internal uint Size => FixedPartSize + NowVarStr.LengthOf(Label);
+        internal uint Size => NowBrowserWire.CheckedSize(() => checked(FixedPartSize + NowVarStr.LengthOf(Label)));
 
         internal void Serialize(NowWriteCursor cursor)
         {
@@ -124,7 +124,7 @@ namespace Devolutions.NowProto.Browser
             var fields = new List<NowBrowserCredField>();
             for (var i = 0; i < count; i++)
             {
-                fields.Add(NowBrowserCredField.Deserialize(cursor));
+                fields.Add(cursor.ReadRecord(NowBrowserCredField.Deserialize));
             }
 
             return new NowMsgBrowserCredForm(
@@ -141,12 +141,13 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => (ushort)Flags;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             FixedPartSize
             + Origin.Size
             + EffectiveEmbedderOrigin.Size
             + NowVarU32.LengthOf((uint)Fields.Count)
-            + Fields.Aggregate(0u, (size, item) => size + item.Size);
+            + Fields.Aggregate(0u, (size, item) => checked(size + NowBrowserWire.RecordSize(item.Size)))
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -160,15 +161,16 @@ namespace Devolutions.NowProto.Browser
             cursor.WriteVarU32((uint)Fields.Count);
             foreach (var field in Fields)
             {
-                field.Serialize(cursor);
+                cursor.WriteRecord(field.Size, field.Serialize);
             }
         }
     }
 
     public sealed record NowBrowserCredSuggestion(string CredentialId, string Label, string Sublabel, uint Icon = 0)
     {
-        internal uint Size =>
-            NowVarStr.LengthOf(CredentialId) + NowVarStr.LengthOf(Label) + NowVarStr.LengthOf(Sublabel) + 4;
+        internal uint Size => NowBrowserWire.CheckedSize(() => checked(
+            NowVarStr.LengthOf(CredentialId) + NowVarStr.LengthOf(Label) + NowVarStr.LengthOf(Sublabel) + 4
+        ));
 
         internal void Serialize(NowWriteCursor cursor)
         {
@@ -218,7 +220,7 @@ namespace Devolutions.NowProto.Browser
             var suggestions = new List<NowBrowserCredSuggestion>();
             for (var i = 0; i < count; i++)
             {
-                suggestions.Add(NowBrowserCredSuggestion.Deserialize(cursor));
+                suggestions.Add(cursor.ReadRecord(NowBrowserCredSuggestion.Deserialize));
             }
 
             return new NowMsgBrowserCredSuggestions(formId, context, suggestions);
@@ -226,10 +228,11 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => 0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             FixedPartSize
             + NowVarU32.LengthOf((uint)Suggestions.Count)
-            + Suggestions.Aggregate(0u, (size, suggestion) => size + suggestion.Size);
+            + Suggestions.Aggregate(0u, (size, suggestion) => checked(size + NowBrowserWire.RecordSize(suggestion.Size)))
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -239,7 +242,7 @@ namespace Devolutions.NowProto.Browser
             cursor.WriteVarU32((uint)Suggestions.Count);
             foreach (var suggestion in Suggestions)
             {
-                suggestion.Serialize(cursor);
+                cursor.WriteRecord(suggestion.Size, suggestion.Serialize);
             }
         }
     }
@@ -289,11 +292,12 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => 0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             FixedPartSize
             + NowVarStr.LengthOf(CredentialId)
             + NowVarU32.LengthOf((uint)FieldIds.Count)
-            + (uint)FieldIds.Count * 4;
+            + (uint)FieldIds.Count * 4
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -315,7 +319,7 @@ namespace Devolutions.NowProto.Browser
     {
         public override string ToString() => $"NowBrowserCredFieldValue {{ FieldId = {FieldId}, Value = <redacted> }}";
 
-        internal uint Size => 4 + NowVarStr.LengthOf(Value);
+        internal uint Size => NowBrowserWire.CheckedSize(() => checked(4 + NowVarStr.LengthOf(Value)));
 
         internal void Serialize(NowWriteCursor cursor)
         {
@@ -355,7 +359,7 @@ namespace Devolutions.NowProto.Browser
             var values = new List<NowBrowserCredFieldValue>();
             for (var i = 0; i < count; i++)
             {
-                values.Add(NowBrowserCredFieldValue.Deserialize(cursor));
+                values.Add(cursor.ReadRecord(NowBrowserCredFieldValue.Deserialize));
             }
 
             return new NowMsgBrowserCredFillRsp(requestId, status, values);
@@ -363,11 +367,12 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => 0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             4
             + _status.Size
             + NowVarU32.LengthOf((uint)Values.Count)
-            + Values.Aggregate(0u, (size, value) => size + value.Size);
+            + Values.Aggregate(0u, (size, value) => checked(size + NowBrowserWire.RecordSize(value.Size)))
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -377,7 +382,7 @@ namespace Devolutions.NowProto.Browser
             cursor.WriteVarU32((uint)Values.Count);
             foreach (var value in Values)
             {
-                value.Serialize(cursor);
+                cursor.WriteRecord(value.Size, value.Serialize);
             }
         }
 
@@ -398,6 +403,7 @@ namespace Devolutions.NowProto.Browser
 
         public uint RequestId { get; }
         public IReadOnlyList<NowBrowserCredFieldValue> Values { get; }
+        public bool IsSuccess => _status.IsSuccess;
 
         public void ThrowIfError() => _status.ThrowIfError();
 
@@ -455,12 +461,13 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => Update ? UpdateFlag : (ushort)0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             FixedPartSize
             + Origin.Size
             + NowVarStr.LengthOf(Username)
             + NowVarStr.LengthOf(Password)
-            + NowVarStr.LengthOf(PreviousUsername);
+            + NowVarStr.LengthOf(PreviousUsername)
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -499,7 +506,7 @@ namespace Devolutions.NowProto.Browser
         }
 
         ushort INowSerialize.Flags => Never ? NeverFlag : (ushort)0;
-        uint INowSerialize.BodySize => 4 + _status.Size + 1;
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(4 + _status.Size + 1));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -529,6 +536,7 @@ namespace Devolutions.NowProto.Browser
         public uint RequestId { get; }
         public NowBrowserDecision Decision { get; }
         public bool Never { get; }
+        public bool IsSuccess => _status.IsSuccess;
 
         public void ThrowIfError() => _status.ThrowIfError();
 
@@ -598,14 +606,15 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => Proxy ? ProxyFlag : (ushort)0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             FixedPartSize
             + PageOrigin.Size
             + NowVarStr.LengthOf(HostPort)
             + NowVarU32.LengthOf((uint)Authorities.Count)
-            + Authorities.Aggregate(0u, (size, authority) => size + NowBrowserWire.PayloadSize((uint)authority.Length))
+            + Authorities.Aggregate(0u, (size, authority) => checked(size + NowBrowserWire.PayloadSize((uint)authority.Length)))
             + NowVarU32.LengthOf((uint)Algorithms.Count)
-            + (uint)Algorithms.Count * 2;
+            + (uint)Algorithms.Count * 2
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -674,14 +683,15 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => 0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             4
             + _status.Size
             + 5
             + NowVarU32.LengthOf((uint)Chain.Count)
-            + Chain.Aggregate(0u, (size, cert) => size + NowBrowserWire.PayloadSize((uint)cert.Length))
+            + Chain.Aggregate(0u, (size, cert) => checked(size + NowBrowserWire.PayloadSize((uint)cert.Length)))
             + NowVarU32.LengthOf((uint)Algorithms.Count)
-            + (uint)Algorithms.Count * 2;
+            + (uint)Algorithms.Count * 2
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -741,6 +751,7 @@ namespace Devolutions.NowProto.Browser
         public uint KeyId { get; }
         public IReadOnlyList<byte[]> Chain { get; }
         public IReadOnlyList<ushort> Algorithms { get; }
+        public bool IsSuccess => _status.IsSuccess;
 
         public void ThrowIfError() => _status.ThrowIfError();
 
@@ -756,6 +767,9 @@ namespace Devolutions.NowProto.Browser
         : INowSerialize, INowDeserialize<NowMsgBrowserCertSignReq>
     {
         private const uint FixedPartSize = 10;
+
+        public override string ToString() =>
+            $"NowMsgBrowserCertSignReq {{ RequestId = {RequestId}, KeyId = {KeyId}, Algorithm = {Algorithm}, InputLength = {Input.Length} }}";
 
         public static byte TypeMessageClass => NowBrowserMessageClass.Cred;
         public static byte TypeMessageKind => (byte)BrowserCredMessageKind.CertSignReq;
@@ -774,7 +788,7 @@ namespace Devolutions.NowProto.Browser
         }
 
         ushort INowSerialize.Flags => 0;
-        uint INowSerialize.BodySize => FixedPartSize + NowBrowserWire.PayloadSize((uint)Input.Length);
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(FixedPartSize + NowBrowserWire.PayloadSize((uint)Input.Length)));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -809,7 +823,7 @@ namespace Devolutions.NowProto.Browser
         }
 
         ushort INowSerialize.Flags => 0;
-        uint INowSerialize.BodySize => 4 + _status.Size + NowBrowserWire.PayloadSize((uint)Signature.Length);
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(4 + _status.Size + NowBrowserWire.PayloadSize((uint)Signature.Length)));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -836,8 +850,12 @@ namespace Devolutions.NowProto.Browser
 
         public uint RequestId { get; }
         public byte[] Signature { get; }
+        public bool IsSuccess => _status.IsSuccess;
 
         public void ThrowIfError() => _status.ThrowIfError();
+
+        public override string ToString() =>
+            $"NowMsgBrowserCertSignRsp {{ RequestId = {RequestId}, SignatureLength = {Signature.Length} }}";
 
         private readonly NowStatus _status;
     }

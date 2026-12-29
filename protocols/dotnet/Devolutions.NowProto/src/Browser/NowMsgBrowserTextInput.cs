@@ -134,7 +134,7 @@ namespace Devolutions.NowProto.Browser
         }
 
         ushort INowSerialize.Flags => (ushort)Flags;
-        uint INowSerialize.BodySize => FixedPartSize + NowVarStr.LengthOf(SurroundingText);
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(FixedPartSize + NowVarStr.LengthOf(SurroundingText)));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -213,15 +213,10 @@ namespace Devolutions.NowProto.Browser
             var caret = cursor.ReadUInt32Le();
             var text = cursor.ReadBrowserStr();
             var count = cursor.ReadCount();
-            if ((ulong)count * NowBrowserCompositionSpan.Size > (ulong)cursor.Remaining().Length)
-            {
-                throw new NowDecodeException(NowDecodeException.ErrorKind.NotEnoughBytes);
-            }
-
             var spans = new List<NowBrowserCompositionSpan>();
             for (var i = 0; i < count; i++)
             {
-                spans.Add(NowBrowserCompositionSpan.Deserialize(cursor));
+                spans.Add(cursor.ReadRecord(NowBrowserCompositionSpan.Deserialize));
             }
 
             return new NowMsgBrowserTextComposition(context, focusId, caret, text, spans, (flags & CancelFlag) != 0);
@@ -229,11 +224,12 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => Cancel ? CancelFlag : (ushort)0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             FixedPartSize
             + NowVarStr.LengthOf(Text)
             + NowVarU32.LengthOf((uint)Spans.Count)
-            + (uint)Spans.Count * NowBrowserCompositionSpan.Size;
+            + (uint)Spans.Count * NowBrowserWire.RecordSize(NowBrowserCompositionSpan.Size)
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -245,7 +241,7 @@ namespace Devolutions.NowProto.Browser
             cursor.WriteVarU32((uint)Spans.Count);
             foreach (var span in Spans)
             {
-                span.Serialize(cursor);
+                cursor.WriteRecord(NowBrowserCompositionSpan.Size, span.Serialize);
             }
         }
     }
@@ -276,7 +272,7 @@ namespace Devolutions.NowProto.Browser
         }
 
         ushort INowSerialize.Flags => 0;
-        uint INowSerialize.BodySize => FixedPartSize + NowVarStr.LengthOf(Text);
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(FixedPartSize + NowVarStr.LengthOf(Text)));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {

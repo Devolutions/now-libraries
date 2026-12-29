@@ -60,7 +60,8 @@ namespace Devolutions.NowProto.Types
             cursor.EnsureEnoughBytes(FixedPartSize);
 
             var flags = (Flags)cursor.ReadUInt16Le();
-            var kind = (NowErrorKind)cursor.ReadUInt16Le();
+            // NOW_STATUS carries a 1-byte kind followed by a 1-byte reserved field; ignore the reserved byte.
+            var kind = (NowErrorKind)(cursor.ReadUInt16Le() & 0x00FF);
             var code = cursor.ReadUInt32Le();
             var message = cursor.ReadVarStr();
 
@@ -87,7 +88,7 @@ namespace Devolutions.NowProto.Types
             }
 
             cursor.WriteUint16Le((ushort)flags);
-            cursor.WriteUint16Le((ushort)_kind);
+            cursor.WriteUint16Le((ushort)((ushort)_kind & 0x00FF));
             cursor.WriteUint32Le(_code);
             cursor.WriteVarStr(_message ?? "");
         }

@@ -11,8 +11,8 @@ use ironrdp_core::{
 use now_proto_pdu::{NowMessageClass, NowStatus, NowStatusError};
 
 use crate::wire::{
-    count_size, impl_encode_via_body, payload_size, read_count, read_payload, read_str, str_size, write_count,
-    write_payload_len, write_str, Body,
+    alloc_payload_buf, count_size, impl_encode_via_body, payload_size, read_count, read_payload, read_record, read_str,
+    record_size, str_size, write_count, write_payload_len, write_record, write_str, Body,
 };
 use crate::{NowBrowserContext, NowBrowserDecision, NowBrowserMessageClass, NowBrowserOrigin};
 
@@ -155,6 +155,34 @@ pub struct NowBrowserPermissionRequest {
     /// The permission's name in the negotiated language, for clients that do not know it.
     pub label: String,
     pub detail: String,
+}
+
+impl NowBrowserPermissionRequest {
+    fn size(&self) -> usize {
+        4usize
+            .saturating_add(str_size(&self.label))
+            .saturating_add(str_size(&self.detail))
+    }
+
+    fn encode(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: "NOW_BROWSER_PERMISSION_REQUEST", in: dst, size: 4);
+        dst.write_u16(self.permission.0);
+        dst.write_u16(u16::from(self.optional));
+        write_str(dst, &self.label)?;
+        write_str(dst, &self.detail)
+    }
+
+    fn decode(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_PERMISSION_REQUEST", in: src, size: 4);
+        let permission = NowBrowserPermission(src.read_u16());
+        let optional = src.read_u16() & 0x0001 != 0;
+        Ok(Self {
+            permission,
+            optional,
+            label: read_str(src)?,
+            detail: read_str(src)?,
+        })
+    }
 }
 
 /// Which JavaScript dialog a page opened.
@@ -337,11 +365,7 @@ impl NowBrowserPromptPayload {
         match self {
             Self::Permission { permissions, .. } => permissions.iter().fold(
                 4usize.saturating_add(count_size(permissions.len())),
-                |size, permission| {
-                    size.saturating_add(4)
-                        .saturating_add(str_size(&permission.label))
-                        .saturating_add(str_size(&permission.detail))
-                },
+                |size, permission| size.saturating_add(record_size(permission.size())),
             ),
             Self::JsDialog {
                 message, default_value, ..
@@ -356,7 +380,11 @@ impl NowBrowserPromptPayload {
             Self::Identity { provider, accounts } => provider
                 .size()
                 .saturating_add(count_size(accounts.len()))
-                .saturating_add(accounts.iter().fold(0usize, |acc, a| acc.saturating_add(a.size()))),
+                .saturating_add(
+                    accounts
+                        .iter()
+                        .fold(0usize, |acc, a| acc.saturating_add(record_size(a.size()))),
+                ),
             Self::AppInstall { name, start_url, .. } => {
                 str_size(name).saturating_add(str_size(start_url)).saturating_add(4)
             }
@@ -371,11 +399,7 @@ impl NowBrowserPromptPayload {
                 dst.write_u32(scopes.bits());
                 write_count(dst, permissions.len())?;
                 for permission in permissions {
-                    ensure_size!(ctx: "NOW_BROWSER_PERMISSION_REQUEST", in: dst, size: 4);
-                    dst.write_u16(permission.permission.0);
-                    dst.write_u16(u16::from(permission.optional));
-                    write_str(dst, &permission.label)?;
-                    write_str(dst, &permission.detail)?;
+                    write_record(dst, permission.size(), |dst| permission.encode(dst))?;
                 }
                 Ok(())
             }
@@ -417,7 +441,7 @@ impl NowBrowserPromptPayload {
                 provider.encode(dst)?;
                 write_count(dst, accounts.len())?;
                 for account in accounts {
-                    account.encode(dst)?;
+                    write_record(dst, account.size(), |dst| account.encode(dst))?;
                 }
                 Ok(())
             }
@@ -443,15 +467,7 @@ impl NowBrowserPromptPayload {
             let count = read_count(src)?;
             let mut permissions = Vec::new();
             for _ in 0..count {
-                ensure_size!(ctx: "NOW_BROWSER_PERMISSION_REQUEST", in: src, size: 4);
-                let permission = NowBrowserPermission(src.read_u16());
-                let optional = src.read_u16() & 0x0001 != 0;
-                permissions.push(NowBrowserPermissionRequest {
-                    permission,
-                    optional,
-                    label: read_str(src)?,
-                    detail: read_str(src)?,
-                });
+                permissions.push(read_record(src, NowBrowserPermissionRequest::decode)?);
             }
             Ok(Self::Permission { scopes, permissions })
         } else if kind.is_js_dialog() {
@@ -498,7 +514,7 @@ impl NowBrowserPromptPayload {
             let count = read_count(src)?;
             let mut accounts = Vec::new();
             for _ in 0..count {
-                accounts.push(NowBrowserIdentityAccount::decode(src)?);
+                accounts.push(read_record(src, NowBrowserIdentityAccount::decode)?);
             }
             Ok(Self::Identity { provider, accounts })
         } else if kind == NowBrowserPromptKind::APP_INSTALL {
@@ -818,7 +834,7 @@ impl NowBrowserPromptRspMsg {
 
     /// A successful answer.
     pub fn new(request_id: u32, decision: NowBrowserDecision, answer: &NowBrowserPromptAnswer) -> EncodeResult<Self> {
-        let mut payload = alloc::vec![0; answer.size()];
+        let mut payload = alloc_payload_buf(answer.size())?;
         answer.encode(&mut WriteCursor::new(&mut payload))?;
         Ok(Self {
             suppress: false,
@@ -975,7 +991,7 @@ impl Body for NowBrowserPromptCancelMsg {
 
 impl_encode_via_body!(NowBrowserPromptCancelMsg);
 
-/// Stored setting for a site permission.
+/// Stored setting for a site permission. Unknown values are preserved for forward compatibility.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NowBrowserSitePermissionSetting(pub u8);
 
@@ -986,11 +1002,7 @@ impl NowBrowserSitePermissionSetting {
 
     fn decode(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
         ensure_size!(ctx: "site permission setting", in: src, size: 1);
-        let value = src.read_u8();
-        if value > Self::BLOCK.0 {
-            return Err(invalid_field_err!("setting", "unknown site permission setting"));
-        }
-        Ok(Self(value))
+        Ok(Self(src.read_u8()))
     }
 }
 
@@ -1155,7 +1167,7 @@ impl NowBrowserSitePermissionsRspMsg {
         let count = read_count(src)?;
         let mut entries = Vec::new();
         for _ in 0..count {
-            entries.push(NowBrowserSitePermissionEntry::decode(src)?);
+            entries.push(read_record(src, NowBrowserSitePermissionEntry::decode)?);
         }
         if status.to_result().is_err() {
             return Ok(Self {
@@ -1182,7 +1194,7 @@ impl Body for NowBrowserSitePermissionsRspMsg {
             4usize
                 .saturating_add(self.status.size())
                 .saturating_add(count_size(self.entries.len())),
-            |size, entry| size.saturating_add(entry.size()),
+            |size, entry| size.saturating_add(record_size(entry.size())),
         )
     }
 
@@ -1192,7 +1204,7 @@ impl Body for NowBrowserSitePermissionsRspMsg {
         self.status.encode(dst)?;
         write_count(dst, self.entries.len())?;
         for entry in &self.entries {
-            entry.encode(dst)?;
+            write_record(dst, entry.size(), |dst| entry.encode(dst))?;
         }
         Ok(())
     }
@@ -1396,7 +1408,7 @@ impl NowBrowserChooserItemsMsg {
         let count = read_count(src)?;
         let mut items = Vec::new();
         for _ in 0..count {
-            items.push(NowBrowserChooserItem::decode(src)?);
+            items.push(read_record(src, NowBrowserChooserItem::decode)?);
         }
         Ok(Self {
             replace: flags & Self::REPLACE != 0,
@@ -1423,7 +1435,7 @@ impl Body for NowBrowserChooserItemsMsg {
         4usize.saturating_add(count_size(self.items.len())).saturating_add(
             self.items
                 .iter()
-                .fold(0usize, |acc, item| acc.saturating_add(item.size())),
+                .fold(0usize, |acc, item| acc.saturating_add(record_size(item.size()))),
         )
     }
 
@@ -1432,7 +1444,7 @@ impl Body for NowBrowserChooserItemsMsg {
         dst.write_u32(self.request_id);
         write_count(dst, self.items.len())?;
         for item in &self.items {
-            item.encode(dst)?;
+            write_record(dst, item.size(), |dst| item.encode(dst))?;
         }
         Ok(())
     }

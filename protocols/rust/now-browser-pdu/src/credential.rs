@@ -11,8 +11,8 @@ use ironrdp_core::{
 use now_proto_pdu::{NowMessageClass, NowStatus, NowStatusError};
 
 use crate::wire::{
-    count_size, impl_encode_via_body, payload_size, read_count, read_payload, read_str, str_size, write_count,
-    write_payload_len, write_str, Body,
+    count_size, impl_encode_via_body, payload_size, read_count, read_payload, read_record, read_str, record_size,
+    str_size, write_count, write_payload_len, write_record, write_str, Body,
 };
 use crate::{NowBrowserContext, NowBrowserDecision, NowBrowserMessageClass, NowBrowserOrigin};
 
@@ -168,7 +168,7 @@ impl NowBrowserCredFormMsg {
         let count = read_count(src)?;
         let mut fields = Vec::new();
         for _ in 0..count {
-            fields.push(NowBrowserCredField::decode(src)?);
+            fields.push(read_record(src, NowBrowserCredField::decode)?);
         }
         Ok(Self {
             flags: NowBrowserCredFormFlags::from_bits_retain(flags),
@@ -197,7 +197,11 @@ impl Body for NowBrowserCredFormMsg {
             .saturating_add(self.origin.size())
             .saturating_add(self.embedder_origin.size())
             .saturating_add(count_size(self.fields.len()))
-            .saturating_add(self.fields.iter().fold(0usize, |acc, f| acc.saturating_add(f.size())))
+            .saturating_add(
+                self.fields
+                    .iter()
+                    .fold(0usize, |acc, f| acc.saturating_add(record_size(f.size()))),
+            )
     }
 
     fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
@@ -210,7 +214,7 @@ impl Body for NowBrowserCredFormMsg {
         self.embedder_origin.encode(dst)?;
         write_count(dst, self.fields.len())?;
         for field in &self.fields {
-            field.encode(dst)?;
+            write_record(dst, field.size(), |dst| field.encode(dst))?;
         }
         Ok(())
     }
@@ -296,7 +300,7 @@ impl NowBrowserCredSuggestionsMsg {
         let count = read_count(src)?;
         let mut suggestions = Vec::new();
         for _ in 0..count {
-            suggestions.push(NowBrowserCredSuggestion::decode(src)?);
+            suggestions.push(read_record(src, NowBrowserCredSuggestion::decode)?);
         }
         Ok(Self {
             form_id,
@@ -317,7 +321,7 @@ impl Body for NowBrowserCredSuggestionsMsg {
             .saturating_add(
                 self.suggestions
                     .iter()
-                    .fold(0usize, |acc, s| acc.saturating_add(s.size())),
+                    .fold(0usize, |acc, s| acc.saturating_add(record_size(s.size()))),
             )
     }
 
@@ -327,7 +331,7 @@ impl Body for NowBrowserCredSuggestionsMsg {
         self.context.encode(dst)?;
         write_count(dst, self.suggestions.len())?;
         for suggestion in &self.suggestions {
-            suggestion.encode(dst)?;
+            write_record(dst, suggestion.size(), |dst| suggestion.encode(dst))?;
         }
         Ok(())
     }
@@ -520,7 +524,7 @@ impl NowBrowserCredFillRspMsg {
         let count = read_count(src)?;
         let mut values = Vec::new();
         for _ in 0..count {
-            values.push(NowBrowserCredFieldValue::decode(src)?);
+            values.push(read_record(src, NowBrowserCredFieldValue::decode)?);
         }
         Ok(Self {
             request_id,
@@ -539,7 +543,11 @@ impl Body for NowBrowserCredFillRspMsg {
         4usize
             .saturating_add(self.status.size())
             .saturating_add(count_size(self.values.len()))
-            .saturating_add(self.values.iter().fold(0usize, |acc, v| acc.saturating_add(v.size())))
+            .saturating_add(
+                self.values
+                    .iter()
+                    .fold(0usize, |acc, v| acc.saturating_add(record_size(v.size()))),
+            )
     }
 
     fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
@@ -548,7 +556,7 @@ impl Body for NowBrowserCredFillRspMsg {
         self.status.encode(dst)?;
         write_count(dst, self.values.len())?;
         for value in &self.values {
-            value.encode(dst)?;
+            write_record(dst, value.size(), |dst| value.encode(dst))?;
         }
         Ok(())
     }
@@ -1012,12 +1020,23 @@ impl_encode_via_body!(NowBrowserCertSelectRspMsg);
 /// Asks the client to sign TLS handshake data with a previously selected private key.
 ///
 /// NOW-BROWSER: NOW_BROWSER_CERT_SIGN_REQ_MSG
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct NowBrowserCertSignReqMsg {
     pub request_id: u32,
     pub key_id: u32,
     pub algorithm: u16,
     pub input: Vec<u8>,
+}
+
+impl fmt::Debug for NowBrowserCertSignReqMsg {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("NowBrowserCertSignReqMsg")
+            .field("request_id", &self.request_id)
+            .field("key_id", &self.key_id)
+            .field("algorithm", &self.algorithm)
+            .field("input_len", &self.input.len())
+            .finish()
+    }
 }
 
 impl NowBrowserCertSignReqMsg {
@@ -1073,11 +1092,21 @@ impl_encode_via_body!(NowBrowserCertSignReqMsg);
 /// Answer to [`NowBrowserCertSignReqMsg`].
 ///
 /// NOW-BROWSER: NOW_BROWSER_CERT_SIGN_RSP_MSG
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct NowBrowserCertSignRspMsg {
     request_id: u32,
     status: NowStatus<'static>,
     signature: Vec<u8>,
+}
+
+impl fmt::Debug for NowBrowserCertSignRspMsg {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("NowBrowserCertSignRspMsg")
+            .field("request_id", &self.request_id)
+            .field("status", &self.status)
+            .field("signature_len", &self.signature.len())
+            .finish()
+    }
 }
 
 impl NowBrowserCertSignRspMsg {

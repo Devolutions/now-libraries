@@ -38,12 +38,65 @@ namespace Devolutions.NowProto.Browser
     }
 
     /// <summary>
+    /// Preferred color scheme (0x0001).
+    /// </summary>
+    public enum NowBrowserColorScheme : byte
+    {
+        Light = 0,
+        Dark = 1,
+    }
+
+    /// <summary>
+    /// Preferred contrast (0x0002).
+    /// </summary>
+    public enum NowBrowserContrast : byte
+    {
+        NoPreference = 0,
+        More = 1,
+        Less = 2,
+        ForcedColors = 3,
+    }
+
+    /// <summary>
     /// One environment property: identifier plus length-prefixed value.
     ///
     /// NOW-BROWSER: NOW_BROWSER_ENV_PROPERTY
     /// </summary>
     public sealed record NowBrowserEnvProperty(NowBrowserEnvPropertyId Id, byte[] Value)
     {
+        public static NowBrowserEnvProperty FromColorScheme(NowBrowserColorScheme scheme) =>
+            new(NowBrowserEnvPropertyId.ColorScheme, [(byte)scheme]);
+
+        public static NowBrowserEnvProperty FromContrast(NowBrowserContrast contrast) =>
+            new(NowBrowserEnvPropertyId.Contrast, [(byte)contrast]);
+
+        public static NowBrowserEnvProperty FromReducedMotion(bool reduce) =>
+            new(NowBrowserEnvPropertyId.ReducedMotion, [reduce ? (byte)1 : (byte)0]);
+
+        public static NowBrowserEnvProperty FromReducedTransparency(bool reduce) =>
+            new(NowBrowserEnvPropertyId.ReducedTransparency, [reduce ? (byte)1 : (byte)0]);
+
+        public static NowBrowserEnvProperty FromAccentColor(uint rgba)
+        {
+            var buf = new byte[4];
+            new NowWriteCursor(buf).WriteUint32Le(rgba);
+            return new NowBrowserEnvProperty(NowBrowserEnvPropertyId.AccentColor, buf);
+        }
+
+        public static NowBrowserEnvProperty FromTextScale(uint percent)
+        {
+            var buf = new byte[4];
+            new NowWriteCursor(buf).WriteUint32Le(percent);
+            return new NowBrowserEnvProperty(NowBrowserEnvPropertyId.TextScale, buf);
+        }
+
+        public static NowBrowserEnvProperty FromContentLanguages(string languages)
+        {
+            var buf = new byte[NowVarStr.LengthOf(languages)];
+            new NowWriteCursor(buf).WriteBrowserStr(languages);
+            return new NowBrowserEnvProperty(NowBrowserEnvPropertyId.ContentLanguages, buf);
+        }
+
         public static NowBrowserEnvProperty FromBattery(NowBrowserBatteryInfo info)
         {
             var buf = new byte[NowBrowserBatteryInfo.Size];
@@ -76,18 +129,55 @@ namespace Devolutions.NowProto.Browser
 
         public static NowBrowserEnvProperty FromScreens(IReadOnlyList<NowBrowserScreenInfo> screens)
         {
-            var size = NowVarU32.LengthOf((uint)screens.Count)
-                + screens.Aggregate(0u, (acc, s) => acc + s.Size);
+            var size = NowBrowserWire.CheckedSize(() => checked(
+                NowVarU32.LengthOf((uint)screens.Count)
+                + screens.Aggregate(0u, (acc, s) => checked(acc + NowBrowserWire.RecordSize(s.Size)))
+            ));
             var buf = new byte[size];
             var cursor = new NowWriteCursor(buf);
             cursor.WriteVarU32((uint)screens.Count);
             foreach (var screen in screens)
             {
-                screen.Serialize(cursor);
+                cursor.WriteRecord(screen.Size, screen.Serialize);
             }
 
             return new NowBrowserEnvProperty(NowBrowserEnvPropertyId.Screens, buf);
         }
+
+        public NowBrowserColorScheme? AsColorScheme() =>
+            Id == NowBrowserEnvPropertyId.ColorScheme && Value.Length >= 1
+                ? (NowBrowserColorScheme)Value[0]
+                : null;
+
+        public NowBrowserContrast? AsContrast() =>
+            Id == NowBrowserEnvPropertyId.Contrast && Value.Length >= 1
+                ? (NowBrowserContrast)Value[0]
+                : null;
+
+        public bool? AsReducedMotion() =>
+            Id == NowBrowserEnvPropertyId.ReducedMotion && Value.Length >= 1
+                ? Value[0] != 0
+                : null;
+
+        public bool? AsReducedTransparency() =>
+            Id == NowBrowserEnvPropertyId.ReducedTransparency && Value.Length >= 1
+                ? Value[0] != 0
+                : null;
+
+        public uint? AsAccentColor() =>
+            Id == NowBrowserEnvPropertyId.AccentColor && Value.Length >= 4
+                ? new NowReadCursor(Value).ReadUInt32Le()
+                : null;
+
+        public uint? AsTextScale() =>
+            Id == NowBrowserEnvPropertyId.TextScale && Value.Length >= 4
+                ? new NowReadCursor(Value).ReadUInt32Le()
+                : null;
+
+        public string? AsContentLanguages() =>
+            Id == NowBrowserEnvPropertyId.ContentLanguages
+                ? new NowReadCursor(Value).ReadBrowserStr()
+                : null;
 
         public NowBrowserBatteryInfo? AsBattery() =>
             Id == NowBrowserEnvPropertyId.Battery ? NowBrowserBatteryInfo.Deserialize(new NowReadCursor(Value)) : null;
@@ -110,13 +200,13 @@ namespace Devolutions.NowProto.Browser
             var screens = new List<NowBrowserScreenInfo>();
             for (var i = 0; i < count; i++)
             {
-                screens.Add(NowBrowserScreenInfo.Deserialize(cursor));
+                screens.Add(cursor.ReadRecord(NowBrowserScreenInfo.Deserialize));
             }
 
             return screens;
         }
 
-        internal uint Size => 2 + NowBrowserWire.PayloadSize((uint)Value.Length);
+        internal uint Size => NowBrowserWire.CheckedSize(() => checked(2 + NowBrowserWire.PayloadSize((uint)Value.Length)));
 
         internal void Serialize(NowWriteCursor cursor)
         {
@@ -228,7 +318,7 @@ namespace Devolutions.NowProto.Browser
     {
         private const uint FixedPartSize = NowBrowserRect.Size * 2 + 5;
 
-        internal uint Size => FixedPartSize + NowVarStr.LengthOf(Label);
+        internal uint Size => NowBrowserWire.CheckedSize(() => checked(FixedPartSize + NowVarStr.LengthOf(Label)));
 
         internal void Serialize(NowWriteCursor cursor)
         {
@@ -280,9 +370,10 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => 0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             NowVarU32.LengthOf((uint)Properties.Count)
-            + Properties.Aggregate(0u, (size, property) => size + property.Size);
+            + Properties.Aggregate(0u, (size, property) => checked(size + property.Size))
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -430,8 +521,9 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => Unavailable ? UnavailableFlag : (ushort)0;
 
-        uint INowSerialize.BodySize =>
-            FixedPartSize + NowVarU32.LengthOf((uint)Values.Count) + (uint)Values.Count * 8;
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
+            FixedPartSize + NowVarU32.LengthOf((uint)Values.Count) + (uint)Values.Count * 8
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {

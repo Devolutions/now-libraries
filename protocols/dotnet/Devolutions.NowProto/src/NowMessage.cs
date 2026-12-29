@@ -68,7 +68,7 @@ namespace Devolutions.NowProto
             /// <summary>
             /// Gets the total size of the message including header and body.
             /// </summary>
-            public uint FrameSize => NowHeader.FixedPartSize + _header.Size;
+            public uint FrameSize => checked(NowHeader.FixedPartSize + _header.Size);
 
             public byte MessageClass => _header.MsgClass;
             public byte MessageKind => _header.MsgKind;
@@ -124,6 +124,23 @@ namespace Devolutions.NowProto
         public static NowMessageView Read(NowReadCursor cursor)
         {
             var header = NowHeader.Deserialize(cursor);
+            var body = cursor.ReadBytes(header.Size);
+
+            return new NowMessageView(header, body);
+        }
+
+        /// <summary>
+        /// Reads NowMessage from the input cursor, rejecting frames whose total size (header plus
+        /// body) exceeds <paramref name="maxMessageSize"/>.
+        /// </summary>
+        public static NowMessageView Read(NowReadCursor cursor, uint maxMessageSize)
+        {
+            var header = NowHeader.Deserialize(cursor);
+            if ((ulong)NowHeader.FixedPartSize + header.Size > maxMessageSize)
+            {
+                throw new NowDecodeException(NowDecodeException.ErrorKind.MessageTooLarge);
+            }
+
             var body = cursor.ReadBytes(header.Size);
 
             return new NowMessageView(header, body);

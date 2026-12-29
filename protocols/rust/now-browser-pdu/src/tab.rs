@@ -11,7 +11,10 @@ use ironrdp_core::{
 };
 use now_proto_pdu::{NowMessageClass, NowStatus, NowStatusError};
 
-use crate::wire::{count_size, impl_encode_via_body, read_count, read_str, str_size, write_count, write_str, Body};
+use crate::wire::{
+    count_size, impl_encode_via_body, read_count, read_record, read_str, record_size, str_size, write_count,
+    write_record, write_str, Body,
+};
 use crate::{NowBrowserContext, NowBrowserMessageClass, NowBrowserOrigin, NowBrowserRect};
 
 /// Message types of the tab class.
@@ -754,7 +757,7 @@ pub struct NowBrowserTabHistoryRspMsg {
 }
 
 impl NowBrowserTabHistoryRspMsg {
-    /// A successful answer. Fails unless `current_index` names one of `entries`.
+    /// A successful answer. Fails unless `entries` is empty or `current_index` names one of `entries`.
     pub fn new(request_id: u32, current_index: u32, entries: Vec<NowBrowserHistoryEntry>) -> EncodeResult<Self> {
         if !Self::index_in_range(current_index, &entries) {
             return Err(invalid_field_err!("currentIndex", "not the index of an entry"));
@@ -804,11 +807,11 @@ impl NowBrowserTabHistoryRspMsg {
     }
 
     fn index_in_range(current_index: u32, entries: &[NowBrowserHistoryEntry]) -> bool {
-        usize::try_from(current_index).is_ok_and(|index| index < entries.len())
+        entries.is_empty() || usize::try_from(current_index).is_ok_and(|index| index < entries.len())
     }
 
-    /// Decodes the answer. A successful answer whose `currentIndex` names no entry is malformed; an
-    /// error answer's history is ignored.
+    /// Decodes the answer. A successful non-empty answer whose `currentIndex` names no entry is
+    /// malformed; an error answer's history is ignored.
     pub(crate) fn decode_body(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
         ensure_size!(ctx: "NOW_BROWSER_TAB_HISTORY_RSP_MSG", in: src, size: 4);
         let request_id = src.read_u32();
@@ -818,7 +821,7 @@ impl NowBrowserTabHistoryRspMsg {
         let count = read_count(src)?;
         let mut entries = Vec::new();
         for _ in 0..count {
-            entries.push(NowBrowserHistoryEntry::decode(src)?);
+            entries.push(read_record(src, NowBrowserHistoryEntry::decode)?);
         }
         if status.to_result().is_err() {
             return Ok(Self {
@@ -850,7 +853,7 @@ impl Body for NowBrowserTabHistoryRspMsg {
             8usize
                 .saturating_add(self.status.size())
                 .saturating_add(count_size(self.entries.len())),
-            |size, entry| size.saturating_add(entry.size()),
+            |size, entry| size.saturating_add(record_size(entry.size())),
         )
     }
 
@@ -862,7 +865,7 @@ impl Body for NowBrowserTabHistoryRspMsg {
         dst.write_u32(self.current_index);
         write_count(dst, self.entries.len())?;
         for entry in &self.entries {
-            entry.encode(dst)?;
+            write_record(dst, entry.size(), |dst| entry.encode(dst))?;
         }
         Ok(())
     }
@@ -1047,7 +1050,7 @@ impl NowBrowserOmniboxResultMsg {
         let count = read_count(src)?;
         let mut suggestions = Vec::new();
         for _ in 0..count {
-            suggestions.push(NowBrowserOmniboxSuggestion::decode(src)?);
+            suggestions.push(read_record(src, NowBrowserOmniboxSuggestion::decode)?);
         }
         Ok(Self {
             is_final: flags & Self::FINAL != 0,
@@ -1076,7 +1079,7 @@ impl Body for NowBrowserOmniboxResultMsg {
             4usize
                 .saturating_add(str_size(&self.inline_completion))
                 .saturating_add(count_size(self.suggestions.len())),
-            |size, suggestion| size.saturating_add(suggestion.size()),
+            |size, suggestion| size.saturating_add(record_size(suggestion.size())),
         )
     }
 
@@ -1086,7 +1089,7 @@ impl Body for NowBrowserOmniboxResultMsg {
         write_str(dst, &self.inline_completion)?;
         write_count(dst, self.suggestions.len())?;
         for suggestion in &self.suggestions {
-            suggestion.encode(dst)?;
+            write_record(dst, suggestion.size(), |dst| suggestion.encode(dst))?;
         }
         Ok(())
     }

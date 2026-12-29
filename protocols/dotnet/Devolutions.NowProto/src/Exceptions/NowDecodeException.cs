@@ -37,6 +37,12 @@ namespace Devolutions.NowProto.Exceptions
             InvalidSitePermissionSetting,
             InvalidSitePermissionOrigin,
             InvalidRelativePath,
+            InvalidFileName,
+            InvalidUtf8,
+            InvalidGuid,
+            MessageTooLarge,
+            InvalidImage,
+            TooManyNotificationActions,
         }
 
         private static string KindToMessage(ErrorKind kind)
@@ -65,6 +71,12 @@ namespace Devolutions.NowProto.Exceptions
                 ErrorKind.InvalidSitePermissionSetting => "Unknown site permission setting.",
                 ErrorKind.InvalidSitePermissionOrigin => "Site permission origin must identify a site.",
                 ErrorKind.InvalidRelativePath => "Picked file relative path is invalid.",
+                ErrorKind.InvalidFileName => "Picked file name is invalid.",
+                ErrorKind.InvalidUtf8 => "Invalid UTF-8 byte sequence.",
+                ErrorKind.InvalidGuid => "Invalid GUID format.",
+                ErrorKind.MessageTooLarge => "The message exceeds the maximum allowed size.",
+                ErrorKind.InvalidImage => "Image dimensions, scale, or data are invalid.",
+                ErrorKind.TooManyNotificationActions => "Notification exceeds 256 actions.",
                 _ => throw new UnreachableException("Should not be constructed with invalid kind."),
             };
         }

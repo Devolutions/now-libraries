@@ -94,11 +94,12 @@ namespace Devolutions.NowProto.Browser
     {
         internal const uint FixedPartSize = 14;
 
-        internal uint Size =>
+        internal uint Size => NowBrowserWire.CheckedSize(() => checked(
             FixedPartSize
             + NowVarStr.LengthOf(Label)
             + NowVarStr.LengthOf(Sublabel)
-            + NowVarStr.LengthOf(Accelerator);
+            + NowVarStr.LengthOf(Accelerator)
+        ));
 
         internal void Serialize(NowWriteCursor cursor)
         {
@@ -170,7 +171,7 @@ namespace Devolutions.NowProto.Browser
             var items = new List<NowBrowserPopupItem>();
             for (var i = 0; i < count; i++)
             {
-                items.Add(NowBrowserPopupItem.Deserialize(cursor));
+                items.Add(cursor.ReadRecord(NowBrowserPopupItem.Deserialize));
             }
 
             return new NowMsgBrowserPopupShow(popupId, context, kind, keyboard, anchor, items)
@@ -185,10 +186,11 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => (ushort)Flags;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             FixedPartSize
             + NowVarU32.LengthOf((uint)Items.Count)
-            + Items.Aggregate(0u, (size, item) => size + item.Size);
+            + Items.Aggregate(0u, (size, item) => checked(size + NowBrowserWire.RecordSize(item.Size)))
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -203,7 +205,7 @@ namespace Devolutions.NowProto.Browser
             cursor.WriteVarU32((uint)Items.Count);
             foreach (var item in Items)
             {
-                item.Serialize(cursor);
+                cursor.WriteRecord(item.Size, item.Serialize);
             }
         }
 
@@ -242,7 +244,7 @@ namespace Devolutions.NowProto.Browser
             var items = new List<NowBrowserPopupItem>();
             for (var i = 0; i < count; i++)
             {
-                items.Add(NowBrowserPopupItem.Deserialize(cursor));
+                items.Add(cursor.ReadRecord(NowBrowserPopupItem.Deserialize));
             }
 
             return new NowMsgBrowserPopupUpdate(popupId, anchor, selectedItemId, items);
@@ -252,10 +254,11 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => 0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             FixedPartSize
             + NowVarU32.LengthOf((uint)Items.Count)
-            + Items.Aggregate(0u, (size, item) => size + item.Size);
+            + Items.Aggregate(0u, (size, item) => checked(size + NowBrowserWire.RecordSize(item.Size)))
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -266,7 +269,7 @@ namespace Devolutions.NowProto.Browser
             cursor.WriteVarU32((uint)Items.Count);
             foreach (var item in Items)
             {
-                item.Serialize(cursor);
+                cursor.WriteRecord(item.Size, item.Serialize);
             }
         }
 
@@ -338,7 +341,7 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => Cancelled ? CancelledFlag : (ushort)0;
 
-        uint INowSerialize.BodySize => 4 + NowVarU32.LengthOf((uint)Selected.Count) + (uint)Selected.Count * 4;
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(4 + NowVarU32.LengthOf((uint)Selected.Count) + (uint)Selected.Count * 4));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -425,7 +428,7 @@ namespace Devolutions.NowProto.Browser
         }
 
         ushort INowSerialize.Flags => 0;
-        uint INowSerialize.BodySize => FixedPartSize + NowVarStr.LengthOf(Text);
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(FixedPartSize + NowVarStr.LengthOf(Text)));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {

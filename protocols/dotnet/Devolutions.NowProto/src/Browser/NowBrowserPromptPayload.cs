@@ -24,13 +24,15 @@ namespace Devolutions.NowProto.Browser
         public sealed record Permission(NowBrowserScope Scopes, IReadOnlyList<NowBrowserPermissionRequest> Permissions)
             : NowBrowserPromptPayload
         {
+            private static uint EntrySize(NowBrowserPermissionRequest permission) =>
+                NowBrowserWire.CheckedSize(() => checked(4 + NowVarStr.LengthOf(permission.Label) + NowVarStr.LengthOf(permission.Detail)));
+
             public override NowBrowserPromptKind Kind => NowBrowserPromptKind.Permission;
 
-            internal override uint Size => Permissions.Aggregate(
-                4 + NowVarU32.LengthOf((uint)Permissions.Count),
-                (size, permission) =>
-                    size + 4 + NowVarStr.LengthOf(permission.Label) + NowVarStr.LengthOf(permission.Detail)
-            );
+            internal override uint Size => NowBrowserWire.CheckedSize(() => Permissions.Aggregate(
+                checked(4 + NowVarU32.LengthOf((uint)Permissions.Count)),
+                (size, permission) => checked(size + NowBrowserWire.RecordSize(EntrySize(permission)))
+            ));
 
             internal override void Serialize(NowWriteCursor cursor)
             {
@@ -38,10 +40,14 @@ namespace Devolutions.NowProto.Browser
                 cursor.WriteVarU32((uint)Permissions.Count);
                 foreach (var permission in Permissions)
                 {
-                    cursor.WriteUint16Le((ushort)permission.Permission);
-                    cursor.WriteUint16Le(permission.Optional ? (ushort)1 : (ushort)0);
-                    cursor.WriteBrowserStr(permission.Label);
-                    cursor.WriteBrowserStr(permission.Detail);
+                    cursor.WriteRecord(EntrySize(permission), record =>
+                    {
+                        record.EnsureEnoughBytes(4);
+                        record.WriteUint16Le((ushort)permission.Permission);
+                        record.WriteUint16Le(permission.Optional ? (ushort)1 : (ushort)0);
+                        record.WriteBrowserStr(permission.Label);
+                        record.WriteBrowserStr(permission.Detail);
+                    });
                 }
             }
         }
@@ -61,7 +67,7 @@ namespace Devolutions.NowProto.Browser
                 _ => NowBrowserPromptKind.LeavePage,
             };
 
-            internal override uint Size => NowVarStr.LengthOf(Message) + NowVarStr.LengthOf(DefaultValue);
+            internal override uint Size => NowBrowserWire.CheckedSize(() => checked(NowVarStr.LengthOf(Message) + NowVarStr.LengthOf(DefaultValue)));
 
             internal override void Serialize(NowWriteCursor cursor)
             {
@@ -78,7 +84,7 @@ namespace Devolutions.NowProto.Browser
         {
             public override NowBrowserPromptKind Kind => NowBrowserPromptKind.HttpAuth;
 
-            internal override uint Size => 1 + NowVarStr.LengthOf(Realm) + NowVarStr.LengthOf(Scheme);
+            internal override uint Size => NowBrowserWire.CheckedSize(() => checked(1 + NowVarStr.LengthOf(Realm) + NowVarStr.LengthOf(Scheme)));
 
             internal override void Serialize(NowWriteCursor cursor)
             {
@@ -96,7 +102,7 @@ namespace Devolutions.NowProto.Browser
         {
             public override NowBrowserPromptKind Kind => NowBrowserPromptKind.Confirmation;
 
-            internal override uint Size => 6 + NowVarStr.LengthOf(Subject) + NowVarStr.LengthOf(Message);
+            internal override uint Size => NowBrowserWire.CheckedSize(() => checked(6 + NowVarStr.LengthOf(Subject) + NowVarStr.LengthOf(Message)));
 
             internal override void Serialize(NowWriteCursor cursor)
             {
@@ -115,7 +121,7 @@ namespace Devolutions.NowProto.Browser
         {
             public override NowBrowserPromptKind Kind => NowBrowserPromptKind.Chooser;
 
-            internal override uint Size => 2 + NowVarStr.LengthOf(Message);
+            internal override uint Size => NowBrowserWire.CheckedSize(() => checked(2 + NowVarStr.LengthOf(Message)));
 
             internal override void Serialize(NowWriteCursor cursor)
             {
@@ -134,10 +140,11 @@ namespace Devolutions.NowProto.Browser
         {
             public override NowBrowserPromptKind Kind => NowBrowserPromptKind.Identity;
 
-            internal override uint Size =>
+            internal override uint Size => NowBrowserWire.CheckedSize(() => checked(
                 Provider.Size
                 + NowVarU32.LengthOf((uint)Accounts.Count)
-                + Accounts.Aggregate(0u, (size, account) => size + account.Size);
+                + Accounts.Aggregate(0u, (size, account) => checked(size + NowBrowserWire.RecordSize(account.Size)))
+            ));
 
             internal override void Serialize(NowWriteCursor cursor)
             {
@@ -145,7 +152,7 @@ namespace Devolutions.NowProto.Browser
                 cursor.WriteVarU32((uint)Accounts.Count);
                 foreach (var account in Accounts)
                 {
-                    account.Serialize(cursor);
+                    cursor.WriteRecord(account.Size, account.Serialize);
                 }
             }
         }
@@ -157,7 +164,7 @@ namespace Devolutions.NowProto.Browser
         {
             public override NowBrowserPromptKind Kind => NowBrowserPromptKind.AppInstall;
 
-            internal override uint Size => NowVarStr.LengthOf(Name) + NowVarStr.LengthOf(StartUrl) + 4;
+            internal override uint Size => NowBrowserWire.CheckedSize(() => checked(NowVarStr.LengthOf(Name) + NowVarStr.LengthOf(StartUrl) + 4));
 
             internal override void Serialize(NowWriteCursor cursor)
             {
@@ -195,12 +202,15 @@ namespace Devolutions.NowProto.Browser
                         var permissions = new List<NowBrowserPermissionRequest>();
                         for (var i = 0; i < count; i++)
                         {
-                            cursor.EnsureEnoughBytes(4);
-                            var permission = (NowBrowserPermission)cursor.ReadUInt16Le();
-                            var optional = (cursor.ReadUInt16Le() & 0x0001) != 0;
-                            var label = cursor.ReadBrowserStr();
-                            var detail = cursor.ReadBrowserStr();
-                            permissions.Add(new NowBrowserPermissionRequest(permission, optional, label, detail));
+                            permissions.Add(cursor.ReadRecord(record =>
+                            {
+                                record.EnsureEnoughBytes(4);
+                                var permission = (NowBrowserPermission)record.ReadUInt16Le();
+                                var optional = (record.ReadUInt16Le() & 0x0001) != 0;
+                                var label = record.ReadBrowserStr();
+                                var detail = record.ReadBrowserStr();
+                                return new NowBrowserPermissionRequest(permission, optional, label, detail);
+                            }));
                         }
 
                         return new Permission(scopes, permissions);
@@ -252,7 +262,7 @@ namespace Devolutions.NowProto.Browser
                         var accounts = new List<NowBrowserIdentityAccount>();
                         for (var i = 0; i < count; i++)
                         {
-                            accounts.Add(NowBrowserIdentityAccount.Deserialize(cursor));
+                            accounts.Add(cursor.ReadRecord(NowBrowserIdentityAccount.Deserialize));
                         }
 
                         return new Identity(provider, accounts);
@@ -304,7 +314,7 @@ namespace Devolutions.NowProto.Browser
         public sealed record Permission(NowBrowserScope Scope, IReadOnlyList<NowBrowserDecision> Answers)
             : NowBrowserPromptAnswer
         {
-            internal override uint Size => 4 + NowVarU32.LengthOf((uint)Answers.Count) + (uint)Answers.Count;
+            internal override uint Size => NowBrowserWire.CheckedSize(() => checked(4 + NowVarU32.LengthOf((uint)Answers.Count) + (uint)Answers.Count));
 
             internal override void Serialize(NowWriteCursor cursor)
             {
@@ -335,7 +345,7 @@ namespace Devolutions.NowProto.Browser
         /// </summary>
         public sealed record Credentials(string Username, string Password) : NowBrowserPromptAnswer
         {
-            internal override uint Size => NowVarStr.LengthOf(Username) + NowVarStr.LengthOf(Password);
+            internal override uint Size => NowBrowserWire.CheckedSize(() => checked(NowVarStr.LengthOf(Username) + NowVarStr.LengthOf(Password)));
 
             internal override void Serialize(NowWriteCursor cursor)
             {
@@ -354,7 +364,7 @@ namespace Devolutions.NowProto.Browser
         /// </summary>
         public sealed record Chooser(IReadOnlyList<uint> Items, byte Flags) : NowBrowserPromptAnswer
         {
-            internal override uint Size => NowVarU32.LengthOf((uint)Items.Count) + (uint)Items.Count * 4 + 1;
+            internal override uint Size => NowBrowserWire.CheckedSize(() => checked(NowVarU32.LengthOf((uint)Items.Count) + (uint)Items.Count * 4 + 1));
 
             internal override void Serialize(NowWriteCursor cursor)
             {

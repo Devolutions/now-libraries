@@ -22,7 +22,7 @@ fn capset_roundtrip() {
     capset.heartbeat_interval = Some(60);
     roundtrip(
         capset,
-        expect!["[1E, 00, 00, 00, 20, 01, 01, 00, 01, 00, 01, 00, 3C, 00, 00, 00, 00, 00, 10, 00, 00, 00, 00, 00, 01, 22, 03, 00, 00, 00, 02, 66, 72, 00, 02, 61, 62, 00]"],
+        expect!["[1F, 00, 00, 00, 20, 01, 01, 00, 01, 00, 01, 00, 3C, 00, 00, 00, 00, 00, 10, 00, 00, 00, 00, 00, 01, 05, 22, 03, 00, 00, 00, 02, 66, 72, 00, 02, 61, 62, 00]"],
     );
 }
 
@@ -176,11 +176,11 @@ fn capset_rejects_a_class_listed_twice() {
     ];
     assert!(encode_vec(&NowBrowserMessage::from(capset.clone())).is_err());
 
-    // The second capability's class byte is at offset 30.
+    // The second capability's class byte is at offset 32 (after two 1-byte record length prefixes).
     capset.capabilities[1].class = NowBrowserMessageClass::POPUP;
     let mut encoded = encode_vec(&NowBrowserMessage::from(capset)).unwrap();
-    assert_eq!(encoded[30], NowBrowserMessageClass::POPUP.0);
-    encoded[30] = NowBrowserMessageClass::PROMPT.0;
+    assert_eq!(encoded[32], NowBrowserMessageClass::POPUP.0);
+    encoded[32] = NowBrowserMessageClass::PROMPT.0;
     assert!(decode::<NowBrowserMessage>(&encoded).is_err());
 }
 
@@ -218,7 +218,7 @@ fn permission_prompt_roundtrip() {
     .with_flags(NowBrowserPromptFlags::USER_GESTURE);
     let decoded = roundtrip(
         request,
-        expect!["[39, 00, 00, 00, 22, 01, 01, 00, 07, 00, 00, 00, 01, 00, 00, 00, 02, 00, 00, 00, 01, 00, 00, 00, 00, 00, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00, 00, 00, 00, 00, 00, 00, 0E, 05, 00, 00, 00, 01, 06, 00, 00, 00, 01, 63, 00, 00, 00]"],
+        expect!["[3A, 00, 00, 00, 22, 01, 01, 00, 07, 00, 00, 00, 01, 00, 00, 00, 02, 00, 00, 00, 01, 00, 00, 00, 00, 00, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00, 00, 00, 00, 00, 00, 00, 0F, 05, 00, 00, 00, 01, 09, 06, 00, 00, 00, 01, 63, 00, 00, 00]"],
     );
     let NowBrowserMessage::PromptReq(request) = decoded else {
         panic!("expected a prompt request")
@@ -689,7 +689,7 @@ fn tab_history_response_roundtrip() {
     // requestId, a 10-byte success NOW_STATUS, currentIndex 1, two entries of icon, title and URL.
     let decoded = roundtrip(
         history(),
-        expect!["[2B, 00, 00, 00, 21, 09, 00, 00, 01, 00, 00, 80, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 01, 00, 00, 00, 02, 00, 00, 00, 00, 01, 41, 00, 03, 61, 2E, 62, 00, 09, 00, 00, 00, 01, 42, 00, 03, 63, 2E, 64, 00]"],
+        expect!["[2D, 00, 00, 00, 21, 09, 00, 00, 01, 00, 00, 80, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 01, 00, 00, 00, 02, 0C, 00, 00, 00, 00, 01, 41, 00, 03, 61, 2E, 62, 00, 0C, 09, 00, 00, 00, 01, 42, 00, 03, 63, 2E, 64, 00]"],
     );
     let NowBrowserMessage::TabHistoryRsp(response) = decoded else {
         panic!("expected a history response")
@@ -729,10 +729,17 @@ fn tab_history_error_response_carries_no_history() {
 #[test]
 fn tab_history_current_index_must_name_an_entry() {
     // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_TAB_HISTORY_RSP_MSG
-    // currentIndex is the index of the current entry in entries, so a success without one is
-    // malformed.
+    // Empty history is allowed on success; non-empty history requires currentIndex < entries.len().
+    let empty = NowBrowserTabHistoryRspMsg::new(1, 0, Vec::new()).unwrap();
+    assert!(empty.entries().is_empty());
+    assert_eq!(empty.current_entry(), None);
+    let empty_bytes = encode_vec(&NowBrowserMessage::from(empty.clone())).unwrap();
+    assert_eq!(
+        decode::<NowBrowserMessage>(&empty_bytes).unwrap(),
+        NowBrowserMessage::TabHistoryRsp(empty)
+    );
+
     assert!(NowBrowserTabHistoryRspMsg::new(1, 2, vec![NowBrowserHistoryEntry::default(); 2]).is_err());
-    assert!(NowBrowserTabHistoryRspMsg::new(1, 0, Vec::new()).is_err());
 
     // currentIndex is at offset 22, after the header, the request identifier and the status.
     let mut encoded = encode_vec(&NowBrowserMessage::from(history())).unwrap();
@@ -912,7 +919,7 @@ fn omnibox_result_roundtrip() {
     // icon 9, contents "ab", description "S", navigateText "ab".
     let decoded = roundtrip(
         omnibox_result(),
-        expect!["[19, 00, 00, 00, 21, 0B, 01, 00, 02, 00, 00, 80, 02, 2E, 62, 00, 01, 03, 09, 00, 00, 00, 02, 61, 62, 00, 01, 53, 00, 02, 61, 62, 00]"],
+        expect!["[1A, 00, 00, 00, 21, 0B, 01, 00, 02, 00, 00, 80, 02, 2E, 62, 00, 01, 10, 03, 09, 00, 00, 00, 02, 61, 62, 00, 01, 53, 00, 02, 61, 62, 00]"],
     );
     let NowBrowserMessage::OmniboxResult(result) = decoded else {
         panic!("expected an omnibox result")
@@ -924,10 +931,10 @@ fn omnibox_result_roundtrip() {
 #[test]
 fn omnibox_result_keeps_unknown_kinds() {
     // oracle: spec protocols/docs/NOW-BROWSER-spec.md §NOW_BROWSER_OMNIBOX_RESULT_MSG
-    // kind is at offset 17, after the header, requestId, inlineCompletion and the list count.
+    // kind is at offset 18, after the header, requestId, inlineCompletion, the list count, and the record length.
     let mut encoded = encode_vec(&NowBrowserMessage::from(omnibox_result())).unwrap();
-    assert_eq!(encoded[17], 3);
-    encoded[17] = 0x42;
+    assert_eq!(encoded[18], 3);
+    encoded[18] = 0x42;
     let NowBrowserMessage::OmniboxResult(result) = decode::<NowBrowserMessage>(&encoded).unwrap() else {
         panic!("expected an omnibox result")
     };
@@ -998,7 +1005,7 @@ fn site_permissions_messages_roundtrip() {
                 "Camera",
             )],
         ),
-        expect!["[2D, 00, 00, 00, 22, 08, 00, 00, 01, 00, 00, 80, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 01, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00, 03, 00, 01, 01, 06, 43, 61, 6D, 65, 72, 61, 00]"],
+        expect!["[2E, 00, 00, 00, 22, 08, 00, 00, 01, 00, 00, 80, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 01, 1E, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00, 03, 00, 01, 01, 06, 43, 61, 6D, 65, 72, 61, 00]"],
     );
     roundtrip(
         NowBrowserSitePermissionSetMsg::new(
@@ -1045,11 +1052,11 @@ fn popup_messages_roundtrip() {
             NowBrowserRect::new(10, 20, 0, 0),
             vec![item.clone()],
         ),
-        expect!["[45, 00, 00, 00, 23, 01, 00, 00, 01, 00, 00, 00, 03, 00, 00, 00, 04, 00, 00, 00, 01, 00, 0A, 00, 00, 00, 14, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 01, 0A, 00, 00, 00, 00, 00, 00, 00, 00, 01, 00, 00, 00, 00, 04, 43, 6F, 70, 79, 00, 00, 00, 06, 43, 74, 72, 6C, 2B, 43, 00]"],
+        expect!["[46, 00, 00, 00, 23, 01, 00, 00, 01, 00, 00, 00, 03, 00, 00, 00, 04, 00, 00, 00, 01, 00, 0A, 00, 00, 00, 14, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 01, 1E, 0A, 00, 00, 00, 00, 00, 00, 00, 00, 01, 00, 00, 00, 00, 04, 43, 6F, 70, 79, 00, 00, 00, 06, 43, 74, 72, 6C, 2B, 43, 00]"],
     );
     roundtrip(
         NowBrowserPopupUpdateMsg::new(1, NowBrowserRect::new(10, 20, 0, 0), 10, vec![item]),
-        expect!["[37, 00, 00, 00, 23, 02, 00, 00, 01, 00, 00, 00, 0A, 00, 00, 00, 14, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 0A, 00, 00, 00, 01, 0A, 00, 00, 00, 00, 00, 00, 00, 00, 01, 00, 00, 00, 00, 04, 43, 6F, 70, 79, 00, 00, 00, 06, 43, 74, 72, 6C, 2B, 43, 00]"],
+        expect!["[38, 00, 00, 00, 23, 02, 00, 00, 01, 00, 00, 00, 0A, 00, 00, 00, 14, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 0A, 00, 00, 00, 01, 1E, 0A, 00, 00, 00, 00, 00, 00, 00, 00, 01, 00, 00, 00, 00, 04, 43, 6F, 70, 79, 00, 00, 00, 06, 43, 74, 72, 6C, 2B, 43, 00]"],
     );
     roundtrip(
         NowBrowserPopupHideMsg { popup_id: 1 },
@@ -1256,7 +1263,7 @@ fn picker_messages_roundtrip() {
                 title: "Open".to_owned(),
             }),
         ),
-        expect!["[49, 00, 00, 00, 24, 01, 00, 00, 02, 00, 00, 00, 03, 00, 00, 00, 04, 00, 00, 00, 03, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00, 19, 09, 01, 01, 06, 49, 6D, 61, 67, 65, 73, 00, 04, 2E, 70, 6E, 67, 00, 00, 00, 04, 4F, 70, 65, 6E, 00]"],
+        expect!["[4A, 00, 00, 00, 24, 01, 00, 00, 02, 00, 00, 00, 03, 00, 00, 00, 04, 00, 00, 00, 03, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00, 1A, 09, 01, 01, 0E, 06, 49, 6D, 61, 67, 65, 73, 00, 04, 2E, 70, 6E, 67, 00, 00, 00, 04, 4F, 70, 65, 6E, 00]"],
     );
 
     let mut picked = NowBrowserPickedFile::via_stream(0x8000_0001, "a.png", 128, 1_700_000_000_000);
@@ -1268,7 +1275,7 @@ fn picker_messages_roundtrip() {
         &NowBrowserPickerAnswer::Files(vec![picked.clone()]),
     )
     .unwrap();
-    let decoded = roundtrip(rsp, expect!["[4A, 00, 00, 00, 24, 02, 00, 00, 02, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 01, 3A, 01, 01, 00, 80, 00, 00, 00, 00, 00, 00, 00, 00, 68, E5, CF, 8B, 01, 00, 00, 01, 00, 00, 80, 00, 00, 00, 00, 05, 61, 2E, 70, 6E, 67, 00, 09, 64, 69, 72, 2F, 61, 2E, 70, 6E, 67, 00, 09, 69, 6D, 61, 67, 65, 2F, 70, 6E, 67, 00, 00, 00]"]);
+    let decoded = roundtrip(rsp, expect!["[4B, 00, 00, 00, 24, 02, 00, 00, 02, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 01, 3B, 01, 39, 01, 00, 80, 00, 00, 00, 00, 00, 00, 00, 00, 68, E5, CF, 8B, 01, 00, 00, 01, 00, 00, 80, 00, 00, 00, 00, 05, 61, 2E, 70, 6E, 67, 00, 09, 64, 69, 72, 2F, 61, 2E, 70, 6E, 67, 00, 09, 69, 6D, 61, 67, 65, 2F, 70, 6E, 67, 00, 00, 00]"]);
     let NowBrowserMessage::PickerRsp(decoded_rsp) = decoded else {
         panic!("expected PickerRsp");
     };
@@ -1277,7 +1284,7 @@ fn picker_messages_roundtrip() {
         NowBrowserPickerAnswer::Files(vec![picked.clone()])
     );
 
-    roundtrip(NowBrowserPickerFilesMsg::new(2, vec![picked]), expect!["[3E, 00, 00, 00, 24, 04, 00, 00, 02, 00, 00, 00, 01, 01, 00, 80, 00, 00, 00, 00, 00, 00, 00, 00, 68, E5, CF, 8B, 01, 00, 00, 01, 00, 00, 80, 00, 00, 00, 00, 05, 61, 2E, 70, 6E, 67, 00, 09, 64, 69, 72, 2F, 61, 2E, 70, 6E, 67, 00, 09, 69, 6D, 61, 67, 65, 2F, 70, 6E, 67, 00, 00, 00]"]);
+    roundtrip(NowBrowserPickerFilesMsg::new(2, vec![picked]), expect!["[3F, 00, 00, 00, 24, 04, 00, 00, 02, 00, 00, 00, 01, 39, 01, 00, 80, 00, 00, 00, 00, 00, 00, 00, 00, 68, E5, CF, 8B, 01, 00, 00, 01, 00, 00, 80, 00, 00, 00, 00, 05, 61, 2E, 70, 6E, 67, 00, 09, 64, 69, 72, 2F, 61, 2E, 70, 6E, 67, 00, 09, 69, 6D, 61, 67, 65, 2F, 70, 6E, 67, 00, 00, 00]"]);
     roundtrip(
         NowBrowserPickerCancelMsg {
             picker_id: 2,
@@ -1314,7 +1321,7 @@ fn notification_messages_roundtrip() {
         NowBrowserNotificationAction::button("Open", 0),
         NowBrowserNotificationAction::text_reply("Reply", "Type...", 0),
     ];
-    roundtrip(show, expect!["[80, 00, 00, 00, 27, 01, 03, 00, 24, 30, 30, 31, 31, 32, 32, 33, 33, 2D, 34, 34, 35, 35, 2D, 36, 36, 37, 37, 2D, 38, 38, 39, 39, 2D, 61, 61, 62, 62, 63, 63, 64, 64, 65, 65, 66, 66, 00, 03, 00, 00, 00, 00, 68, E5, CF, 8B, 01, 00, 00, 05, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00, 02, 48, 69, 00, 03, 4D, 73, 67, 00, 02, 65, 6E, 00, 02, 00, 00, 00, 00, 00, 04, 4F, 70, 65, 6E, 00, 00, 00, 01, 00, 00, 00, 00, 05, 52, 65, 70, 6C, 79, 00, 07, 54, 79, 70, 65, 2E, 2E, 2E, 00]"]);
+    roundtrip(show, expect!["[82, 00, 00, 00, 27, 01, 03, 00, 24, 30, 30, 31, 31, 32, 32, 33, 33, 2D, 34, 34, 35, 35, 2D, 36, 36, 37, 37, 2D, 38, 38, 39, 39, 2D, 61, 61, 62, 62, 63, 63, 64, 64, 65, 65, 66, 66, 00, 03, 00, 00, 00, 00, 68, E5, CF, 8B, 01, 00, 00, 05, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00, 02, 48, 69, 00, 03, 4D, 73, 67, 00, 02, 65, 6E, 00, 02, 0D, 00, 00, 00, 00, 00, 04, 4F, 70, 65, 6E, 00, 00, 00, 15, 01, 00, 00, 00, 00, 05, 52, 65, 70, 6C, 79, 00, 07, 54, 79, 70, 65, 2E, 2E, 2E, 00]"]);
     roundtrip(NowBrowserNotificationCloseMsg { notification_id: id }, expect!["[26, 00, 00, 00, 27, 02, 00, 00, 24, 30, 30, 31, 31, 32, 32, 33, 33, 2D, 34, 34, 35, 35, 2D, 36, 36, 37, 37, 2D, 38, 38, 39, 39, 2D, 61, 61, 62, 62, 63, 63, 64, 64, 65, 65, 66, 66, 00]"]);
     let mut ev = NowBrowserNotificationEventMsg::new(id, NowBrowserNotificationEventKind::REPLY_SENT);
     ev.action_index = 1;
@@ -1376,7 +1383,7 @@ fn text_input_messages_roundtrip() {
             "ni",
             vec![NowBrowserCompositionSpan::new(0, 2, NowBrowserUnderlineStyle::THICK)],
         ),
-        expect!["[1E, 00, 00, 00, 2B, 02, 00, 00, 03, 00, 00, 00, 04, 00, 00, 00, 07, 00, 00, 00, 02, 00, 00, 00, 02, 6E, 69, 00, 01, 00, 00, 00, 00, 02, 00, 00, 00, 01]"],
+        expect!["[1F, 00, 00, 00, 2B, 02, 00, 00, 03, 00, 00, 00, 04, 00, 00, 00, 07, 00, 00, 00, 02, 00, 00, 00, 02, 6E, 69, 00, 01, 09, 00, 00, 00, 00, 02, 00, 00, 00, 01]"],
     );
     roundtrip(
         NowBrowserTextCommitMsg::new(ctx, 7, "ok"),
@@ -1405,7 +1412,7 @@ fn credential_messages_roundtrip_and_redact_secrets() {
         ],
     );
     form.flags = NowBrowserCredFormFlags::NOT_SECURE;
-    roundtrip(form, expect!["[40, 00, 00, 00, 2C, 01, 02, 00, 01, 00, 00, 00, 03, 00, 00, 00, 04, 00, 00, 00, 01, 0A, 00, 00, 00, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00, 00, 00, 00, 00, 02, 0A, 00, 00, 00, 01, 00, 04, 55, 73, 65, 72, 00, 0B, 00, 00, 00, 03, 00, 04, 50, 61, 73, 73, 00]"]);
+    roundtrip(form, expect!["[42, 00, 00, 00, 2C, 01, 02, 00, 01, 00, 00, 00, 03, 00, 00, 00, 04, 00, 00, 00, 01, 0A, 00, 00, 00, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00, 00, 00, 00, 00, 02, 0C, 0A, 00, 00, 00, 01, 00, 04, 55, 73, 65, 72, 00, 0C, 0B, 00, 00, 00, 03, 00, 04, 50, 61, 73, 73, 00]"]);
 
     roundtrip(
         NowBrowserCredSuggestionsMsg::new(
@@ -1413,7 +1420,7 @@ fn credential_messages_roundtrip_and_redact_secrets() {
             ctx,
             vec![NowBrowserCredSuggestion::new("c1", "ada", "Vault")],
         ),
-        expect!["[21, 00, 00, 00, 2C, 02, 00, 00, 01, 00, 00, 00, 03, 00, 00, 00, 04, 00, 00, 00, 01, 02, 63, 31, 00, 03, 61, 64, 61, 00, 05, 56, 61, 75, 6C, 74, 00, 00, 00, 00, 00]"],
+        expect!["[22, 00, 00, 00, 2C, 02, 00, 00, 01, 00, 00, 00, 03, 00, 00, 00, 04, 00, 00, 00, 01, 14, 02, 63, 31, 00, 03, 61, 64, 61, 00, 05, 56, 61, 75, 6C, 74, 00, 00, 00, 00, 00]"],
     );
     roundtrip(
         NowBrowserCredFillReqMsg::new(2, 1, ctx, "c1", vec![10, 11]),
@@ -1431,7 +1438,7 @@ fn credential_messages_roundtrip_and_redact_secrets() {
     assert!(!fill_debug.contains("secret-value"), "{fill_debug}");
     let val_debug = format!("{:?}", fill_rsp.values()[1]);
     assert!(!val_debug.contains("secret-value"), "{val_debug}");
-    roundtrip(fill_rsp, expect!["[2A, 00, 00, 00, 2C, 04, 00, 00, 02, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 02, 0A, 00, 00, 00, 03, 61, 64, 61, 00, 0B, 00, 00, 00, 0C, 73, 65, 63, 72, 65, 74, 2D, 76, 61, 6C, 75, 65, 00]"]);
+    roundtrip(fill_rsp, expect!["[2C, 00, 00, 00, 2C, 04, 00, 00, 02, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 02, 09, 0A, 00, 00, 00, 03, 61, 64, 61, 00, 12, 0B, 00, 00, 00, 0C, 73, 65, 63, 72, 65, 74, 2D, 76, 61, 6C, 75, 65, 00]"]);
 
     let mut save_req = NowBrowserCredSaveReqMsg::new(3, ctx, origin.clone(), "ada", "new-secret");
     save_req.update = true;
@@ -1520,7 +1527,7 @@ fn prompt_chooser_identity_app_install_and_chooser_messages_roundtrip() {
                 )],
             },
         ),
-        expect!["[6D, 00, 00, 00, 22, 01, 00, 00, 0B, 00, 00, 00, 03, 00, 00, 00, 04, 00, 00, 00, 09, 00, 00, 00, 00, 00, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00, 00, 00, 00, 00, 07, 53, 69, 67, 6E, 20, 69, 6E, 00, 3B, 10, 68, 74, 74, 70, 73, 3A, 2F, 2F, 69, 64, 70, 2E, 74, 65, 73, 74, 00, 08, 69, 64, 70, 2E, 74, 65, 73, 74, 00, 01, 04, 61, 63, 63, 31, 00, 03, 41, 64, 61, 00, 0C, 61, 64, 61, 40, 69, 64, 70, 2E, 74, 65, 73, 74, 00, 05, 00, 00, 00, 01]"],
+        expect!["[6E, 00, 00, 00, 22, 01, 00, 00, 0B, 00, 00, 00, 03, 00, 00, 00, 04, 00, 00, 00, 09, 00, 00, 00, 00, 00, 0B, 68, 74, 74, 70, 73, 3A, 2F, 2F, 61, 2E, 62, 00, 03, 61, 2E, 62, 00, 00, 00, 00, 00, 07, 53, 69, 67, 6E, 20, 69, 6E, 00, 3C, 10, 68, 74, 74, 70, 73, 3A, 2F, 2F, 69, 64, 70, 2E, 74, 65, 73, 74, 00, 08, 69, 64, 70, 2E, 74, 65, 73, 74, 00, 01, 1E, 04, 61, 63, 63, 31, 00, 03, 41, 64, 61, 00, 0C, 61, 64, 61, 40, 69, 64, 70, 2E, 74, 65, 73, 74, 00, 05, 00, 00, 00, 01]"],
     );
     roundtrip(
         NowBrowserPromptReqMsg::new(
@@ -1542,7 +1549,7 @@ fn prompt_chooser_identity_app_install_and_chooser_messages_roundtrip() {
     item.image = 8;
     roundtrip(
         NowBrowserChooserItemsMsg::new(10, true, vec![item, NowBrowserChooserItem::remove(2)]),
-        expect!["[34, 00, 00, 00, 22, 04, 01, 00, 0A, 00, 00, 00, 02, 01, 00, 00, 00, 00, 08, FF, 08, 00, 00, 00, 08, 53, 63, 72, 65, 65, 6E, 20, 31, 00, 09, 31, 39, 32, 30, 78, 31, 30, 38, 30, 00, 02, 00, 00, 00, 01, 00, FF, 00, 00, 00, 00, 00, 00, 00, 00]"],
+        expect!["[36, 00, 00, 00, 22, 04, 01, 00, 0A, 00, 00, 00, 02, 20, 01, 00, 00, 00, 00, 08, FF, 08, 00, 00, 00, 08, 53, 63, 72, 65, 65, 6E, 20, 31, 00, 09, 31, 39, 32, 30, 78, 31, 30, 38, 30, 00, 0F, 02, 00, 00, 00, 01, 00, FF, 00, 00, 00, 00, 00, 00, 00, 00]"],
     );
     roundtrip(
         NowBrowserChooserStateMsg::new(10, NowBrowserChooserState::SCANNING, "Searching"),
@@ -1588,7 +1595,7 @@ fn env_complex_properties_roundtrip() {
         NowBrowserEnvProperty::idle(idle),
         NowBrowserEnvProperty::screens(core::slice::from_ref(&screen)).unwrap(),
     ]);
-    let decoded = roundtrip(msg, expect!["[51, 00, 00, 00, 2A, 01, 00, 00, 04, 08, 00, 0A, 01, 55, 08, 07, 00, 00, FF, FF, FF, FF, 09, 00, 0C, 01, 02, 03, 00, 50, C3, 00, 00, 19, 00, 00, 00, 0A, 00, 02, 00, 01, 0B, 00, 2C, 01, 00, 00, 00, 00, 00, 00, 00, 00, 80, 07, 00, 00, 38, 04, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 80, 07, 00, 00, 10, 04, 00, 00, 96, 00, 00, 00, 05, 04, 4D, 61, 69, 6E, 00]"]);
+    let decoded = roundtrip(msg, expect!["[52, 00, 00, 00, 2A, 01, 00, 00, 04, 08, 00, 0A, 01, 55, 08, 07, 00, 00, FF, FF, FF, FF, 09, 00, 0C, 01, 02, 03, 00, 50, C3, 00, 00, 19, 00, 00, 00, 0A, 00, 02, 00, 01, 0B, 00, 2D, 01, 2B, 00, 00, 00, 00, 00, 00, 00, 00, 80, 07, 00, 00, 38, 04, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 80, 07, 00, 00, 10, 04, 00, 00, 96, 00, 00, 00, 05, 04, 4D, 61, 69, 6E, 00]"]);
     let NowBrowserMessage::EnvUpdate(env) = decoded else {
         panic!("expected EnvUpdate");
     };
@@ -1596,4 +1603,370 @@ fn env_complex_properties_roundtrip() {
     assert_eq!(env.properties[1].as_network().unwrap().unwrap(), network);
     assert_eq!(env.properties[2].as_idle().unwrap().unwrap(), idle);
     assert_eq!(env.properties[3].as_screens().unwrap().unwrap(), vec![screen]);
+}
+
+/// Re-frames a message body by injecting `extra` trailing bytes into a single record whose
+/// 1-byte `NOW_VARU32` length prefix sits at `record_len_offset` (from the start of the frame).
+fn append_trailing_bytes_to_record(encoded: &[u8], record_len_offset: usize, extra: &[u8]) -> Vec<u8> {
+    let old_record_len = usize::from(encoded[record_len_offset]);
+    assert!(
+        old_record_len + extra.len() <= 0x3F,
+        "test helper expects 1-byte VarU32"
+    );
+    let insert_at = record_len_offset + 1 + old_record_len;
+    let mut out = Vec::with_capacity(encoded.len() + extra.len());
+    out.extend_from_slice(&encoded[..insert_at]);
+    out.extend_from_slice(extra);
+    out.extend_from_slice(&encoded[insert_at..]);
+    out[record_len_offset] = u8::try_from(old_record_len + extra.len()).unwrap();
+    let old_msg_size = u32::from_le_bytes(out[0..4].try_into().unwrap());
+    let new_msg_size = old_msg_size + u32::try_from(extra.len()).unwrap();
+    out[0..4].copy_from_slice(&new_msg_size.to_le_bytes());
+    out
+}
+
+#[test]
+fn record_list_forward_compat_ignores_trailing_bytes_per_record() {
+    // 1. NowBrowserCapability in Capset: trailing bytes on first cap leave second cap and trailing strings intact.
+    let capset = NowBrowserCapsetMsg::new("client-v1")
+        .with_prompt_caps(NowBrowserPromptCaps::PERMISSION)
+        .with_popup_caps(NowBrowserPopupCaps::CONTEXT_MENU)
+        .with_languages("fr-CA");
+    let encoded = encode_vec(&NowBrowserMessage::from(capset.clone())).unwrap();
+    // Header(8) + fixed(16) + count(1) = 25 is the first capability record's length prefix (5).
+    assert_eq!(encoded[25], 5);
+    let extended = append_trailing_bytes_to_record(&encoded, 25, &[0xDE, 0xAD]);
+    assert_eq!(
+        decode::<NowBrowserMessage>(&extended).unwrap(),
+        NowBrowserMessage::Capset(capset)
+    );
+
+    // 2. NowBrowserPopupItem in PopupShow: trailing bytes on first item leave second item intact.
+    let show = NowBrowserPopupShowMsg::new(
+        1,
+        NowBrowserContext {
+            tab_id: 3,
+            document_id: 4,
+        },
+        NowBrowserPopupKind::CONTEXT_MENU,
+        NowBrowserPopupKeyboard::CAPTURE,
+        NowBrowserRect::new(10, 20, 0, 0),
+        vec![
+            NowBrowserPopupItem::command(10, "Copy", true),
+            NowBrowserPopupItem::command(11, "Paste", true),
+        ],
+    );
+    let encoded = encode_vec(&NowBrowserMessage::from(show.clone())).unwrap();
+    // Header(8) + fixed(38) + count(1) = 47 is the first item record's length prefix.
+    let extended = append_trailing_bytes_to_record(&encoded, 47, &[0xFE, 0xED]);
+    assert_eq!(
+        decode::<NowBrowserMessage>(&extended).unwrap(),
+        NowBrowserMessage::PopupShow(show)
+    );
+
+    // 3. NowBrowserPickedFile in PickerFiles: trailing bytes on first file leave second file intact.
+    let files = NowBrowserPickerFilesMsg::new(
+        2,
+        vec![
+            NowBrowserPickedFile::via_stream(0x8000_0001, "a.txt", 10, 100),
+            NowBrowserPickedFile::via_stream(0x8000_0002, "b.txt", 20, 200),
+        ],
+    );
+    let encoded = encode_vec(&NowBrowserMessage::from(files.clone())).unwrap();
+    // Header(8) + pickerId(4) + count(1) = 13 is the first file record's length prefix.
+    let extended = append_trailing_bytes_to_record(&encoded, 13, &[0xBA, 0xAD]);
+    assert_eq!(
+        decode::<NowBrowserMessage>(&extended).unwrap(),
+        NowBrowserMessage::PickerFiles(files)
+    );
+
+    // 4. NowBrowserOmniboxSuggestion in OmniboxResult: trailing bytes on first suggestion leave second intact.
+    let omnibox = NowBrowserOmniboxResultMsg::new(
+        0x8000_0002,
+        ".b",
+        vec![
+            NowBrowserOmniboxSuggestion::new(NowBrowserOmniboxKind::SEARCH, 1, "a", "d1", "a"),
+            NowBrowserOmniboxSuggestion::new(NowBrowserOmniboxKind::URL, 2, "b", "d2", "b"),
+        ],
+    );
+    let encoded = encode_vec(&NowBrowserMessage::from(omnibox.clone())).unwrap();
+    // Header(8) + requestId(4) + inlineCompletion ".b"(4) + count(1) = 17 is the first suggestion record's length prefix.
+    let extended = append_trailing_bytes_to_record(&encoded, 17, &[0xCA, 0xFE]);
+    assert_eq!(
+        decode::<NowBrowserMessage>(&extended).unwrap(),
+        NowBrowserMessage::OmniboxResult(omnibox)
+    );
+}
+
+#[test]
+fn picker_contacts_roundtrip_and_record_forward_compat() {
+    let contact = NowBrowserContact {
+        names: vec!["Ada".to_owned()],
+        emails: vec!["a@b".to_owned()],
+        telephones: Vec::new(),
+        addresses: Vec::new(),
+    };
+    let rsp = NowBrowserPickerRspMsg::new(
+        7,
+        NowBrowserDecision::Allow,
+        &NowBrowserPickerAnswer::Contacts(vec![contact.clone()]),
+    )
+    .unwrap();
+    let decoded = roundtrip(
+        rsp,
+        expect!["[20, 00, 00, 00, 24, 02, 00, 00, 07, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 01, 10, 01, 0E, 01, 03, 41, 64, 61, 00, 01, 03, 61, 40, 62, 00, 00, 00]"],
+    );
+    let NowBrowserMessage::PickerRsp(rsp) = decoded else {
+        panic!("expected PickerRsp");
+    };
+    assert_eq!(
+        rsp.answer(NowBrowserPickerKind::CONTACTS).unwrap(),
+        NowBrowserPickerAnswer::Contacts(vec![contact])
+    );
+}
+
+#[test]
+fn transfer_commit_messages_roundtrip() {
+    roundtrip(
+        NowBrowserTransferCommitReqMsg::new(0x8000_0001),
+        expect!["[04, 00, 00, 00, 25, 0B, 00, 00, 01, 00, 00, 80]"],
+    );
+    let ok_rsp = NowBrowserTransferCommitRspMsg::new(0x8000_0001);
+    let NowBrowserMessage::TransferCommitRsp(decoded_ok) = roundtrip(
+        ok_rsp,
+        expect!["[0E, 00, 00, 00, 25, 0C, 00, 00, 01, 00, 00, 80, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00]"],
+    ) else {
+        panic!("expected TransferCommitRsp");
+    };
+    assert_eq!(decoded_ok.stream_id(), 0x8000_0001);
+    assert_eq!(decoded_ok.to_result(), Ok(()));
+
+    let err_rsp =
+        NowBrowserTransferCommitRspMsg::from_error(0x8000_0001, NowStatusError::new_proto(NowProtoError::AccessDenied));
+    let NowBrowserMessage::TransferCommitRsp(decoded_err) = roundtrip(
+        err_rsp,
+        expect!["[0E, 00, 00, 00, 25, 0C, 00, 00, 01, 00, 00, 80, 01, 00, 01, 00, 05, 00, 00, 00, 00, 00]"],
+    ) else {
+        panic!("expected TransferCommitRsp");
+    };
+    assert!(decoded_err.to_result().is_err());
+}
+
+#[test]
+fn site_permissions_rsp_preserves_unknown_setting() {
+    let rsp = NowBrowserSitePermissionsRspMsg::new(
+        1,
+        vec![NowBrowserSitePermissionEntry::new(
+            NowBrowserOrigin::new("https://a.b", "a.b"),
+            NowBrowserPermission::CAMERA,
+            NowBrowserSitePermissionSetting(0x03),
+            NowBrowserSitePermissionFlags::empty(),
+            "Camera",
+        )],
+    );
+    let encoded = encode_vec(&NowBrowserMessage::from(rsp)).unwrap();
+    let NowBrowserMessage::SitePermissionsRsp(decoded) = decode::<NowBrowserMessage>(&encoded).unwrap() else {
+        panic!("expected SitePermissionsRsp");
+    };
+    assert_eq!(decoded.entries()[0].setting, NowBrowserSitePermissionSetting(0x03));
+}
+
+#[test]
+fn picked_file_validates_name_and_colon_in_relative_path() {
+    assert!(NowBrowserPickedFile::is_valid_name("report.pdf"));
+    for bad_name in [".", "..", "a/b", "a\\b", "C:file.txt", "file:stream"] {
+        assert!(!NowBrowserPickedFile::is_valid_name(bad_name), "{bad_name}");
+        let bad = NowBrowserPickedFile::via_stream(1, bad_name, 0, 0);
+        assert!(encode_vec(&NowBrowserMessage::from(NowBrowserPickerFilesMsg::new(1, vec![bad]))).is_err());
+    }
+
+    for bad_path in ["C:foo", "dir/a:b", "dir/file:stream"] {
+        assert!(!NowBrowserPickedFile::is_valid_relative_path(bad_path), "{bad_path}");
+        let mut bad = NowBrowserPickedFile::via_stream(1, "ok.txt", 0, 0);
+        bad.relative_path = bad_path.to_owned();
+        assert!(encode_vec(&NowBrowserMessage::from(NowBrowserPickerFilesMsg::new(1, vec![bad]))).is_err());
+    }
+
+    // Wire decode must also reject invalid name and ':' in relativePath.
+    let mut valid = NowBrowserPickedFile::via_stream(1, "a?b", 0, 0);
+    valid.relative_path = "d/x?y".to_owned();
+    let encoded = encode_vec(&NowBrowserMessage::from(NowBrowserPickerFilesMsg::new(1, vec![valid]))).unwrap();
+
+    let name_q = encoded.iter().position(|&b| b == b'?').unwrap();
+    let mut bad_name_wire = encoded.clone();
+    bad_name_wire[name_q] = b'/';
+    assert!(decode::<NowBrowserMessage>(&bad_name_wire).is_err());
+
+    let mut bad_colon_name_wire = encoded.clone();
+    bad_colon_name_wire[name_q] = b':';
+    assert!(decode::<NowBrowserMessage>(&bad_colon_name_wire).is_err());
+
+    let path_q = encoded.iter().rposition(|&b| b == b'?').unwrap();
+    let mut bad_path_wire = encoded;
+    bad_path_wire[path_q] = b':';
+    assert!(decode::<NowBrowserMessage>(&bad_path_wire).is_err());
+}
+
+#[test]
+fn transfer_read_rsp_enforces_64k_limit() {
+    let max_ok = NowBrowserTransferReadRspMsg::new(1, vec![0xAA; MAX_TRANSFER_CHUNK_SIZE as usize], false);
+    let encoded = encode_vec(&NowBrowserMessage::from(max_ok.clone())).unwrap();
+    assert_eq!(
+        decode::<NowBrowserMessage>(&encoded).unwrap(),
+        NowBrowserMessage::TransferReadRsp(max_ok)
+    );
+
+    let too_large = NowBrowserTransferReadRspMsg::new(1, vec![0xAA; MAX_TRANSFER_CHUNK_SIZE as usize + 1], false);
+    assert!(encode_vec(&NowBrowserMessage::from(too_large)).is_err());
+
+    // Construct a wire ReadRsp carrying 65,537 bytes and confirm decode rejects it.
+    let mut wire = Vec::new();
+    let body_size: u32 = 4 + 10 + 3 + (MAX_TRANSFER_CHUNK_SIZE + 1);
+    wire.extend_from_slice(&body_size.to_le_bytes());
+    wire.extend_from_slice(&[
+        NowBrowserMessageClass::TRANSFER.0,
+        NowBrowserTransferMsgKind::READ_RSP,
+        0,
+        0,
+    ]);
+    wire.extend_from_slice(&1u32.to_le_bytes()); // request_id
+    wire.extend_from_slice(&[0; 10]); // success NowStatus
+                                      // VarU32 for 65537 = 0x010001 -> 3-byte big-endian with c=2 (0x80 | 0x01, 0x00, 0x01)
+    wire.extend_from_slice(&[0x81, 0x00, 0x01]);
+    wire.resize(wire.len() + MAX_TRANSFER_CHUNK_SIZE as usize + 1, 0);
+    assert!(decode::<NowBrowserMessage>(&wire).is_err());
+}
+
+#[test]
+fn image_put_enforces_invariants() {
+    let png = vec![0x89, 0x50, 0x4E, 0x47];
+    let invalid = [
+        NowBrowserImagePutMsg::new(1, 0, 16, 100, png.clone()),
+        NowBrowserImagePutMsg::new(1, 16, 0, 100, png.clone()),
+        NowBrowserImagePutMsg::new(1, 16, 16, 0, png.clone()),
+        NowBrowserImagePutMsg::new(1, 16, 16, 100, Vec::new()),
+    ];
+    for msg in invalid {
+        assert!(encode_vec(&NowBrowserMessage::from(msg)).is_err());
+    }
+
+    // Wire decode checks for width=0, height=0, scale=0, empty data.
+    let valid = encode_vec(&NowBrowserMessage::from(NowBrowserImagePutMsg::new(
+        1, 16, 16, 100, png,
+    )))
+    .unwrap();
+    // width at offset 12..14, height at 14..16, scale at 16..20
+    let mut zero_w = valid.clone();
+    zero_w[12..14].copy_from_slice(&0u16.to_le_bytes());
+    assert!(decode::<NowBrowserMessage>(&zero_w).is_err());
+
+    let mut zero_h = valid.clone();
+    zero_h[14..16].copy_from_slice(&0u16.to_le_bytes());
+    assert!(decode::<NowBrowserMessage>(&zero_h).is_err());
+
+    let mut zero_scale = valid.clone();
+    zero_scale[16..20].copy_from_slice(&0u32.to_le_bytes());
+    assert!(decode::<NowBrowserMessage>(&zero_scale).is_err());
+
+    let mut empty_data = valid[..21].to_vec();
+    empty_data[20] = 0; // data len = 0
+    let new_body_size = u32::try_from(empty_data.len() - 8).unwrap();
+    empty_data[0..4].copy_from_slice(&new_body_size.to_le_bytes());
+    assert!(decode::<NowBrowserMessage>(&empty_data).is_err());
+}
+
+#[test]
+fn notification_show_enforces_256_actions_limit() {
+    let id = now_proto_pdu::NowGuid::new(now_proto_pdu::Uuid::from_u128(0x00112233_4455_6677_8899_aabbccddeeff));
+    let origin = NowBrowserOrigin::new("https://a.b", "a.b");
+
+    let mut max_ok = NowBrowserNotificationShowMsg::new(id, 1, origin.clone(), "T", "B");
+    max_ok.actions = vec![NowBrowserNotificationAction::button("A", 0); NowBrowserNotificationShowMsg::MAX_ACTIONS];
+    let encoded = encode_vec(&NowBrowserMessage::from(max_ok.clone())).unwrap();
+    assert_eq!(
+        decode::<NowBrowserMessage>(&encoded).unwrap(),
+        NowBrowserMessage::NotificationShow(max_ok)
+    );
+
+    let mut too_many = NowBrowserNotificationShowMsg::new(id, 1, origin, "T", "B");
+    too_many.actions =
+        vec![NowBrowserNotificationAction::button("A", 0); NowBrowserNotificationShowMsg::MAX_ACTIONS + 1];
+    assert!(encode_vec(&NowBrowserMessage::from(too_many)).is_err());
+
+    // Patch wire action count from 256 (0x41, 0x00) to 257 (0x41, 0x01) and append one record.
+    let action_record = [0x09u8, 0, 0, 0, 0, 0, 1, b'A', 0, 0, 0];
+    let count_offset = encoded.len() - 256 * action_record.len() - 2;
+    assert_eq!(&encoded[count_offset..count_offset + 2], &[0x41, 0x00]);
+    let mut over_wire = encoded;
+    over_wire[count_offset + 1] = 0x01;
+    over_wire.extend_from_slice(&action_record);
+    let new_body_size = u32::try_from(over_wire.len() - 8).unwrap();
+    over_wire[0..4].copy_from_slice(&new_body_size.to_le_bytes());
+    assert!(decode::<NowBrowserMessage>(&over_wire).is_err());
+}
+
+#[test]
+fn picker_rsp_error_short_circuits_answer_to_empty() {
+    let err_rsp = NowBrowserPickerRspMsg::from_error(5, NowProtoError::Internal);
+    let mut encoded = encode_vec(&NowBrowserMessage::from(err_rsp)).unwrap();
+    // Flip decision byte (offset 22: header 8 + pickerId 4 + status 10) to Allow (1) with empty payload.
+    assert_eq!(encoded[22], 0);
+    encoded[22] = 1;
+    let NowBrowserMessage::PickerRsp(decoded) = decode::<NowBrowserMessage>(&encoded).unwrap() else {
+        panic!("expected PickerRsp");
+    };
+    assert!(decoded.to_result().is_err());
+    assert_eq!(
+        decoded.answer(NowBrowserPickerKind::COLOR).unwrap(),
+        NowBrowserPickerAnswer::Empty
+    );
+}
+
+#[test]
+fn decode_with_max_size_enforces_frame_limit() {
+    use now_browser_pdu::now_proto_pdu::ironrdp_core::ReadCursor;
+
+    let msg = NowBrowserMessage::from(NowBrowserTabClosedMsg { tab_id: 42 });
+    let encoded = encode_vec(&msg).unwrap();
+    assert_eq!(encoded.len(), 12);
+
+    assert_eq!(
+        NowBrowserMessage::decode_with_max_size(&mut ReadCursor::new(&encoded), 12).unwrap(),
+        msg
+    );
+    assert!(NowBrowserMessage::decode_with_max_size(&mut ReadCursor::new(&encoded), 11).is_err());
+
+    // Header announcing u32::MAX must not overflow when adding header size.
+    let overflow_header = [0xFF, 0xFF, 0xFF, 0xFF, 0x21, 0x02, 0x00, 0x00];
+    assert!(NowBrowserMessage::decode_with_max_size(&mut ReadCursor::new(&overflow_header), u32::MAX).is_err());
+}
+
+#[test]
+fn now_status_ignores_reserved_high_byte() {
+    let rsp = NowBrowserTransferWriteRspMsg::from_error(3, NowProtoError::NotFound);
+    let mut encoded = encode_vec(&NowBrowserMessage::from(rsp)).unwrap();
+    // Header(8) + requestId(4) + flags(2) = 14 -> kind byte is 14, reserved byte is 15.
+    assert_eq!(encoded[14], 0x01);
+    assert_eq!(encoded[15], 0x00);
+    encoded[15] = 0xAB;
+    let NowBrowserMessage::TransferWriteRsp(decoded) = decode::<NowBrowserMessage>(&encoded).unwrap() else {
+        panic!("expected TransferWriteRsp");
+    };
+    assert_eq!(
+        decoded.to_result(),
+        Err(NowStatusError::new_proto(NowProtoError::NotFound))
+    );
+}
+
+#[test]
+fn cert_sign_debug_redacts_raw_bytes() {
+    let req = NowBrowserCertSignReqMsg::new(5, 0x8000_0005, 0x0403, vec![0xDE, 0xAD, 0xBE]);
+    let req_debug = format!("{req:?}");
+    assert!(req_debug.contains("input_len: 3"), "{req_debug}");
+    assert!(!req_debug.contains("222"), "{req_debug}");
+
+    let rsp = NowBrowserCertSignRspMsg::new(5, vec![0xBE, 0xEF]);
+    let rsp_debug = format!("{rsp:?}");
+    assert!(rsp_debug.contains("signature_len: 2"), "{rsp_debug}");
+    assert!(!rsp_debug.contains("190"), "{rsp_debug}");
 }

@@ -38,15 +38,19 @@ namespace Devolutions.NowProto.Browser
             var capabilities = new List<NowBrowserCapability>();
             for (var i = 0; i < count; i++)
             {
-                cursor.EnsureEnoughBytes(NowBrowserCapability.Size);
-                var messageClass = cursor.ReadByte();
-                var classFlags = cursor.ReadUInt32Le();
-                if (capabilities.Any(capability => capability.MessageClass == messageClass))
+                var capability = cursor.ReadRecord(record =>
+                {
+                    record.EnsureEnoughBytes(NowBrowserCapability.Size);
+                    var messageClass = record.ReadByte();
+                    var classFlags = record.ReadUInt32Le();
+                    return new NowBrowserCapability(messageClass, classFlags);
+                });
+                if (capabilities.Any(existing => existing.MessageClass == capability.MessageClass))
                 {
                     throw new NowDecodeException(NowDecodeException.ErrorKind.DuplicateCapability);
                 }
 
-                capabilities.Add(new NowBrowserCapability(messageClass, classFlags));
+                capabilities.Add(capability);
             }
 
             var languages = cursor.ReadBrowserStr();
@@ -68,12 +72,13 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => HeartbeatInterval != null ? SetHeartbeat : (ushort)0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             FixedPartSize
             + NowVarU32.LengthOf((uint)Capabilities.Count)
-            + (uint)Capabilities.Count * NowBrowserCapability.Size
+            + (uint)Capabilities.Count * NowBrowserWire.RecordSize(NowBrowserCapability.Size)
             + NowVarStr.LengthOf(Languages)
-            + NowVarStr.LengthOf(ClientName);
+            + NowVarStr.LengthOf(ClientName)
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -97,9 +102,12 @@ namespace Devolutions.NowProto.Browser
             cursor.WriteVarU32((uint)Capabilities.Count);
             foreach (var capability in Capabilities)
             {
-                cursor.EnsureEnoughBytes(NowBrowserCapability.Size);
-                cursor.WriteByte(capability.MessageClass);
-                cursor.WriteUint32Le(capability.Flags);
+                cursor.WriteRecord(NowBrowserCapability.Size, record =>
+                {
+                    record.EnsureEnoughBytes(NowBrowserCapability.Size);
+                    record.WriteByte(capability.MessageClass);
+                    record.WriteUint32Le(capability.Flags);
+                });
             }
 
             cursor.WriteBrowserStr(Languages);
@@ -457,8 +465,9 @@ namespace Devolutions.NowProto.Browser
     }
 
     /// <summary>
-    /// Cancels an outstanding request of a class that has no cancel message of its own; prompts and
-    /// pickers use theirs.
+    /// Cancels an outstanding request that has no dedicated cancel/hide message of its own
+    /// (PromptReq (0x22, 0x01), PopupShow (0x23, 0x01), and PickerReq (0x24, 0x01) use their own
+    /// cancel/hide messages; other requests such as SitePermissionsReq (0x22, 0x07) use this message).
     ///
     /// NOW-BROWSER: NOW_BROWSER_CANCEL_MSG
     /// </summary>

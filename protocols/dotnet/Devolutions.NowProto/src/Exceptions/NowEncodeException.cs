@@ -28,6 +28,10 @@ namespace Devolutions.NowProto.Exceptions
             NonFiniteFloat,
             InvalidSitePermissionOrigin,
             InvalidRelativePath,
+            InvalidFileName,
+            MessageTooLarge,
+            InvalidImage,
+            TooManyNotificationActions,
         }
 
         private static string KindToMessage(ErrorKind kind)
@@ -47,6 +51,10 @@ namespace Devolutions.NowProto.Exceptions
                 ErrorKind.NonFiniteFloat => "NOW_BROWSER_F64 must be finite.",
                 ErrorKind.InvalidSitePermissionOrigin => "Site permission origin must identify a site.",
                 ErrorKind.InvalidRelativePath => "Picked file relative path is invalid.",
+                ErrorKind.InvalidFileName => "Picked file name is invalid.",
+                ErrorKind.MessageTooLarge => "The encoded message size overflows uint.",
+                ErrorKind.InvalidImage => "Image dimensions, scale, or data are invalid.",
+                ErrorKind.TooManyNotificationActions => "Notification exceeds 256 actions.",
                 _ => throw new UnreachableException("Should not be constructed with invalid kind.")
             };
         }

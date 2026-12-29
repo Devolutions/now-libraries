@@ -11,8 +11,8 @@ use ironrdp_core::{
 use now_proto_pdu::{NowMessageClass, NowStatus, NowStatusError};
 
 use crate::wire::{
-    count_size, impl_encode_via_body, payload_size, read_count, read_payload, read_str, str_size, write_count,
-    write_payload_len, write_str, Body,
+    alloc_payload_buf, count_size, impl_encode_via_body, payload_size, read_count, read_payload, read_record, read_str,
+    record_size, str_size, write_count, write_payload_len, write_record, write_str, Body,
 };
 use crate::{
     NowBrowserCancelReason, NowBrowserContext, NowBrowserDecision, NowBrowserMessageClass, NowBrowserOrigin,
@@ -138,7 +138,7 @@ impl NowBrowserFileRequest {
             .saturating_add(
                 self.accept
                     .iter()
-                    .fold(0usize, |acc, item| acc.saturating_add(item.size())),
+                    .fold(0usize, |acc, item| acc.saturating_add(record_size(item.size()))),
             )
             .saturating_add(str_size(&self.suggested_name))
             .saturating_add(str_size(&self.title))
@@ -150,7 +150,7 @@ impl NowBrowserFileRequest {
         dst.write_u8(self.start_in.0);
         write_count(dst, self.accept.len())?;
         for filter in &self.accept {
-            filter.encode(dst)?;
+            write_record(dst, filter.size(), |dst| filter.encode(dst))?;
         }
         write_str(dst, &self.suggested_name)?;
         write_str(dst, &self.title)
@@ -163,7 +163,7 @@ impl NowBrowserFileRequest {
         let count = read_count(src)?;
         let mut accept = Vec::new();
         for _ in 0..count {
-            accept.push(NowBrowserFileFilter::decode(src)?);
+            accept.push(read_record(src, NowBrowserFileFilter::decode)?);
         }
         Ok(Self {
             flags,
@@ -287,13 +287,19 @@ pub struct NowBrowserPickedFile {
 impl NowBrowserPickedFile {
     const FIXED_PART_SIZE: usize = 26;
 
+    /// Returns whether `name` satisfies the NOW-BROWSER file name safety rule:
+    /// contains no `/`, `\`, or `:`, and is not `.` or `..`.
+    pub fn is_valid_name(name: &str) -> bool {
+        name != "." && name != ".." && !name.contains(['/', '\\', ':'])
+    }
+
     /// Returns whether `path` satisfies the NOW-BROWSER `relativePath` safety rule:
-    /// empty, or `/`-separated non-empty segments containing no `\`, `.`, or `..`.
+    /// empty, or `/`-separated non-empty segments containing no `\`, `:`, `.`, or `..`.
     pub fn is_valid_relative_path(path: &str) -> bool {
         if path.is_empty() {
             return true;
         }
-        if path.contains('\\') {
+        if path.contains(['\\', ':']) {
             return false;
         }
         path.split('/')
@@ -345,6 +351,9 @@ impl NowBrowserPickedFile {
     }
 
     fn encode(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        if !Self::is_valid_name(&self.name) {
+            return Err(invalid_field_err!("name", "invalid file name"));
+        }
         if !Self::is_valid_relative_path(&self.relative_path) {
             return Err(invalid_field_err!("relativePath", "invalid relative path"));
         }
@@ -370,6 +379,9 @@ impl NowBrowserPickedFile {
         let stream_id = src.read_u32();
         let drive_device_id = src.read_u32();
         let name = read_str(src)?;
+        if !Self::is_valid_name(&name) {
+            return Err(invalid_field_err!("name", "invalid file name"));
+        }
         let relative_path = read_str(src)?;
         if !Self::is_valid_relative_path(&relative_path) {
             return Err(invalid_field_err!("relativePath", "invalid relative path"));
@@ -632,30 +644,36 @@ impl NowBrowserPickerAnswer {
             Self::Empty => Ok(Vec::new()),
             Self::Color(color) => Ok(color.to_le_bytes().to_vec()),
             Self::DateTime(value) => {
-                let mut out = alloc::vec![0u8; str_size(value)];
+                let mut out = alloc_payload_buf(str_size(value))?;
                 let mut cursor = WriteCursor::new(&mut out);
                 write_str(&mut cursor, value)?;
                 Ok(out)
             }
             Self::Files(files) => {
-                let len = count_size(files.len())
-                    .saturating_add(files.iter().fold(0usize, |acc, f| acc.saturating_add(f.encoded_size())));
-                let mut out = alloc::vec![0u8; len];
+                let len = count_size(files.len()).saturating_add(
+                    files
+                        .iter()
+                        .fold(0usize, |acc, f| acc.saturating_add(record_size(f.encoded_size()))),
+                );
+                let mut out = alloc_payload_buf(len)?;
                 let mut cursor = WriteCursor::new(&mut out);
                 write_count(&mut cursor, files.len())?;
                 for file in files {
-                    file.encode(&mut cursor)?;
+                    write_record(&mut cursor, file.encoded_size(), |dst| file.encode(dst))?;
                 }
                 Ok(out)
             }
             Self::Contacts(contacts) => {
-                let len = count_size(contacts.len())
-                    .saturating_add(contacts.iter().fold(0usize, |acc, c| acc.saturating_add(c.size())));
-                let mut out = alloc::vec![0u8; len];
+                let len = count_size(contacts.len()).saturating_add(
+                    contacts
+                        .iter()
+                        .fold(0usize, |acc, c| acc.saturating_add(record_size(c.size()))),
+                );
+                let mut out = alloc_payload_buf(len)?;
                 let mut cursor = WriteCursor::new(&mut out);
                 write_count(&mut cursor, contacts.len())?;
                 for contact in contacts {
-                    contact.encode(&mut cursor)?;
+                    write_record(&mut cursor, contact.size(), |dst| contact.encode(dst))?;
                 }
                 Ok(out)
             }
@@ -678,7 +696,7 @@ impl NowBrowserPickerAnswer {
                 let count = read_count(&mut src)?;
                 let mut files = Vec::new();
                 for _ in 0..count {
-                    files.push(NowBrowserPickedFile::decode(&mut src)?);
+                    files.push(read_record(&mut src, NowBrowserPickedFile::decode)?);
                 }
                 Ok(Self::Files(files))
             }
@@ -686,7 +704,7 @@ impl NowBrowserPickerAnswer {
                 let count = read_count(&mut src)?;
                 let mut contacts = Vec::new();
                 for _ in 0..count {
-                    contacts.push(NowBrowserContact::decode(&mut src)?);
+                    contacts.push(read_record(&mut src, NowBrowserContact::decode)?);
                 }
                 Ok(Self::Contacts(contacts))
             }
@@ -747,6 +765,9 @@ impl NowBrowserPickerRspMsg {
     }
 
     pub fn answer(&self, kind: NowBrowserPickerKind) -> DecodeResult<NowBrowserPickerAnswer> {
+        if self.status.to_result().is_err() {
+            return Ok(NowBrowserPickerAnswer::Empty);
+        }
         NowBrowserPickerAnswer::decode(kind, self.decision, &self.payload)
     }
 
@@ -852,7 +873,7 @@ impl NowBrowserPickerFilesMsg {
         let count = read_count(src)?;
         let mut files = Vec::new();
         for _ in 0..count {
-            files.push(NowBrowserPickedFile::decode(src)?);
+            files.push(read_record(src, NowBrowserPickedFile::decode)?);
         }
         Ok(Self { picker_id, files })
     }
@@ -867,7 +888,7 @@ impl Body for NowBrowserPickerFilesMsg {
         4usize.saturating_add(count_size(self.files.len())).saturating_add(
             self.files
                 .iter()
-                .fold(0usize, |acc, f| acc.saturating_add(f.encoded_size())),
+                .fold(0usize, |acc, f| acc.saturating_add(record_size(f.encoded_size()))),
         )
     }
 
@@ -876,7 +897,7 @@ impl Body for NowBrowserPickerFilesMsg {
         dst.write_u32(self.picker_id);
         write_count(dst, self.files.len())?;
         for file in &self.files {
-            file.encode(dst)?;
+            write_record(dst, file.encoded_size(), |dst| file.encode(dst))?;
         }
         Ok(())
     }

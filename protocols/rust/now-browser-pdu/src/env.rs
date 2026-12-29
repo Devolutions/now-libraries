@@ -8,8 +8,8 @@ use ironrdp_core::{ensure_size, invalid_field_err, DecodeResult, EncodeResult, R
 use now_proto_pdu::NowMessageClass;
 
 use crate::wire::{
-    count_size, impl_encode_via_body, payload_size, read_count, read_payload, read_str, str_size, write_count,
-    write_payload_len, write_str, Body,
+    alloc_payload_buf, count_size, impl_encode_via_body, payload_size, read_count, read_payload, read_record, read_str,
+    record_size, str_size, write_count, write_payload_len, write_record, write_str, Body,
 };
 use crate::{NowBrowserMessageClass, NowBrowserRect};
 
@@ -117,7 +117,7 @@ impl NowBrowserEnvProperty {
     }
 
     pub fn content_languages(languages: &str) -> EncodeResult<Self> {
-        let mut buf = alloc::vec![0u8; str_size(languages)];
+        let mut buf = alloc_payload_buf(str_size(languages))?;
         write_str(&mut WriteCursor::new(&mut buf), languages)?;
         Ok(Self::new(NowBrowserEnvPropertyId::CONTENT_LANGUAGES, buf))
     }
@@ -152,13 +152,16 @@ impl NowBrowserEnvProperty {
     }
 
     pub fn screens(screens: &[NowBrowserScreenInfo]) -> EncodeResult<Self> {
-        let size = count_size(screens.len())
-            .saturating_add(screens.iter().fold(0usize, |acc, s| acc.saturating_add(s.size())));
-        let mut buf = alloc::vec![0u8; size];
+        let size = count_size(screens.len()).saturating_add(
+            screens
+                .iter()
+                .fold(0usize, |acc, s| acc.saturating_add(record_size(s.size()))),
+        );
+        let mut buf = alloc_payload_buf(size)?;
         let mut cursor = WriteCursor::new(&mut buf);
         write_count(&mut cursor, screens.len())?;
         for screen in screens {
-            screen.encode(&mut cursor)?;
+            write_record(&mut cursor, screen.size(), |dst| screen.encode(dst))?;
         }
         Ok(Self::new(NowBrowserEnvPropertyId::SCREENS, buf))
     }
@@ -232,7 +235,7 @@ impl NowBrowserEnvProperty {
             let count = read_count(&mut src)?;
             let mut screens = Vec::new();
             for _ in 0..count {
-                screens.push(NowBrowserScreenInfo::decode(&mut src)?);
+                screens.push(read_record(&mut src, NowBrowserScreenInfo::decode)?);
             }
             Ok(screens)
         })

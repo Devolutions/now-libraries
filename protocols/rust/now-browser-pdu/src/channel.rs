@@ -7,7 +7,10 @@ use bitflags::bitflags;
 use ironrdp_core::{ensure_size, invalid_field_err, DecodeResult, EncodeResult, ReadCursor, WriteCursor};
 use now_proto_pdu::{NowMessageClass, NowProtoError};
 
-use crate::wire::{count_size, impl_encode_via_body, read_count, read_str, str_size, write_count, write_str, Body};
+use crate::wire::{
+    count_size, impl_encode_via_body, read_count, read_record, read_str, record_size, str_size, write_count,
+    write_record, write_str, Body,
+};
 use crate::{
     NowBrowserCancelReason, NowBrowserCredCaps, NowBrowserDownloadCaps, NowBrowserEnvCaps, NowBrowserHandoffCaps,
     NowBrowserMediaCaps, NowBrowserMessageClass, NowBrowserNotificationCaps, NowBrowserPickerCaps, NowBrowserPopupCaps,
@@ -425,7 +428,11 @@ impl Body for NowBrowserCapsetMsg {
     fn body_size(&self) -> usize {
         Self::FIXED_PART_SIZE
             .saturating_add(count_size(self.capabilities.len()))
-            .saturating_add(self.capabilities.len().saturating_mul(NowBrowserCapability::SIZE))
+            .saturating_add(
+                self.capabilities
+                    .len()
+                    .saturating_mul(record_size(NowBrowserCapability::SIZE)),
+            )
             .saturating_add(str_size(&self.languages))
             .saturating_add(str_size(&self.client_name))
     }
@@ -451,9 +458,12 @@ impl Body for NowBrowserCapsetMsg {
         dst.write_u32(self.max_image_cache_size);
         write_count(dst, self.capabilities.len())?;
         for capability in &self.capabilities {
-            ensure_size!(ctx: Self::NAME, in: dst, size: NowBrowserCapability::SIZE);
-            dst.write_u8(capability.class.0);
-            dst.write_u32(capability.flags);
+            write_record(dst, NowBrowserCapability::SIZE, |dst| {
+                ensure_size!(ctx: "NOW_BROWSER_CAPABILITY", in: dst, size: NowBrowserCapability::SIZE);
+                dst.write_u8(capability.class.0);
+                dst.write_u32(capability.flags);
+                Ok(())
+            })?;
         }
         write_str(dst, &self.languages)?;
         write_str(dst, &self.client_name)
@@ -476,16 +486,19 @@ impl NowBrowserCapsetMsg {
         let count = read_count(src)?;
         let mut capabilities = Vec::new();
         for _ in 0..count {
-            ensure_size!(ctx: "NOW_BROWSER_CAPABILITY", in: src, size: NowBrowserCapability::SIZE);
-            let class = NowMessageClass(src.read_u8());
-            let flags = src.read_u32();
+            let capability = read_record(src, |src| {
+                ensure_size!(ctx: "NOW_BROWSER_CAPABILITY", in: src, size: NowBrowserCapability::SIZE);
+                let class = NowMessageClass(src.read_u8());
+                let flags = src.read_u32();
+                Ok(NowBrowserCapability { class, flags })
+            })?;
             if capabilities
                 .iter()
-                .any(|capability: &NowBrowserCapability| capability.class == class)
+                .any(|existing: &NowBrowserCapability| existing.class == capability.class)
             {
                 return Err(invalid_field_err!("capabilities", "class listed twice"));
             }
-            capabilities.push(NowBrowserCapability { class, flags });
+            capabilities.push(capability);
         }
         Ok(Self {
             version_major,
@@ -523,8 +536,10 @@ impl Body for NowBrowserResyncMsg {
 
 impl_encode_via_body!(NowBrowserResyncMsg);
 
-/// Cancels an outstanding request of a class that has no cancel message of its own; prompts and
-/// pickers use theirs.
+/// Cancels an outstanding request that has no dedicated cancel/hide message of its own
+/// (`PromptReq` `(0x22, 0x01)`, `PopupShow` `(0x23, 0x01)`, and `PickerReq` `(0x24, 0x01)` use
+/// their own cancel/hide messages; other requests such as `SitePermissionsReq` `(0x22, 0x07)` use
+/// this message).
 ///
 /// NOW-BROWSER: NOW_BROWSER_CANCEL_MSG
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

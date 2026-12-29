@@ -7,7 +7,10 @@ use bitflags::bitflags;
 use ironrdp_core::{ensure_size, DecodeResult, EncodeResult, ReadCursor, WriteCursor};
 use now_proto_pdu::NowMessageClass;
 
-use crate::wire::{count_size, impl_encode_via_body, read_count, read_str, str_size, write_count, write_str, Body};
+use crate::wire::{
+    count_size, impl_encode_via_body, read_count, read_record, read_str, record_size, str_size, write_count,
+    write_record, write_str, Body,
+};
 use crate::{NowBrowserContext, NowBrowserMessageClass, NowBrowserRect};
 
 bitflags! {
@@ -277,14 +280,9 @@ impl NowBrowserTextCompositionMsg {
         let cursor = src.read_u32();
         let text = read_str(src)?;
         let count = read_count(src)?;
-        ensure_size!(
-            ctx: "NOW_BROWSER_TEXT_COMPOSITION_MSG",
-            in: src,
-            size: count.saturating_mul(NowBrowserCompositionSpan::SIZE)
-        );
-        let mut spans = Vec::with_capacity(count);
+        let mut spans = Vec::new();
         for _ in 0..count {
-            spans.push(NowBrowserCompositionSpan::decode(src)?);
+            spans.push(read_record(src, NowBrowserCompositionSpan::decode)?);
         }
         Ok(Self {
             cancel: flags & Self::CANCEL != 0,
@@ -314,7 +312,11 @@ impl Body for NowBrowserTextCompositionMsg {
         Self::FIXED_PART_SIZE
             .saturating_add(str_size(&self.text))
             .saturating_add(count_size(self.spans.len()))
-            .saturating_add(self.spans.len().saturating_mul(NowBrowserCompositionSpan::SIZE))
+            .saturating_add(
+                self.spans
+                    .len()
+                    .saturating_mul(record_size(NowBrowserCompositionSpan::SIZE)),
+            )
     }
 
     fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
@@ -325,7 +327,7 @@ impl Body for NowBrowserTextCompositionMsg {
         write_str(dst, &self.text)?;
         write_count(dst, self.spans.len())?;
         for span in &self.spans {
-            span.encode(dst)?;
+            write_record(dst, NowBrowserCompositionSpan::SIZE, |dst| span.encode(dst))?;
         }
         Ok(())
     }

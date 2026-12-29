@@ -1,3 +1,4 @@
+using Devolutions.NowProto.Exceptions;
 using Devolutions.NowProto.Types;
 
 namespace Devolutions.NowProto.Browser
@@ -40,7 +41,7 @@ namespace Devolutions.NowProto.Browser
     {
         private const uint FixedPartSize = 5;
 
-        internal uint Size => FixedPartSize + NowVarStr.LengthOf(Title) + NowVarStr.LengthOf(Placeholder);
+        internal uint Size => NowBrowserWire.CheckedSize(() => checked(FixedPartSize + NowVarStr.LengthOf(Title) + NowVarStr.LengthOf(Placeholder)));
 
         internal void Serialize(NowWriteCursor cursor)
         {
@@ -84,6 +85,12 @@ namespace Devolutions.NowProto.Browser
     {
         private const uint FixedPartSize = 24;
 
+        /// <summary>
+        /// Maximum number of actions on a notification (limited by the 1-byte actionIndex in
+        /// <see cref="NowMsgBrowserNotificationEvent"/>).
+        /// </summary>
+        public const int MaxActions = 256;
+
         public IReadOnlyList<NowBrowserNotificationAction> ActionList => Actions ?? [];
 
         public static byte TypeMessageClass => NowBrowserMessageClass.Notification;
@@ -106,10 +113,15 @@ namespace Devolutions.NowProto.Browser
             var body = cursor.ReadBrowserStr();
             var lang = cursor.ReadBrowserStr();
             var count = cursor.ReadCount();
+            if (count > MaxActions)
+            {
+                throw new NowDecodeException(NowDecodeException.ErrorKind.TooManyNotificationActions);
+            }
+
             var actions = new List<NowBrowserNotificationAction>();
             for (var i = 0; i < count; i++)
             {
-                actions.Add(NowBrowserNotificationAction.Deserialize(cursor));
+                actions.Add(cursor.ReadRecord(NowBrowserNotificationAction.Deserialize));
             }
 
             return new NowMsgBrowserNotificationShow(
@@ -130,7 +142,7 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => (ushort)Flags;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             NowGuid.LengthOf(NotificationId)
             + FixedPartSize
             + Origin.Size
@@ -138,10 +150,16 @@ namespace Devolutions.NowProto.Browser
             + NowVarStr.LengthOf(Body)
             + NowVarStr.LengthOf(Lang)
             + NowVarU32.LengthOf((uint)ActionList.Count)
-            + ActionList.Aggregate(0u, (size, action) => size + action.Size);
+            + ActionList.Aggregate(0u, (size, action) => checked(size + NowBrowserWire.RecordSize(action.Size)))
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
+            if (ActionList.Count > MaxActions)
+            {
+                throw new NowEncodeException(NowEncodeException.ErrorKind.TooManyNotificationActions);
+            }
+
             cursor.WriteGuid(NotificationId);
             cursor.EnsureEnoughBytes(FixedPartSize);
             cursor.WriteUint32Le(TabId);
@@ -156,7 +174,7 @@ namespace Devolutions.NowProto.Browser
             cursor.WriteVarU32((uint)ActionList.Count);
             foreach (var action in ActionList)
             {
-                action.Serialize(cursor);
+                cursor.WriteRecord(action.Size, action.Serialize);
             }
         }
     }
@@ -227,7 +245,7 @@ namespace Devolutions.NowProto.Browser
         }
 
         ushort INowSerialize.Flags => 0;
-        uint INowSerialize.BodySize => NowGuid.LengthOf(NotificationId) + 2 + NowVarStr.LengthOf(Reply);
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(NowGuid.LengthOf(NotificationId) + 2 + NowVarStr.LengthOf(Reply)));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {

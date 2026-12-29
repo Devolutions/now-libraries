@@ -58,7 +58,7 @@ namespace Devolutions.NowProto.Browser
         }
 
         ushort INowSerialize.Flags => UserGesture ? UserGestureFlag : (ushort)0;
-        uint INowSerialize.BodySize => FixedPartSize + Origin.Size + NowVarStr.LengthOf(Url);
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(FixedPartSize + Origin.Size + NowVarStr.LengthOf(Url)));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -97,7 +97,7 @@ namespace Devolutions.NowProto.Browser
         }
 
         ushort INowSerialize.Flags => 0;
-        uint INowSerialize.BodySize => 5 + _status.Size;
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(5 + _status.Size));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -183,14 +183,15 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => 0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             FixedPartSize
             + Origin.Size
             + NowVarStr.LengthOf(Title)
             + NowVarStr.LengthOf(Text)
             + NowVarStr.LengthOf(Url)
             + NowVarU32.LengthOf((uint)Files.Count)
-            + (uint)Files.Count * 4;
+            + (uint)Files.Count * 4
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -234,7 +235,7 @@ namespace Devolutions.NowProto.Browser
         }
 
         ushort INowSerialize.Flags => 0;
-        uint INowSerialize.BodySize => 5 + _status.Size;
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(5 + _status.Size));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -296,7 +297,7 @@ namespace Devolutions.NowProto.Browser
         }
 
         ushort INowSerialize.Flags => 0;
-        uint INowSerialize.BodySize => 1 + NowVarStr.LengthOf(Url);
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(1 + NowVarStr.LengthOf(Url)));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {

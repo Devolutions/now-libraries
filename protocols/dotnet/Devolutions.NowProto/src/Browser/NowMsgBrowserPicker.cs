@@ -66,7 +66,7 @@ namespace Devolutions.NowProto.Browser
 
     public sealed record NowBrowserFileFilter(string Description, string Accept)
     {
-        internal uint Size => NowVarStr.LengthOf(Description) + NowVarStr.LengthOf(Accept);
+        internal uint Size => NowBrowserWire.CheckedSize(() => checked(NowVarStr.LengthOf(Description) + NowVarStr.LengthOf(Accept)));
 
         internal void Serialize(NowWriteCursor cursor)
         {
@@ -90,12 +90,13 @@ namespace Devolutions.NowProto.Browser
         string Title = ""
     )
     {
-        internal uint Size =>
+        internal uint Size => NowBrowserWire.CheckedSize(() => checked(
             2
             + NowVarU32.LengthOf((uint)Accept.Count)
-            + Accept.Aggregate(0u, (size, filter) => size + filter.Size)
+            + Accept.Aggregate(0u, (size, filter) => checked(size + NowBrowserWire.RecordSize(filter.Size)))
             + NowVarStr.LengthOf(SuggestedName)
-            + NowVarStr.LengthOf(Title);
+            + NowVarStr.LengthOf(Title)
+        ));
 
         internal void Serialize(NowWriteCursor cursor)
         {
@@ -105,7 +106,7 @@ namespace Devolutions.NowProto.Browser
             cursor.WriteVarU32((uint)Accept.Count);
             foreach (var filter in Accept)
             {
-                filter.Serialize(cursor);
+                cursor.WriteRecord(filter.Size, filter.Serialize);
             }
 
             cursor.WriteBrowserStr(SuggestedName);
@@ -121,7 +122,7 @@ namespace Devolutions.NowProto.Browser
             var accept = new List<NowBrowserFileFilter>();
             for (var i = 0; i < count; i++)
             {
-                accept.Add(NowBrowserFileFilter.Deserialize(cursor));
+                accept.Add(cursor.ReadRecord(NowBrowserFileFilter.Deserialize));
             }
 
             var suggestedName = cursor.ReadBrowserStr();
@@ -154,8 +155,9 @@ namespace Devolutions.NowProto.Browser
         IReadOnlyList<string> Addresses
     )
     {
-        private static uint ListSize(IReadOnlyList<string> values) =>
-            NowVarU32.LengthOf((uint)values.Count) + values.Aggregate(0u, (size, value) => size + NowVarStr.LengthOf(value));
+        private static uint ListSize(IReadOnlyList<string> values) => NowBrowserWire.CheckedSize(() => checked(
+            NowVarU32.LengthOf((uint)values.Count) + values.Aggregate(0u, (size, value) => checked(size + NowVarStr.LengthOf(value)))
+        ));
 
         private static void WriteList(NowWriteCursor cursor, IReadOnlyList<string> values)
         {
@@ -178,7 +180,7 @@ namespace Devolutions.NowProto.Browser
             return values;
         }
 
-        internal uint Size => ListSize(Names) + ListSize(Emails) + ListSize(Telephones) + ListSize(Addresses);
+        internal uint Size => NowBrowserWire.CheckedSize(() => checked(ListSize(Names) + ListSize(Emails) + ListSize(Telephones) + ListSize(Addresses)));
 
         internal void Serialize(NowWriteCursor cursor)
         {
@@ -231,6 +233,15 @@ namespace Devolutions.NowProto.Browser
     {
         private const uint FixedPartSize = 26;
 
+        public static bool IsValidName(string name)
+        {
+            return name != "."
+                && name != ".."
+                && !name.Contains('/')
+                && !name.Contains('\\')
+                && !name.Contains(':');
+        }
+
         public static bool IsValidRelativePath(string path)
         {
             if (path.Length == 0)
@@ -238,7 +249,7 @@ namespace Devolutions.NowProto.Browser
                 return true;
             }
 
-            if (path.Contains('\\'))
+            if (path.Contains('\\') || path.Contains(':'))
             {
                 return false;
             }
@@ -254,15 +265,21 @@ namespace Devolutions.NowProto.Browser
             return true;
         }
 
-        internal uint EncodedSize =>
+        internal uint EncodedSize => NowBrowserWire.CheckedSize(() => checked(
             FixedPartSize
             + NowVarStr.LengthOf(Name)
             + NowVarStr.LengthOf(RelativePath)
             + NowVarStr.LengthOf(MediaType)
-            + NowVarStr.LengthOf(DrivePath);
+            + NowVarStr.LengthOf(DrivePath)
+        ));
 
         internal void Serialize(NowWriteCursor cursor)
         {
+            if (!IsValidName(Name))
+            {
+                throw new NowEncodeException(NowEncodeException.ErrorKind.InvalidFileName);
+            }
+
             if (!IsValidRelativePath(RelativePath))
             {
                 throw new NowEncodeException(NowEncodeException.ErrorKind.InvalidRelativePath);
@@ -291,6 +308,11 @@ namespace Devolutions.NowProto.Browser
             var streamId = cursor.ReadUInt32Le();
             var driveDeviceId = cursor.ReadUInt32Le();
             var name = cursor.ReadBrowserStr();
+            if (!IsValidName(name))
+            {
+                throw new NowDecodeException(NowDecodeException.ErrorKind.InvalidFileName);
+            }
+
             var relativePath = cursor.ReadBrowserStr();
             if (!IsValidRelativePath(relativePath))
             {
@@ -330,8 +352,9 @@ namespace Devolutions.NowProto.Browser
         {
             public override NowBrowserPickerKind Kind => NowBrowserPickerKind.Color;
 
-            internal override uint Size =>
-                4 + NowVarU32.LengthOf((uint)Suggested.Count) + (uint)Suggested.Count * 4;
+            internal override uint Size => NowBrowserWire.CheckedSize(() => checked(
+                4 + NowVarU32.LengthOf((uint)Suggested.Count) + (uint)Suggested.Count * 4
+            ));
 
             internal override void Serialize(NowWriteCursor cursor)
             {
@@ -356,12 +379,13 @@ namespace Devolutions.NowProto.Browser
         {
             public override NowBrowserPickerKind Kind => NowBrowserPickerKind.DateTime;
 
-            internal override uint Size =>
+            internal override uint Size => NowBrowserWire.CheckedSize(() => checked(
                 1
                 + NowVarStr.LengthOf(Value)
                 + NowVarStr.LengthOf(Min)
                 + NowVarStr.LengthOf(Max)
-                + NowVarStr.LengthOf(Step);
+                + NowVarStr.LengthOf(Step)
+            ));
 
             internal override void Serialize(NowWriteCursor cursor)
             {
@@ -521,8 +545,9 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => 0;
 
-        uint INowSerialize.BodySize =>
-            FixedPartSize + Origin.Size + NowBrowserWire.PayloadSize(Payload.Size);
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
+            FixedPartSize + Origin.Size + NowBrowserWire.PayloadSize(Payload.Size)
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -576,14 +601,16 @@ namespace Devolutions.NowProto.Browser
         {
             internal override byte[] Encode()
             {
-                var size = NowVarU32.LengthOf((uint)Entries.Count)
-                    + Entries.Aggregate(0u, (acc, file) => acc + file.EncodedSize);
+                var size = NowBrowserWire.CheckedSize(() => checked(
+                    NowVarU32.LengthOf((uint)Entries.Count)
+                    + Entries.Aggregate(0u, (acc, file) => checked(acc + NowBrowserWire.RecordSize(file.EncodedSize)))
+                ));
                 var buffer = new byte[size];
                 var cursor = new NowWriteCursor(buffer);
                 cursor.WriteVarU32((uint)Entries.Count);
                 foreach (var entry in Entries)
                 {
-                    entry.Serialize(cursor);
+                    cursor.WriteRecord(entry.EncodedSize, entry.Serialize);
                 }
 
                 return buffer;
@@ -594,14 +621,16 @@ namespace Devolutions.NowProto.Browser
         {
             internal override byte[] Encode()
             {
-                var size = NowVarU32.LengthOf((uint)Entries.Count)
-                    + Entries.Aggregate(0u, (acc, contact) => acc + contact.Size);
+                var size = NowBrowserWire.CheckedSize(() => checked(
+                    NowVarU32.LengthOf((uint)Entries.Count)
+                    + Entries.Aggregate(0u, (acc, contact) => checked(acc + NowBrowserWire.RecordSize(contact.Size)))
+                ));
                 var buffer = new byte[size];
                 var cursor = new NowWriteCursor(buffer);
                 cursor.WriteVarU32((uint)Entries.Count);
                 foreach (var entry in Entries)
                 {
-                    entry.Serialize(cursor);
+                    cursor.WriteRecord(entry.Size, entry.Serialize);
                 }
 
                 return buffer;
@@ -643,7 +672,7 @@ namespace Devolutions.NowProto.Browser
             var entries = new List<NowBrowserPickedFile>();
             for (var i = 0; i < count; i++)
             {
-                entries.Add(NowBrowserPickedFile.Deserialize(cursor));
+                entries.Add(cursor.ReadRecord(NowBrowserPickedFile.Deserialize));
             }
 
             return new Files(entries);
@@ -655,7 +684,7 @@ namespace Devolutions.NowProto.Browser
             var entries = new List<NowBrowserContact>();
             for (var i = 0; i < count; i++)
             {
-                entries.Add(NowBrowserContact.Deserialize(cursor));
+                entries.Add(cursor.ReadRecord(NowBrowserContact.Deserialize));
             }
 
             return new Contacts(entries);
@@ -687,8 +716,9 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => 0;
 
-        uint INowSerialize.BodySize =>
-            4 + _status.Size + 1 + NowBrowserWire.PayloadSize((uint)_payload.Length);
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
+            4 + _status.Size + 1 + NowBrowserWire.PayloadSize((uint)_payload.Length)
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -723,11 +753,12 @@ namespace Devolutions.NowProto.Browser
 
         public uint PickerId { get; }
         public NowBrowserDecision Decision { get; }
+        public bool IsSuccess => _status.IsSuccess;
 
         public void ThrowIfError() => _status.ThrowIfError();
 
         public NowBrowserPickerAnswer Answer(NowBrowserPickerKind kind) =>
-            NowBrowserPickerAnswer.Decode(kind, Decision, _payload);
+            !_status.IsSuccess ? new NowBrowserPickerAnswer.Empty() : NowBrowserPickerAnswer.Decode(kind, Decision, _payload);
 
         private readonly NowStatus _status;
         private readonly byte[] _payload;
@@ -788,7 +819,7 @@ namespace Devolutions.NowProto.Browser
             var files = new List<NowBrowserPickedFile>();
             for (var i = 0; i < count; i++)
             {
-                files.Add(NowBrowserPickedFile.Deserialize(cursor));
+                files.Add(cursor.ReadRecord(NowBrowserPickedFile.Deserialize));
             }
 
             return new NowMsgBrowserPickerFiles(pickerId, files);
@@ -796,10 +827,11 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => 0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             4
             + NowVarU32.LengthOf((uint)Files.Count)
-            + Files.Aggregate(0u, (size, file) => size + file.EncodedSize);
+            + Files.Aggregate(0u, (size, file) => checked(size + NowBrowserWire.RecordSize(file.EncodedSize)))
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -808,7 +840,7 @@ namespace Devolutions.NowProto.Browser
             cursor.WriteVarU32((uint)Files.Count);
             foreach (var file in Files)
             {
-                file.Serialize(cursor);
+                cursor.WriteRecord(file.EncodedSize, file.Serialize);
             }
         }
     }

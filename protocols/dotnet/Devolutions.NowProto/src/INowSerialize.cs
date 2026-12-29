@@ -1,4 +1,6 @@
-﻿namespace Devolutions.NowProto
+﻿using Devolutions.NowProto.Exceptions;
+
+namespace Devolutions.NowProto
 {
     /// <summary>
     /// Serializable NowProto message.
@@ -22,7 +24,20 @@
         /// <summary>
         /// Serialized message size (with header).
         /// </summary>
-        sealed uint Size => NowHeader.FixedPartSize + BodySize;
+        sealed uint Size
+        {
+            get
+            {
+                try
+                {
+                    return checked(NowHeader.FixedPartSize + BodySize);
+                }
+                catch (OverflowException)
+                {
+                    throw new NowEncodeException(NowEncodeException.ErrorKind.MessageTooLarge);
+                }
+            }
+        }
 
         /// <summary>
         /// Serialize complete message to the cursor.

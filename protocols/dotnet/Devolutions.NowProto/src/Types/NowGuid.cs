@@ -1,4 +1,4 @@
-using Devolutions.NowProto.Types;
+using Devolutions.NowProto.Exceptions;
 
 namespace Devolutions.NowProto.Types
 {
@@ -20,7 +20,12 @@ namespace Devolutions.NowProto.Types
         public static Guid ReadGuid(this NowReadCursor cursor)
         {
             var guidStr = cursor.ReadVarStr();
-            return Guid.Parse(guidStr);
+            if (!Guid.TryParse(guidStr, out var guid))
+            {
+                throw new NowDecodeException(NowDecodeException.ErrorKind.InvalidGuid);
+            }
+
+            return guid;
         }
 
         public static void WriteGuid(this NowWriteCursor cursor, Guid guid)

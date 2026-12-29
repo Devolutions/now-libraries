@@ -34,6 +34,8 @@ impl NowBrowserTransferMsgKind {
     pub const CLOSE: u8 = 0x08;
     pub const IMAGE_PUT: u8 = 0x09;
     pub const IMAGE_DELETE: u8 = 0x0A;
+    pub const COMMIT_REQ: u8 = 0x0B;
+    pub const COMMIT_RSP: u8 = 0x0C;
 }
 
 bitflags! {
@@ -264,12 +266,15 @@ impl NowBrowserTransferReadRspMsg {
         ensure_size!(ctx: "NOW_BROWSER_TRANSFER_READ_RSP_MSG", in: src, size: 4);
         let request_id = src.read_u32();
         let status = NowStatus::decode(src)?.into_owned();
-        let data = read_payload(src)?.to_vec();
+        let data = read_payload(src)?;
+        if data.len() > MAX_TRANSFER_CHUNK_SIZE as usize {
+            return Err(invalid_field_err!("data", "exceeds 64 KiB transfer chunk limit"));
+        }
         Ok(Self {
             eof: flags & Self::EOF != 0,
             request_id,
             status,
-            data,
+            data: data.to_vec(),
         })
     }
 }
@@ -294,6 +299,9 @@ impl Body for NowBrowserTransferReadRspMsg {
     }
 
     fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        if self.data.len() > MAX_TRANSFER_CHUNK_SIZE as usize {
+            return Err(invalid_field_err!("data", "exceeds 64 KiB transfer chunk limit"));
+        }
         ensure_size!(ctx: Self::NAME, in: dst, size: 4);
         dst.write_u32(self.request_id);
         self.status.encode(dst)?;
@@ -671,17 +679,23 @@ impl NowBrowserImagePutMsg {
         let image_id = src.read_u32();
         let width = src.read_u16();
         let height = src.read_u16();
-        if width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION {
-            return Err(invalid_field_err!("width/height", "image dimension exceeds 1024"));
+        if width == 0 || height == 0 || width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION {
+            return Err(invalid_field_err!("width/height", "image dimension must be 1..=1024"));
         }
         let scale = src.read_u32();
-        let data = read_payload(src)?.to_vec();
+        if scale == 0 {
+            return Err(invalid_field_err!("scale", "image scale must be non-zero"));
+        }
+        let data = read_payload(src)?;
+        if data.is_empty() {
+            return Err(invalid_field_err!("data", "image data must not be empty"));
+        }
         Ok(Self {
             image_id,
             width,
             height,
             scale,
-            data,
+            data: data.to_vec(),
         })
     }
 }
@@ -696,8 +710,15 @@ impl Body for NowBrowserImagePutMsg {
     }
 
     fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
-        if self.width > MAX_IMAGE_DIMENSION || self.height > MAX_IMAGE_DIMENSION {
-            return Err(invalid_field_err!("width/height", "image dimension exceeds 1024"));
+        if self.width == 0 || self.height == 0 || self.width > MAX_IMAGE_DIMENSION || self.height > MAX_IMAGE_DIMENSION
+        {
+            return Err(invalid_field_err!("width/height", "image dimension must be 1..=1024"));
+        }
+        if self.scale == 0 {
+            return Err(invalid_field_err!("scale", "image scale must be non-zero"));
+        }
+        if self.data.is_empty() {
+            return Err(invalid_field_err!("data", "image data must not be empty"));
         }
         ensure_size!(ctx: Self::NAME, in: dst, size: Self::FIXED_PART_SIZE);
         dst.write_u32(self.image_id);
@@ -747,3 +768,102 @@ impl Body for NowBrowserImageDeleteMsg {
 }
 
 impl_encode_via_body!(NowBrowserImageDeleteMsg);
+
+/// Asks the owner of a writable transfer stream to flush and commit the written data, reporting
+/// any commit error (such as disk full or a locked target file) in [`NowBrowserTransferCommitRspMsg`].
+///
+/// NOW-BROWSER: NOW_BROWSER_TRANSFER_COMMIT_REQ_MSG
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NowBrowserTransferCommitReqMsg {
+    pub stream_id: u32,
+}
+
+impl NowBrowserTransferCommitReqMsg {
+    pub fn new(stream_id: u32) -> Self {
+        Self { stream_id }
+    }
+
+    pub(crate) fn decode_body(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_TRANSFER_COMMIT_REQ_MSG", in: src, size: 4);
+        Ok(Self {
+            stream_id: src.read_u32(),
+        })
+    }
+}
+
+impl Body for NowBrowserTransferCommitReqMsg {
+    const NAME: &'static str = "NOW_BROWSER_TRANSFER_COMMIT_REQ_MSG";
+    const CLASS: NowMessageClass = NowBrowserMessageClass::TRANSFER;
+    const KIND: u8 = NowBrowserTransferMsgKind::COMMIT_REQ;
+
+    fn body_size(&self) -> usize {
+        4
+    }
+
+    fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: Self::NAME, in: dst, size: 4);
+        dst.write_u32(self.stream_id);
+        Ok(())
+    }
+}
+
+impl_encode_via_body!(NowBrowserTransferCommitReqMsg);
+
+/// Reports the outcome of committing a writable transfer stream.
+///
+/// NOW-BROWSER: NOW_BROWSER_TRANSFER_COMMIT_RSP_MSG
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowBrowserTransferCommitRspMsg {
+    stream_id: u32,
+    status: NowStatus<'static>,
+}
+
+impl NowBrowserTransferCommitRspMsg {
+    pub fn new(stream_id: u32) -> Self {
+        Self {
+            stream_id,
+            status: NowStatus::new_success(),
+        }
+    }
+
+    pub fn from_error(stream_id: u32, error: impl Into<NowStatusError>) -> Self {
+        Self {
+            stream_id,
+            status: NowStatus::new_error(error),
+        }
+    }
+
+    pub fn stream_id(&self) -> u32 {
+        self.stream_id
+    }
+
+    pub fn to_result(&self) -> Result<(), NowStatusError> {
+        self.status.to_result()
+    }
+
+    pub(crate) fn decode_body(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_TRANSFER_COMMIT_RSP_MSG", in: src, size: 4);
+        Ok(Self {
+            stream_id: src.read_u32(),
+            status: NowStatus::decode(src)?.into_owned(),
+        })
+    }
+}
+
+impl Body for NowBrowserTransferCommitRspMsg {
+    const NAME: &'static str = "NOW_BROWSER_TRANSFER_COMMIT_RSP_MSG";
+    const CLASS: NowMessageClass = NowBrowserMessageClass::TRANSFER;
+    const KIND: u8 = NowBrowserTransferMsgKind::COMMIT_RSP;
+
+    fn body_size(&self) -> usize {
+        4usize.saturating_add(self.status.size())
+    }
+
+    fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: Self::NAME, in: dst, size: 4);
+        dst.write_u32(self.stream_id);
+        self.status.encode(dst)
+    }
+}
+
+impl_encode_via_body!(NowBrowserTransferCommitRspMsg);

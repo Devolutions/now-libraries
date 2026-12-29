@@ -152,6 +152,25 @@ namespace Devolutions.NowProto.Browser
         /// </summary>
         public string SecuritySummary { get; init; } = "";
 
+        /// <summary>
+        /// The fields of this state that differ from <paramref name="previous"/>, the last state sent
+        /// for the same tab.
+        /// </summary>
+        public NowBrowserTabChanged ChangesSince(NowMsgBrowserTabState previous)
+        {
+            var changed = NowBrowserTabChanged.None;
+            if (State != previous.State) changed |= NowBrowserTabChanged.State;
+            if (Index != previous.Index) changed |= NowBrowserTabChanged.Index;
+            if (LoadProgress != previous.LoadProgress) changed |= NowBrowserTabChanged.LoadProgress;
+            if (ZoomPercent != previous.ZoomPercent) changed |= NowBrowserTabChanged.Zoom;
+            if (Security != previous.Security || SecuritySummary != previous.SecuritySummary) changed |= NowBrowserTabChanged.Security;
+            if (Favicon != previous.Favicon) changed |= NowBrowserTabChanged.Favicon;
+            if (Title != previous.Title) changed |= NowBrowserTabChanged.Title;
+            if (Url != previous.Url || Origin != previous.Origin) changed |= NowBrowserTabChanged.Url;
+            if (Context.DocumentId != previous.Context.DocumentId) changed |= NowBrowserTabChanged.Document;
+            return changed;
+        }
+
         // -- INowMessage --
 
         public static byte TypeMessageClass => NowBrowserMessageClass.Tab;
@@ -199,11 +218,13 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => 0;
 
-        uint INowSerialize.BodySize => FixedPartSize
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
+            FixedPartSize
             + NowVarStr.LengthOf(Title)
             + NowVarStr.LengthOf(Url)
             + Origin.Size
-            + NowVarStr.LengthOf(SecuritySummary);
+            + NowVarStr.LengthOf(SecuritySummary)
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -292,6 +313,18 @@ namespace Devolutions.NowProto.Browser
         /// </summary>
         public const uint FindNext = 0x4;
 
+        /// <summary>
+        /// Edit command values for <see cref="NowBrowserTabCommand.Edit"/>.
+        /// </summary>
+        public const uint EditUndo = 1;
+        public const uint EditRedo = 2;
+        public const uint EditCut = 3;
+        public const uint EditCopy = 4;
+        public const uint EditPaste = 5;
+        public const uint EditPastePlainText = 6;
+        public const uint EditSelectAll = 7;
+        public const uint EditDelete = 8;
+
         public uint Value { get; init; }
         public string Text { get; init; } = "";
 
@@ -318,7 +351,7 @@ namespace Devolutions.NowProto.Browser
         // -- INowSerialize --
 
         ushort INowSerialize.Flags => 0;
-        uint INowSerialize.BodySize => FixedPartSize + NowVarStr.LengthOf(Text);
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(FixedPartSize + NowVarStr.LengthOf(Text)));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -394,7 +427,7 @@ namespace Devolutions.NowProto.Browser
         // -- INowSerialize --
 
         ushort INowSerialize.Flags => 0;
-        uint INowSerialize.BodySize => FixedPartSize + Origin.Size;
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(FixedPartSize + Origin.Size));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -463,7 +496,7 @@ namespace Devolutions.NowProto.Browser
         // -- INowSerialize --
 
         ushort INowSerialize.Flags => (ushort)Flags;
-        uint INowSerialize.BodySize => NowBrowserContext.Size + Origin.Size;
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(NowBrowserContext.Size + Origin.Size));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -502,7 +535,7 @@ namespace Devolutions.NowProto.Browser
         // -- INowSerialize --
 
         ushort INowSerialize.Flags => 0;
-        uint INowSerialize.BodySize => FixedPartSize + NowVarStr.LengthOf(Text);
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(FixedPartSize + NowVarStr.LengthOf(Text)));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -620,7 +653,7 @@ namespace Devolutions.NowProto.Browser
     /// </summary>
     public sealed record NowBrowserHistoryEntry(uint Icon, string Title, string Url)
     {
-        internal uint Size => 4 + NowVarStr.LengthOf(Title) + NowVarStr.LengthOf(Url);
+        internal uint Size => NowBrowserWire.CheckedSize(() => checked(4 + NowVarStr.LengthOf(Title) + NowVarStr.LengthOf(Url)));
 
         internal void Serialize(NowWriteCursor cursor)
         {
@@ -673,7 +706,7 @@ namespace Devolutions.NowProto.Browser
             var entries = new List<NowBrowserHistoryEntry>();
             for (var i = 0; i < count; i++)
             {
-                entries.Add(NowBrowserHistoryEntry.Deserialize(cursor));
+                entries.Add(cursor.ReadRecord(NowBrowserHistoryEntry.Deserialize));
             }
 
             if (!status.IsSuccess)
@@ -681,7 +714,7 @@ namespace Devolutions.NowProto.Browser
                 return new NowMsgBrowserTabHistoryRsp(requestId, status, 0, []);
             }
 
-            if (currentIndex >= entries.Count)
+            if (entries.Count > 0 && currentIndex >= entries.Count)
             {
                 throw new NowDecodeException(NowDecodeException.ErrorKind.InvalidHistoryIndex);
             }
@@ -693,11 +726,12 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => 0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             8
             + _status.Size
             + NowVarU32.LengthOf((uint)Entries.Count)
-            + Entries.Aggregate(0u, (size, entry) => size + entry.Size);
+            + Entries.Aggregate(0u, (size, entry) => checked(size + NowBrowserWire.RecordSize(entry.Size)))
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -709,7 +743,7 @@ namespace Devolutions.NowProto.Browser
             cursor.WriteVarU32((uint)Entries.Count);
             foreach (var entry in Entries)
             {
-                entry.Serialize(cursor);
+                cursor.WriteRecord(entry.Size, entry.Serialize);
             }
         }
 
@@ -732,12 +766,15 @@ namespace Devolutions.NowProto.Browser
         /// A successful answer.
         /// </summary>
         /// <exception cref="ArgumentOutOfRangeException">
-        /// When <paramref name="currentIndex"/> names none of <paramref name="entries"/>.
+        /// When <paramref name="entries"/> is non-empty and <paramref name="currentIndex"/> names none of <paramref name="entries"/>.
         /// </exception>
         public NowMsgBrowserTabHistoryRsp(uint requestId, uint currentIndex, IReadOnlyList<NowBrowserHistoryEntry> entries)
             : this(requestId, NowStatus.Success(), currentIndex, entries)
         {
-            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(currentIndex, (uint)entries.Count);
+            if (entries.Count > 0)
+            {
+                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(currentIndex, (uint)entries.Count);
+            }
         }
 
         /// <summary>
@@ -812,7 +849,7 @@ namespace Devolutions.NowProto.Browser
         // -- INowSerialize --
 
         ushort INowSerialize.Flags => 0;
-        uint INowSerialize.BodySize => FixedPartSize + NowVarStr.LengthOf(Text);
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(FixedPartSize + NowVarStr.LengthOf(Text)));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -856,11 +893,12 @@ namespace Devolutions.NowProto.Browser
         string NavigateText
     )
     {
-        internal uint Size =>
+        internal uint Size => NowBrowserWire.CheckedSize(() => checked(
             FixedPartSize
             + NowVarStr.LengthOf(Contents)
             + NowVarStr.LengthOf(Description)
-            + NowVarStr.LengthOf(NavigateText);
+            + NowVarStr.LengthOf(NavigateText)
+        ));
 
         internal void Serialize(NowWriteCursor cursor)
         {
@@ -924,7 +962,7 @@ namespace Devolutions.NowProto.Browser
             var suggestions = new List<NowBrowserOmniboxSuggestion>();
             for (var i = 0; i < count; i++)
             {
-                suggestions.Add(NowBrowserOmniboxSuggestion.Deserialize(cursor));
+                suggestions.Add(cursor.ReadRecord(NowBrowserOmniboxSuggestion.Deserialize));
             }
 
             return new NowMsgBrowserOmniboxResult(requestId, inlineCompletion, suggestions)
@@ -937,11 +975,12 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => IsFinal ? FinalFlag : (ushort)0;
 
-        uint INowSerialize.BodySize =>
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
             4
             + NowVarStr.LengthOf(InlineCompletion)
             + NowVarU32.LengthOf((uint)Suggestions.Count)
-            + Suggestions.Aggregate(0u, (size, suggestion) => size + suggestion.Size);
+            + Suggestions.Aggregate(0u, (size, suggestion) => checked(size + NowBrowserWire.RecordSize(suggestion.Size)))
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
@@ -951,7 +990,7 @@ namespace Devolutions.NowProto.Browser
             cursor.WriteVarU32((uint)Suggestions.Count);
             foreach (var suggestion in Suggestions)
             {
-                suggestion.Serialize(cursor);
+                cursor.WriteRecord(suggestion.Size, suggestion.Serialize);
             }
         }
 
