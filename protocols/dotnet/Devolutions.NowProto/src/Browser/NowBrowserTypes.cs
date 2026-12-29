@@ -234,6 +234,35 @@ namespace Devolutions.NowProto.Browser
         /// </summary>
         TabModal = 0x0004,
         Embedded = 0x0008,
+
+        /// <summary>
+        /// For LeavePage (0x0005), the navigation reloads the page rather than leaving it.
+        /// </summary>
+        Reload = 0x0010,
+    }
+
+    /// <summary>
+    /// Flags of an HTTP sign-in prompt payload.
+    /// </summary>
+    [Flags]
+    public enum NowBrowserHttpAuthFlags : byte
+    {
+        None = 0,
+        Proxy = 0x01,
+        Failed = 0x02,
+        Insecure = 0x04,
+    }
+
+    /// <summary>
+    /// Kind of confirmation prompt (0x0007).
+    /// </summary>
+    public enum NowBrowserConfirmationKind : ushort
+    {
+        FolderUpload = 0x0001,
+        DangerousSave = 0x0002,
+        BlockedLocation = 0x0003,
+        FormResubmission = 0x0004,
+        FileEditing = 0x0005,
     }
 
     /// <summary>

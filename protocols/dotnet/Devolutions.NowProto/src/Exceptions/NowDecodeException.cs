@@ -30,6 +30,13 @@ namespace Devolutions.NowProto.Exceptions
             InvalidStringTerminator,
             StringContainsNull,
             InvalidHistoryIndex,
+            TransferChunkTooLarge,
+            ImageDimensionTooLarge,
+            SensorFrequencyTooHigh,
+            NonFiniteFloat,
+            InvalidSitePermissionSetting,
+            InvalidSitePermissionOrigin,
+            InvalidRelativePath,
         }
 
         private static string KindToMessage(ErrorKind kind)
@@ -51,6 +58,13 @@ namespace Devolutions.NowProto.Exceptions
                 ErrorKind.InvalidStringTerminator => "The string terminator is not 0x00.",
                 ErrorKind.StringContainsNull => "The string contains U+0000.",
                 ErrorKind.InvalidHistoryIndex => "The current history index names no entry.",
+                ErrorKind.TransferChunkTooLarge => "The transfer chunk exceeds the 64 KiB limit.",
+                ErrorKind.ImageDimensionTooLarge => "The image dimension exceeds 1024 pixels.",
+                ErrorKind.SensorFrequencyTooHigh => "The sensor frequency exceeds 60 Hz.",
+                ErrorKind.NonFiniteFloat => "NOW_BROWSER_F64 must be finite.",
+                ErrorKind.InvalidSitePermissionSetting => "Unknown site permission setting.",
+                ErrorKind.InvalidSitePermissionOrigin => "Site permission origin must identify a site.",
+                ErrorKind.InvalidRelativePath => "Picked file relative path is invalid.",
                 _ => throw new UnreachableException("Should not be constructed with invalid kind."),
             };
         }

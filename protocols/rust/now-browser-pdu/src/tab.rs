@@ -337,6 +337,16 @@ impl NowBrowserTabCommandMsg {
     /// Find flag: move to the next match of the same text rather than start a new search.
     pub const FIND_NEXT: u32 = 0x4;
 
+    /// Edit command values for [`NowBrowserTabCommand::EDIT`].
+    pub const EDIT_UNDO: u32 = 1;
+    pub const EDIT_REDO: u32 = 2;
+    pub const EDIT_CUT: u32 = 3;
+    pub const EDIT_COPY: u32 = 4;
+    pub const EDIT_PASTE: u32 = 5;
+    pub const EDIT_PASTE_PLAIN_TEXT: u32 = 6;
+    pub const EDIT_SELECT_ALL: u32 = 7;
+    pub const EDIT_DELETE: u32 = 8;
+
     pub fn new(tab_id: u32, command: NowBrowserTabCommand) -> Self {
         Self {
             tab_id,

@@ -3,7 +3,7 @@
 TOC is generated in [Obsidian](obsidian.md) via
 [TOC plugin](https://github.com/hipstersmoothie/obsidian-plugin-toc)
 -->
-# NOW-BROWSER 1.0
+# NOW-BROWSER 1.1
 - [Overview](#overview)
 	- [Purpose](#purpose)
 	- [Roles](#roles)
@@ -373,7 +373,7 @@ packet-beta
 |------|---------|
 | NOW_BROWSER_CAPSET_SET_HEARTBEAT<br>0x0001 | `heartbeatInterval` holds a value, with NOW_CHANNEL_SET_HEARTBEAT's meaning. |
 
-**versionMajor (2 bytes)**, **versionMinor (2 bytes)**: The protocol version, 1.0 for this
+**versionMajor (2 bytes)**, **versionMinor (2 bytes)**: The protocol version, 1.1 for this
 specification. A minor version adds messages, flags or capabilities that an older peer never
 receives, because they are negotiated.
 
@@ -959,6 +959,7 @@ packet-beta
 | NOW_BROWSER_PROMPT_QUIET<br>0x0002 | The server suggests an unobtrusive presentation, such as an icon in the address bar instead of a dialog, for origins that are often refused. |
 | NOW_BROWSER_PROMPT_TAB_MODAL<br>0x0004 | The page is blocked until the answer. The client keeps the prompt visible whenever the tab is. |
 | NOW_BROWSER_PROMPT_EMBEDDED<br>0x0008 | The request comes from an embedded frame; `embedderOrigin` is set. |
+| NOW_BROWSER_PROMPT_RELOAD<br>0x0010 | For Leave page (`0x0005`), the navigation reloads the page rather than leaving it. |
 
 **requestId (4 bytes)**: A NOW_BROWSER_ID for this prompt.
 
@@ -3066,5 +3067,7 @@ in CEF's handlers:
 to the client must intercept them before they render, rather than translate their pixels.
 
 # Version History
+- 1.1
+    - Added `NOW_BROWSER_PROMPT_RELOAD` (`0x0010`) on `NOW_BROWSER_PROMPT_REQ_MSG` so leave-page prompts distinguish reloads without parsing localized title text.
 - 1.0
     - Initial protocol version.

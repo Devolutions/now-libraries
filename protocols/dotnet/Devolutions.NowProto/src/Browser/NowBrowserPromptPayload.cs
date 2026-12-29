@@ -108,6 +108,67 @@ namespace Devolutions.NowProto.Browser
         }
 
         /// <summary>
+        /// A device or capture source chooser prompt.
+        /// </summary>
+        public sealed record Chooser(NowBrowserChooserKind ChooserKind, NowBrowserChooserFlags Flags, string Message)
+            : NowBrowserPromptPayload
+        {
+            public override NowBrowserPromptKind Kind => NowBrowserPromptKind.Chooser;
+
+            internal override uint Size => 2 + NowVarStr.LengthOf(Message);
+
+            internal override void Serialize(NowWriteCursor cursor)
+            {
+                cursor.EnsureEnoughBytes(2);
+                cursor.WriteByte((byte)ChooserKind);
+                cursor.WriteByte((byte)Flags);
+                cursor.WriteBrowserStr(Message);
+            }
+        }
+
+        /// <summary>
+        /// A federated sign-in (FedCM) account chooser prompt.
+        /// </summary>
+        public sealed record Identity(NowBrowserOrigin Provider, IReadOnlyList<NowBrowserIdentityAccount> Accounts)
+            : NowBrowserPromptPayload
+        {
+            public override NowBrowserPromptKind Kind => NowBrowserPromptKind.Identity;
+
+            internal override uint Size =>
+                Provider.Size
+                + NowVarU32.LengthOf((uint)Accounts.Count)
+                + Accounts.Aggregate(0u, (size, account) => size + account.Size);
+
+            internal override void Serialize(NowWriteCursor cursor)
+            {
+                Provider.Serialize(cursor);
+                cursor.WriteVarU32((uint)Accounts.Count);
+                foreach (var account in Accounts)
+                {
+                    account.Serialize(cursor);
+                }
+            }
+        }
+
+        /// <summary>
+        /// A web app installation prompt.
+        /// </summary>
+        public sealed record AppInstall(string Name, string StartUrl, uint Icon) : NowBrowserPromptPayload
+        {
+            public override NowBrowserPromptKind Kind => NowBrowserPromptKind.AppInstall;
+
+            internal override uint Size => NowVarStr.LengthOf(Name) + NowVarStr.LengthOf(StartUrl) + 4;
+
+            internal override void Serialize(NowWriteCursor cursor)
+            {
+                cursor.WriteBrowserStr(Name);
+                cursor.WriteBrowserStr(StartUrl);
+                cursor.EnsureEnoughBytes(4);
+                cursor.WriteUint32Le(Icon);
+            }
+        }
+
+        /// <summary>
         /// A kind this library does not model, as its payload encodes it.
         /// </summary>
         public sealed record Other(NowBrowserPromptKind OtherKind, byte[] Payload) : NowBrowserPromptPayload
@@ -175,6 +236,34 @@ namespace Devolutions.NowProto.Browser
                         var subject = cursor.ReadBrowserStr();
                         var message = cursor.ReadBrowserStr();
                         return new Confirmation(confirmation, count, subject, message);
+                    }
+                case NowBrowserPromptKind.Chooser:
+                    {
+                        cursor.EnsureEnoughBytes(2);
+                        var chooserKind = (NowBrowserChooserKind)cursor.ReadByte();
+                        var flags = (NowBrowserChooserFlags)cursor.ReadByte();
+                        var message = cursor.ReadBrowserStr();
+                        return new Chooser(chooserKind, flags, message);
+                    }
+                case NowBrowserPromptKind.Identity:
+                    {
+                        var provider = NowBrowserOrigin.Deserialize(cursor);
+                        var count = cursor.ReadCount();
+                        var accounts = new List<NowBrowserIdentityAccount>();
+                        for (var i = 0; i < count; i++)
+                        {
+                            accounts.Add(NowBrowserIdentityAccount.Deserialize(cursor));
+                        }
+
+                        return new Identity(provider, accounts);
+                    }
+                case NowBrowserPromptKind.AppInstall:
+                    {
+                        var name = cursor.ReadBrowserStr();
+                        var startUrl = cursor.ReadBrowserStr();
+                        cursor.EnsureEnoughBytes(4);
+                        var icon = cursor.ReadUInt32Le();
+                        return new AppInstall(name, startUrl, icon);
                     }
                 default:
                     return new Other(kind, cursor.Remaining().ToArray());

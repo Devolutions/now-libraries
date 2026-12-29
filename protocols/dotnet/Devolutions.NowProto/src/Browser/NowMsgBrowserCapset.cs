@@ -176,6 +176,51 @@ namespace Devolutions.NowProto.Browser
             return WithCapability(NowBrowserMessageClass.Download, (uint)caps);
         }
 
+        public NowMsgBrowserCapset WithPopupCaps(NowBrowserPopupCaps caps)
+        {
+            return WithCapability(NowBrowserMessageClass.Popup, (uint)caps);
+        }
+
+        public NowMsgBrowserCapset WithTransferCaps(NowBrowserTransferCaps caps)
+        {
+            return WithCapability(NowBrowserMessageClass.Transfer, (uint)caps);
+        }
+
+        public NowMsgBrowserCapset WithHandoffCaps(NowBrowserHandoffCaps caps)
+        {
+            return WithCapability(NowBrowserMessageClass.Handoff, (uint)caps);
+        }
+
+        public NowMsgBrowserCapset WithEnvCaps(NowBrowserEnvCaps caps)
+        {
+            return WithCapability(NowBrowserMessageClass.Env, (uint)caps);
+        }
+
+        public NowMsgBrowserCapset WithPickerCaps(NowBrowserPickerCaps caps)
+        {
+            return WithCapability(NowBrowserMessageClass.Picker, (uint)caps);
+        }
+
+        public NowMsgBrowserCapset WithNotificationCaps(NowBrowserNotificationCaps caps)
+        {
+            return WithCapability(NowBrowserMessageClass.Notification, (uint)caps);
+        }
+
+        public NowMsgBrowserCapset WithMediaCaps(NowBrowserMediaCaps caps)
+        {
+            return WithCapability(NowBrowserMessageClass.Media, (uint)caps);
+        }
+
+        public NowMsgBrowserCapset WithTextCaps(NowBrowserTextCaps caps)
+        {
+            return WithCapability(NowBrowserMessageClass.Text, (uint)caps);
+        }
+
+        public NowMsgBrowserCapset WithCredCaps(NowBrowserCredCaps caps)
+        {
+            return WithCapability(NowBrowserMessageClass.Cred, (uint)caps);
+        }
+
         /// <summary>
         /// The flags announced for the class, 0 if none.
         /// </summary>
@@ -207,6 +252,60 @@ namespace Devolutions.NowProto.Browser
         /// </summary>
         public NowBrowserDownloadCaps DownloadCaps =>
             (NowBrowserDownloadCaps)(FlagsOf(NowBrowserMessageClass.Download) & KnownDownloadCaps);
+
+        /// <summary>
+        /// The popup class flags, with unknown ones dropped.
+        /// </summary>
+        public NowBrowserPopupCaps PopupCaps =>
+            (NowBrowserPopupCaps)(FlagsOf(NowBrowserMessageClass.Popup) & KnownPopupCaps);
+
+        /// <summary>
+        /// The transfer class flags, with unknown ones dropped.
+        /// </summary>
+        public NowBrowserTransferCaps TransferCaps =>
+            (NowBrowserTransferCaps)(FlagsOf(NowBrowserMessageClass.Transfer) & KnownTransferCaps);
+
+        /// <summary>
+        /// The handoff class flags, with unknown ones dropped.
+        /// </summary>
+        public NowBrowserHandoffCaps HandoffCaps =>
+            (NowBrowserHandoffCaps)(FlagsOf(NowBrowserMessageClass.Handoff) & KnownHandoffCaps);
+
+        /// <summary>
+        /// The environment class flags, with unknown ones dropped.
+        /// </summary>
+        public NowBrowserEnvCaps EnvCaps =>
+            (NowBrowserEnvCaps)(FlagsOf(NowBrowserMessageClass.Env) & KnownEnvCaps);
+
+        /// <summary>
+        /// The picker class flags, with unknown ones dropped.
+        /// </summary>
+        public NowBrowserPickerCaps PickerCaps =>
+            (NowBrowserPickerCaps)(FlagsOf(NowBrowserMessageClass.Picker) & KnownPickerCaps);
+
+        /// <summary>
+        /// The notification class flags, with unknown ones dropped.
+        /// </summary>
+        public NowBrowserNotificationCaps NotificationCaps =>
+            (NowBrowserNotificationCaps)(FlagsOf(NowBrowserMessageClass.Notification) & KnownNotificationCaps);
+
+        /// <summary>
+        /// The media class flags, with unknown ones dropped.
+        /// </summary>
+        public NowBrowserMediaCaps MediaCaps =>
+            (NowBrowserMediaCaps)(FlagsOf(NowBrowserMessageClass.Media) & KnownMediaCaps);
+
+        /// <summary>
+        /// The text input class flags, with unknown ones dropped.
+        /// </summary>
+        public NowBrowserTextCaps TextCaps =>
+            (NowBrowserTextCaps)(FlagsOf(NowBrowserMessageClass.Text) & KnownTextCaps);
+
+        /// <summary>
+        /// The credential class flags, with unknown ones dropped.
+        /// </summary>
+        public NowBrowserCredCaps CredCaps =>
+            (NowBrowserCredCaps)(FlagsOf(NowBrowserMessageClass.Cred) & KnownCredCaps);
 
         /// <summary>
         /// The server's reply to this capset from a client: the client's major version and the
@@ -346,6 +445,15 @@ namespace Devolutions.NowProto.Browser
         private const uint KnownPromptCaps = 0x0000_0FFF;
         private const uint KnownTabCaps = 0x0000_00FF;
         private const uint KnownDownloadCaps = 0x0000_0007;
+        private const uint KnownPopupCaps = 0x0000_001F;
+        private const uint KnownTransferCaps = 0x0000_000F;
+        private const uint KnownHandoffCaps = 0x0000_001F;
+        private const uint KnownEnvCaps = 0x0000_007F;
+        private const uint KnownPickerCaps = 0x0000_707F;
+        private const uint KnownNotificationCaps = 0x0000_0007;
+        private const uint KnownMediaCaps = 0x0000_0001;
+        private const uint KnownTextCaps = 0x0000_0007;
+        private const uint KnownCredCaps = 0x0000_003F;
     }
 
     /// <summary>

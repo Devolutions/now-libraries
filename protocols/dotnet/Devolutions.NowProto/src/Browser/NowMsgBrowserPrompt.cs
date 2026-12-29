@@ -272,4 +272,487 @@ namespace Devolutions.NowProto.Browser
 
         private const uint Size = 5;
     }
+
+    /// <summary>
+    /// Stored setting for a site permission.
+    /// </summary>
+    public enum NowBrowserSitePermissionSetting : byte
+    {
+        Ask = 0,
+        Allow = 1,
+        Block = 2,
+    }
+
+    /// <summary>
+    /// Flags of a <see cref="NowBrowserSitePermissionEntry"/>.
+    /// </summary>
+    [Flags]
+    public enum NowBrowserSitePermissionFlags : byte
+    {
+        None = 0,
+        Policy = 0x01,
+    }
+
+    /// <summary>
+    /// One stored permission entry returned by <see cref="NowMsgBrowserSitePermissionsRsp"/>.
+    /// </summary>
+    public sealed record NowBrowserSitePermissionEntry(
+        NowBrowserOrigin Origin,
+        NowBrowserPermission Permission,
+        NowBrowserSitePermissionSetting Setting,
+        NowBrowserSitePermissionFlags Flags,
+        string Label
+    )
+    {
+        internal const uint FixedPartSize = 4;
+
+        internal uint Size => FixedPartSize + Origin.Size + NowVarStr.LengthOf(Label);
+
+        internal void Serialize(NowWriteCursor cursor)
+        {
+            Origin.Serialize(cursor);
+            cursor.EnsureEnoughBytes(FixedPartSize);
+            cursor.WriteUint16Le((ushort)Permission);
+            cursor.WriteByte((byte)Setting);
+            cursor.WriteByte((byte)Flags);
+            cursor.WriteBrowserStr(Label);
+        }
+
+        internal static NowBrowserSitePermissionEntry Deserialize(NowReadCursor cursor)
+        {
+            var origin = NowBrowserOrigin.Deserialize(cursor);
+            cursor.EnsureEnoughBytes(FixedPartSize);
+            var permission = (NowBrowserPermission)cursor.ReadUInt16Le();
+            var rawSetting = cursor.ReadByte();
+            if (rawSetting > (byte)NowBrowserSitePermissionSetting.Block)
+            {
+                throw new NowDecodeException(NowDecodeException.ErrorKind.InvalidSitePermissionSetting);
+            }
+
+            var setting = (NowBrowserSitePermissionSetting)rawSetting;
+            var flags = (NowBrowserSitePermissionFlags)cursor.ReadByte();
+            var label = cursor.ReadBrowserStr();
+            return new NowBrowserSitePermissionEntry(origin, permission, setting, flags, label);
+        }
+    }
+
+    /// <summary>
+    /// Asks for stored permissions of one origin, or all origins when Origin is empty.
+    ///
+    /// NOW-BROWSER: NOW_BROWSER_SITE_PERMISSIONS_REQ_MSG
+    /// </summary>
+    public sealed record NowMsgBrowserSitePermissionsReq(uint RequestId, string Origin)
+        : INowSerialize, INowDeserialize<NowMsgBrowserSitePermissionsReq>
+    {
+        public static byte TypeMessageClass => NowBrowserMessageClass.Prompt;
+        public static byte TypeMessageKind => (byte)BrowserPromptMessageKind.SitePermissionsReq;
+
+        byte INowMessage.MessageClass => NowBrowserMessageClass.Prompt;
+        byte INowMessage.MessageKind => (byte)BrowserPromptMessageKind.SitePermissionsReq;
+
+        static NowMsgBrowserSitePermissionsReq INowDeserialize<NowMsgBrowserSitePermissionsReq>.Deserialize(ushort flags, NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(4);
+            var requestId = cursor.ReadUInt32Le();
+            var origin = cursor.ReadBrowserStr();
+            return new NowMsgBrowserSitePermissionsReq(requestId, origin);
+        }
+
+        ushort INowSerialize.Flags => 0;
+        uint INowSerialize.BodySize => 4 + NowVarStr.LengthOf(Origin);
+
+        void INowSerialize.SerializeBody(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(4);
+            cursor.WriteUint32Le(RequestId);
+            cursor.WriteBrowserStr(Origin);
+        }
+    }
+
+    /// <summary>
+    /// Answer to <see cref="NowMsgBrowserSitePermissionsReq"/>, or unsolicited update when RequestId is 0.
+    ///
+    /// NOW-BROWSER: NOW_BROWSER_SITE_PERMISSIONS_RSP_MSG
+    /// </summary>
+    public sealed class NowMsgBrowserSitePermissionsRsp : INowSerialize, INowDeserialize<NowMsgBrowserSitePermissionsRsp>
+    {
+        public static byte TypeMessageClass => NowBrowserMessageClass.Prompt;
+        public static byte TypeMessageKind => (byte)BrowserPromptMessageKind.SitePermissionsRsp;
+
+        byte INowMessage.MessageClass => NowBrowserMessageClass.Prompt;
+        byte INowMessage.MessageKind => (byte)BrowserPromptMessageKind.SitePermissionsRsp;
+
+        static NowMsgBrowserSitePermissionsRsp INowDeserialize<NowMsgBrowserSitePermissionsRsp>.Deserialize(ushort flags, NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(4);
+            var requestId = cursor.ReadUInt32Le();
+            var status = NowStatus.Deserialize(cursor);
+            var count = cursor.ReadCount();
+            var entries = new List<NowBrowserSitePermissionEntry>();
+            for (var i = 0; i < count; i++)
+            {
+                entries.Add(NowBrowserSitePermissionEntry.Deserialize(cursor));
+            }
+
+            if (!status.IsSuccess)
+            {
+                return new NowMsgBrowserSitePermissionsRsp(requestId, status, []);
+            }
+
+            return new NowMsgBrowserSitePermissionsRsp(requestId, status, entries);
+        }
+
+        ushort INowSerialize.Flags => 0;
+
+        uint INowSerialize.BodySize =>
+            4
+            + _status.Size
+            + NowVarU32.LengthOf((uint)Entries.Count)
+            + Entries.Aggregate(0u, (size, entry) => size + entry.Size);
+
+        void INowSerialize.SerializeBody(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(4);
+            cursor.WriteUint32Le(RequestId);
+            _status.Serialize(cursor);
+            cursor.WriteVarU32((uint)Entries.Count);
+            foreach (var entry in Entries)
+            {
+                entry.Serialize(cursor);
+            }
+        }
+
+        private NowMsgBrowserSitePermissionsRsp(uint requestId, NowStatus status, IReadOnlyList<NowBrowserSitePermissionEntry> entries)
+        {
+            RequestId = requestId;
+            _status = status;
+            Entries = entries;
+        }
+
+        public NowMsgBrowserSitePermissionsRsp(uint requestId, IReadOnlyList<NowBrowserSitePermissionEntry> entries)
+            : this(requestId, NowStatus.Success(), entries)
+        {
+        }
+
+        public static NowMsgBrowserSitePermissionsRsp FromError(uint requestId, NowStatusException error)
+        {
+            return new NowMsgBrowserSitePermissionsRsp(requestId, NowStatus.Error(error), []);
+        }
+
+        public uint RequestId { get; }
+        public IReadOnlyList<NowBrowserSitePermissionEntry> Entries { get; }
+        public bool IsSuccess => _status.IsSuccess;
+
+        public void ThrowIfError()
+        {
+            _status.ThrowIfError();
+        }
+
+        private readonly NowStatus _status;
+    }
+
+    /// <summary>
+    /// Changes a stored permission for a non-empty, non-opaque origin.
+    ///
+    /// NOW-BROWSER: NOW_BROWSER_SITE_PERMISSION_SET_MSG
+    /// </summary>
+    public sealed record NowMsgBrowserSitePermissionSet(
+        string Origin,
+        NowBrowserPermission Permission,
+        NowBrowserSitePermissionSetting Setting
+    ) : INowSerialize, INowDeserialize<NowMsgBrowserSitePermissionSet>
+    {
+        public static byte TypeMessageClass => NowBrowserMessageClass.Prompt;
+        public static byte TypeMessageKind => (byte)BrowserPromptMessageKind.SitePermissionSet;
+
+        byte INowMessage.MessageClass => NowBrowserMessageClass.Prompt;
+        byte INowMessage.MessageKind => (byte)BrowserPromptMessageKind.SitePermissionSet;
+
+        static NowMsgBrowserSitePermissionSet INowDeserialize<NowMsgBrowserSitePermissionSet>.Deserialize(ushort flags, NowReadCursor cursor)
+        {
+            var origin = cursor.ReadBrowserStr();
+            if (origin.Length == 0 || origin == NowBrowserOrigin.Opaque)
+            {
+                throw new NowDecodeException(NowDecodeException.ErrorKind.InvalidSitePermissionOrigin);
+            }
+
+            cursor.EnsureEnoughBytes(3);
+            var permission = (NowBrowserPermission)cursor.ReadUInt16Le();
+            var rawSetting = cursor.ReadByte();
+            if (rawSetting > (byte)NowBrowserSitePermissionSetting.Block)
+            {
+                throw new NowDecodeException(NowDecodeException.ErrorKind.InvalidSitePermissionSetting);
+            }
+
+            return new NowMsgBrowserSitePermissionSet(origin, permission, (NowBrowserSitePermissionSetting)rawSetting);
+        }
+
+        ushort INowSerialize.Flags => 0;
+        uint INowSerialize.BodySize => NowVarStr.LengthOf(Origin) + 3;
+
+        void INowSerialize.SerializeBody(NowWriteCursor cursor)
+        {
+            if (Origin.Length == 0 || Origin == NowBrowserOrigin.Opaque)
+            {
+                throw new NowEncodeException(NowEncodeException.ErrorKind.InvalidSitePermissionOrigin);
+            }
+
+            cursor.WriteBrowserStr(Origin);
+            cursor.EnsureEnoughBytes(3);
+            cursor.WriteUint16Le((ushort)Permission);
+            cursor.WriteByte((byte)Setting);
+        }
+    }
+
+    public enum NowBrowserChooserKind : byte
+    {
+        Usb = 0x01,
+        Hid = 0x02,
+        Serial = 0x03,
+        Bluetooth = 0x04,
+        Capture = 0x05,
+    }
+
+    [Flags]
+    public enum NowBrowserChooserFlags : byte
+    {
+        None = 0,
+        Multiple = 0x01,
+        Rescan = 0x02,
+        Audio = 0x04,
+    }
+
+    [Flags]
+    public enum NowBrowserIdentityAccountFlags : byte
+    {
+        None = 0,
+        Returning = 0x01,
+    }
+
+    public sealed record NowBrowserIdentityAccount(
+        string AccountId,
+        string Name,
+        string Email,
+        uint Picture = 0,
+        NowBrowserIdentityAccountFlags Flags = NowBrowserIdentityAccountFlags.None
+    )
+    {
+        internal uint Size =>
+            NowVarStr.LengthOf(AccountId) + NowVarStr.LengthOf(Name) + NowVarStr.LengthOf(Email) + 5;
+
+        internal void Serialize(NowWriteCursor cursor)
+        {
+            cursor.WriteBrowserStr(AccountId);
+            cursor.WriteBrowserStr(Name);
+            cursor.WriteBrowserStr(Email);
+            cursor.EnsureEnoughBytes(5);
+            cursor.WriteUint32Le(Picture);
+            cursor.WriteByte((byte)Flags);
+        }
+
+        internal static NowBrowserIdentityAccount Deserialize(NowReadCursor cursor)
+        {
+            var accountId = cursor.ReadBrowserStr();
+            var name = cursor.ReadBrowserStr();
+            var email = cursor.ReadBrowserStr();
+            cursor.EnsureEnoughBytes(5);
+            var picture = cursor.ReadUInt32Le();
+            var flags = (NowBrowserIdentityAccountFlags)cursor.ReadByte();
+            return new NowBrowserIdentityAccount(accountId, name, email, picture, flags);
+        }
+    }
+
+    public enum NowBrowserChooserItemOp : byte
+    {
+        Upsert = 0,
+        Remove = 1,
+    }
+
+    [Flags]
+    public enum NowBrowserChooserItemFlags : byte
+    {
+        None = 0,
+        Paired = 0x01,
+        Connected = 0x02,
+        Window = 0x04,
+        Screen = 0x08,
+        Tab = 0x10,
+    }
+
+    public sealed record NowBrowserChooserItem(
+        uint ItemId,
+        NowBrowserChooserItemOp Operation,
+        NowBrowserChooserItemFlags Flags = NowBrowserChooserItemFlags.None,
+        byte Signal = 0xFF,
+        uint Image = 0,
+        string Label = "",
+        string Detail = ""
+    )
+    {
+        private const uint FixedPartSize = 11;
+
+        internal uint Size => FixedPartSize + NowVarStr.LengthOf(Label) + NowVarStr.LengthOf(Detail);
+
+        internal void Serialize(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(FixedPartSize);
+            cursor.WriteUint32Le(ItemId);
+            cursor.WriteByte((byte)Operation);
+            cursor.WriteByte((byte)Flags);
+            cursor.WriteByte(Signal);
+            cursor.WriteUint32Le(Image);
+            cursor.WriteBrowserStr(Label);
+            cursor.WriteBrowserStr(Detail);
+        }
+
+        internal static NowBrowserChooserItem Deserialize(NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(FixedPartSize);
+            var itemId = cursor.ReadUInt32Le();
+            var op = (NowBrowserChooserItemOp)cursor.ReadByte();
+            var flags = (NowBrowserChooserItemFlags)cursor.ReadByte();
+            var signal = cursor.ReadByte();
+            var image = cursor.ReadUInt32Le();
+            var label = cursor.ReadBrowserStr();
+            var detail = cursor.ReadBrowserStr();
+            return new NowBrowserChooserItem(itemId, op, flags, signal, image, label, detail);
+        }
+    }
+
+    /// <summary>
+    /// Adds, updates, or removes items in an open chooser prompt.
+    ///
+    /// NOW-BROWSER: NOW_BROWSER_CHOOSER_ITEMS_MSG
+    /// </summary>
+    public sealed record NowMsgBrowserChooserItems(
+        uint RequestId,
+        IReadOnlyList<NowBrowserChooserItem> Items,
+        bool Replace = false
+    ) : INowSerialize, INowDeserialize<NowMsgBrowserChooserItems>
+    {
+        private const ushort ReplaceFlag = 0x0001;
+
+        public static byte TypeMessageClass => NowBrowserMessageClass.Prompt;
+        public static byte TypeMessageKind => (byte)BrowserPromptMessageKind.ChooserItems;
+
+        byte INowMessage.MessageClass => NowBrowserMessageClass.Prompt;
+        byte INowMessage.MessageKind => (byte)BrowserPromptMessageKind.ChooserItems;
+
+        static NowMsgBrowserChooserItems INowDeserialize<NowMsgBrowserChooserItems>.Deserialize(ushort flags, NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(4);
+            var requestId = cursor.ReadUInt32Le();
+            var count = cursor.ReadCount();
+            var items = new List<NowBrowserChooserItem>();
+            for (var i = 0; i < count; i++)
+            {
+                items.Add(NowBrowserChooserItem.Deserialize(cursor));
+            }
+
+            return new NowMsgBrowserChooserItems(requestId, items, (flags & ReplaceFlag) != 0);
+        }
+
+        ushort INowSerialize.Flags => Replace ? ReplaceFlag : (ushort)0;
+
+        uint INowSerialize.BodySize =>
+            4
+            + NowVarU32.LengthOf((uint)Items.Count)
+            + Items.Aggregate(0u, (size, item) => size + item.Size);
+
+        void INowSerialize.SerializeBody(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(4);
+            cursor.WriteUint32Le(RequestId);
+            cursor.WriteVarU32((uint)Items.Count);
+            foreach (var item in Items)
+            {
+                item.Serialize(cursor);
+            }
+        }
+    }
+
+    public enum NowBrowserChooserState : byte
+    {
+        Idle = 0,
+        Scanning = 1,
+        AdapterOff = 2,
+        NoPermission = 3,
+        AdapterMissing = 4,
+    }
+
+    /// <summary>
+    /// Reports scanning or adapter state for an open chooser prompt.
+    ///
+    /// NOW-BROWSER: NOW_BROWSER_CHOOSER_STATE_MSG
+    /// </summary>
+    public sealed record NowMsgBrowserChooserState(uint RequestId, NowBrowserChooserState State, string Message = "")
+        : INowSerialize, INowDeserialize<NowMsgBrowserChooserState>
+    {
+        public static byte TypeMessageClass => NowBrowserMessageClass.Prompt;
+        public static byte TypeMessageKind => (byte)BrowserPromptMessageKind.ChooserState;
+
+        byte INowMessage.MessageClass => NowBrowserMessageClass.Prompt;
+        byte INowMessage.MessageKind => (byte)BrowserPromptMessageKind.ChooserState;
+
+        static NowMsgBrowserChooserState INowDeserialize<NowMsgBrowserChooserState>.Deserialize(ushort flags, NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(5);
+            var requestId = cursor.ReadUInt32Le();
+            var state = (NowBrowserChooserState)cursor.ReadByte();
+            var message = cursor.ReadBrowserStr();
+            return new NowMsgBrowserChooserState(requestId, state, message);
+        }
+
+        ushort INowSerialize.Flags => 0;
+        uint INowSerialize.BodySize => 5 + NowVarStr.LengthOf(Message);
+
+        void INowSerialize.SerializeBody(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(5);
+            cursor.WriteUint32Le(RequestId);
+            cursor.WriteByte((byte)State);
+            cursor.WriteBrowserStr(Message);
+        }
+    }
+
+    public enum NowBrowserChooserAction : byte
+    {
+        Rescan = 0,
+        Highlight = 1,
+    }
+
+    /// <summary>
+    /// Asks the server to rescan or highlight an item in an open chooser prompt.
+    ///
+    /// NOW-BROWSER: NOW_BROWSER_CHOOSER_ACTION_MSG
+    /// </summary>
+    public sealed record NowMsgBrowserChooserAction(uint RequestId, NowBrowserChooserAction Action, uint ItemId = 0)
+        : INowSerialize, INowDeserialize<NowMsgBrowserChooserAction>
+    {
+        public static byte TypeMessageClass => NowBrowserMessageClass.Prompt;
+        public static byte TypeMessageKind => (byte)BrowserPromptMessageKind.ChooserAction;
+
+        byte INowMessage.MessageClass => NowBrowserMessageClass.Prompt;
+        byte INowMessage.MessageKind => (byte)BrowserPromptMessageKind.ChooserAction;
+
+        static NowMsgBrowserChooserAction INowDeserialize<NowMsgBrowserChooserAction>.Deserialize(ushort flags, NowReadCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(9);
+            var requestId = cursor.ReadUInt32Le();
+            var action = (NowBrowserChooserAction)cursor.ReadByte();
+            var itemId = cursor.ReadUInt32Le();
+            return new NowMsgBrowserChooserAction(requestId, action, itemId);
+        }
+
+        ushort INowSerialize.Flags => 0;
+        uint INowSerialize.BodySize => 9;
+
+        void INowSerialize.SerializeBody(NowWriteCursor cursor)
+        {
+            cursor.EnsureEnoughBytes(9);
+            cursor.WriteUint32Le(RequestId);
+            cursor.WriteByte((byte)Action);
+            cursor.WriteUint32Le(ItemId);
+        }
+    }
 }

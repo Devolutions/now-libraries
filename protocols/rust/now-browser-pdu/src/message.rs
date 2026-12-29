@@ -10,12 +10,29 @@ use now_proto_pdu::{
 };
 
 use crate::{
-    NowBrowserCancelMsg, NowBrowserCapsetMsg, NowBrowserChannelMsgKind, NowBrowserDownloadActionMsg,
-    NowBrowserDownloadMsgKind, NowBrowserDownloadRemovedMsg, NowBrowserDownloadStateMsg, NowBrowserOmniboxQueryMsg,
-    NowBrowserOmniboxResultMsg, NowBrowserPromptCancelMsg, NowBrowserPromptMsgKind, NowBrowserPromptReqMsg,
-    NowBrowserPromptRspMsg, NowBrowserResyncMsg, NowBrowserTabClosedMsg, NowBrowserTabCommandMsg,
-    NowBrowserTabFindResultMsg, NowBrowserTabFullscreenMsg, NowBrowserTabHistoryReqMsg, NowBrowserTabHistoryRspMsg,
-    NowBrowserTabIndicatorsMsg, NowBrowserTabMsgKind, NowBrowserTabStateMsg, NowBrowserTabStatusTextMsg,
+    NowBrowserCancelMsg, NowBrowserCapsetMsg, NowBrowserCertReleaseMsg, NowBrowserCertSelectReqMsg,
+    NowBrowserCertSelectRspMsg, NowBrowserCertSignReqMsg, NowBrowserCertSignRspMsg, NowBrowserChannelMsgKind,
+    NowBrowserChooserActionMsg, NowBrowserChooserItemsMsg, NowBrowserChooserStateMsg, NowBrowserCredFillReqMsg,
+    NowBrowserCredFillRspMsg, NowBrowserCredFormMsg, NowBrowserCredMsgKind, NowBrowserCredSaveReqMsg,
+    NowBrowserCredSaveRspMsg, NowBrowserCredSuggestionsMsg, NowBrowserDownloadActionMsg, NowBrowserDownloadMsgKind,
+    NowBrowserDownloadRemovedMsg, NowBrowserDownloadStateMsg, NowBrowserEnvMsgKind, NowBrowserEnvUpdateMsg,
+    NowBrowserHandoffMsgKind, NowBrowserImageDeleteMsg, NowBrowserImagePutMsg, NowBrowserMediaActionMsg,
+    NowBrowserMediaClearedMsg, NowBrowserMediaMsgKind, NowBrowserMediaSessionMsg, NowBrowserNotificationCloseMsg,
+    NowBrowserNotificationEventMsg, NowBrowserNotificationMsgKind, NowBrowserNotificationShowMsg,
+    NowBrowserOmniboxQueryMsg, NowBrowserOmniboxResultMsg, NowBrowserOpenExternalReqMsg, NowBrowserOpenExternalRspMsg,
+    NowBrowserOpenUrlMsg, NowBrowserPickerCancelMsg, NowBrowserPickerFilesMsg, NowBrowserPickerMsgKind,
+    NowBrowserPickerReqMsg, NowBrowserPickerRspMsg, NowBrowserPopupEventMsg, NowBrowserPopupHideMsg,
+    NowBrowserPopupMsgKind, NowBrowserPopupRspMsg, NowBrowserPopupShowMsg, NowBrowserPopupUpdateMsg,
+    NowBrowserPromptCancelMsg, NowBrowserPromptMsgKind, NowBrowserPromptReqMsg, NowBrowserPromptRspMsg,
+    NowBrowserResyncMsg, NowBrowserSensorDataMsg, NowBrowserSensorStartMsg, NowBrowserSensorStopMsg,
+    NowBrowserShareReqMsg, NowBrowserShareRspMsg, NowBrowserSitePermissionSetMsg, NowBrowserSitePermissionsReqMsg,
+    NowBrowserSitePermissionsRspMsg, NowBrowserTabClosedMsg, NowBrowserTabCommandMsg, NowBrowserTabFindResultMsg,
+    NowBrowserTabFullscreenMsg, NowBrowserTabHistoryReqMsg, NowBrowserTabHistoryRspMsg, NowBrowserTabIndicatorsMsg,
+    NowBrowserTabMsgKind, NowBrowserTabStateMsg, NowBrowserTabStatusTextMsg, NowBrowserTextCommitMsg,
+    NowBrowserTextCompositionMsg, NowBrowserTextMsgKind, NowBrowserTextStateMsg, NowBrowserTooltipMsg,
+    NowBrowserTransferCloseMsg, NowBrowserTransferCreditMsg, NowBrowserTransferMsgKind, NowBrowserTransferOpenMsg,
+    NowBrowserTransferPushMsg, NowBrowserTransferReadReqMsg, NowBrowserTransferReadRspMsg,
+    NowBrowserTransferWriteReqMsg, NowBrowserTransferWriteRspMsg,
 };
 
 /// NOW-BROWSER message classes. Their values do not overlap NOW-PROTO's.
@@ -61,9 +78,64 @@ pub enum NowBrowserMessage {
     PromptReq(NowBrowserPromptReqMsg),
     PromptRsp(NowBrowserPromptRspMsg),
     PromptCancel(NowBrowserPromptCancelMsg),
+    ChooserItems(NowBrowserChooserItemsMsg),
+    ChooserState(NowBrowserChooserStateMsg),
+    ChooserAction(NowBrowserChooserActionMsg),
+    SitePermissionsReq(NowBrowserSitePermissionsReqMsg),
+    SitePermissionsRsp(NowBrowserSitePermissionsRspMsg),
+    SitePermissionSet(NowBrowserSitePermissionSetMsg),
+    PopupShow(NowBrowserPopupShowMsg),
+    PopupUpdate(NowBrowserPopupUpdateMsg),
+    PopupHide(NowBrowserPopupHideMsg),
+    PopupRsp(NowBrowserPopupRspMsg),
+    PopupEvent(NowBrowserPopupEventMsg),
+    Tooltip(NowBrowserTooltipMsg),
+    PickerReq(NowBrowserPickerReqMsg),
+    PickerRsp(NowBrowserPickerRspMsg),
+    PickerCancel(NowBrowserPickerCancelMsg),
+    PickerFiles(NowBrowserPickerFilesMsg),
+    TransferOpen(NowBrowserTransferOpenMsg),
+    TransferReadReq(NowBrowserTransferReadReqMsg),
+    TransferReadRsp(NowBrowserTransferReadRspMsg),
+    TransferWriteReq(NowBrowserTransferWriteReqMsg),
+    TransferWriteRsp(NowBrowserTransferWriteRspMsg),
+    TransferPush(NowBrowserTransferPushMsg),
+    TransferCredit(NowBrowserTransferCreditMsg),
+    TransferClose(NowBrowserTransferCloseMsg),
+    ImagePut(NowBrowserImagePutMsg),
+    ImageDelete(NowBrowserImageDeleteMsg),
     DownloadState(NowBrowserDownloadStateMsg),
     DownloadAction(NowBrowserDownloadActionMsg),
     DownloadRemoved(NowBrowserDownloadRemovedMsg),
+    NotificationShow(NowBrowserNotificationShowMsg),
+    NotificationClose(NowBrowserNotificationCloseMsg),
+    NotificationEvent(NowBrowserNotificationEventMsg),
+    OpenExternalReq(NowBrowserOpenExternalReqMsg),
+    OpenExternalRsp(NowBrowserOpenExternalRspMsg),
+    ShareReq(NowBrowserShareReqMsg),
+    ShareRsp(NowBrowserShareRspMsg),
+    OpenUrl(NowBrowserOpenUrlMsg),
+    MediaSession(NowBrowserMediaSessionMsg),
+    MediaCleared(NowBrowserMediaClearedMsg),
+    MediaAction(NowBrowserMediaActionMsg),
+    EnvUpdate(NowBrowserEnvUpdateMsg),
+    SensorStart(NowBrowserSensorStartMsg),
+    SensorStop(NowBrowserSensorStopMsg),
+    SensorData(NowBrowserSensorDataMsg),
+    TextState(NowBrowserTextStateMsg),
+    TextComposition(NowBrowserTextCompositionMsg),
+    TextCommit(NowBrowserTextCommitMsg),
+    CredForm(NowBrowserCredFormMsg),
+    CredSuggestions(NowBrowserCredSuggestionsMsg),
+    CredFillReq(NowBrowserCredFillReqMsg),
+    CredFillRsp(NowBrowserCredFillRspMsg),
+    CredSaveReq(NowBrowserCredSaveReqMsg),
+    CredSaveRsp(NowBrowserCredSaveRspMsg),
+    CertSelectReq(NowBrowserCertSelectReqMsg),
+    CertSelectRsp(NowBrowserCertSelectRspMsg),
+    CertSignReq(NowBrowserCertSignReqMsg),
+    CertSignRsp(NowBrowserCertSignRspMsg),
+    CertRelease(NowBrowserCertReleaseMsg),
     /// A message this crate does not model, kept as encoded so a receiver can ignore it. NOW-PROTO's
     /// channel capset, which this channel forbids, is a decode error instead.
     Unknown {
@@ -143,6 +215,84 @@ impl NowBrowserMessage {
             (NowBrowserMessageClass::PROMPT, NowBrowserPromptMsgKind::CANCEL) => {
                 Self::PromptCancel(NowBrowserPromptCancelMsg::decode_body(src)?)
             }
+            (NowBrowserMessageClass::PROMPT, NowBrowserPromptMsgKind::CHOOSER_ITEMS) => {
+                Self::ChooserItems(NowBrowserChooserItemsMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::PROMPT, NowBrowserPromptMsgKind::CHOOSER_STATE) => {
+                Self::ChooserState(NowBrowserChooserStateMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::PROMPT, NowBrowserPromptMsgKind::CHOOSER_ACTION) => {
+                Self::ChooserAction(NowBrowserChooserActionMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::PROMPT, NowBrowserPromptMsgKind::SITE_PERMISSIONS_REQ) => {
+                Self::SitePermissionsReq(NowBrowserSitePermissionsReqMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::PROMPT, NowBrowserPromptMsgKind::SITE_PERMISSIONS_RSP) => {
+                Self::SitePermissionsRsp(NowBrowserSitePermissionsRspMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::PROMPT, NowBrowserPromptMsgKind::SITE_PERMISSION_SET) => {
+                Self::SitePermissionSet(NowBrowserSitePermissionSetMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::POPUP, NowBrowserPopupMsgKind::SHOW) => {
+                Self::PopupShow(NowBrowserPopupShowMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::POPUP, NowBrowserPopupMsgKind::UPDATE) => {
+                Self::PopupUpdate(NowBrowserPopupUpdateMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::POPUP, NowBrowserPopupMsgKind::HIDE) => {
+                Self::PopupHide(NowBrowserPopupHideMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::POPUP, NowBrowserPopupMsgKind::RSP) => {
+                Self::PopupRsp(NowBrowserPopupRspMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::POPUP, NowBrowserPopupMsgKind::EVENT) => {
+                Self::PopupEvent(NowBrowserPopupEventMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::POPUP, NowBrowserPopupMsgKind::TOOLTIP) => {
+                Self::Tooltip(NowBrowserTooltipMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::PICKER, NowBrowserPickerMsgKind::REQ) => {
+                Self::PickerReq(NowBrowserPickerReqMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::PICKER, NowBrowserPickerMsgKind::RSP) => {
+                Self::PickerRsp(NowBrowserPickerRspMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::PICKER, NowBrowserPickerMsgKind::CANCEL) => {
+                Self::PickerCancel(NowBrowserPickerCancelMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::PICKER, NowBrowserPickerMsgKind::FILES) => {
+                Self::PickerFiles(NowBrowserPickerFilesMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::TRANSFER, NowBrowserTransferMsgKind::OPEN) => {
+                Self::TransferOpen(NowBrowserTransferOpenMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::TRANSFER, NowBrowserTransferMsgKind::READ_REQ) => {
+                Self::TransferReadReq(NowBrowserTransferReadReqMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::TRANSFER, NowBrowserTransferMsgKind::READ_RSP) => {
+                Self::TransferReadRsp(NowBrowserTransferReadRspMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::TRANSFER, NowBrowserTransferMsgKind::WRITE_REQ) => {
+                Self::TransferWriteReq(NowBrowserTransferWriteReqMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::TRANSFER, NowBrowserTransferMsgKind::WRITE_RSP) => {
+                Self::TransferWriteRsp(NowBrowserTransferWriteRspMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::TRANSFER, NowBrowserTransferMsgKind::PUSH) => {
+                Self::TransferPush(NowBrowserTransferPushMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::TRANSFER, NowBrowserTransferMsgKind::CREDIT) => {
+                Self::TransferCredit(NowBrowserTransferCreditMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::TRANSFER, NowBrowserTransferMsgKind::CLOSE) => {
+                Self::TransferClose(NowBrowserTransferCloseMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::TRANSFER, NowBrowserTransferMsgKind::IMAGE_PUT) => {
+                Self::ImagePut(NowBrowserImagePutMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::TRANSFER, NowBrowserTransferMsgKind::IMAGE_DELETE) => {
+                Self::ImageDelete(NowBrowserImageDeleteMsg::decode_body(src)?)
+            }
             (NowBrowserMessageClass::DOWNLOAD, NowBrowserDownloadMsgKind::STATE) => {
                 Self::DownloadState(NowBrowserDownloadStateMsg::decode_body(src)?)
             }
@@ -151,6 +301,93 @@ impl NowBrowserMessage {
             }
             (NowBrowserMessageClass::DOWNLOAD, NowBrowserDownloadMsgKind::REMOVED) => {
                 Self::DownloadRemoved(NowBrowserDownloadRemovedMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::NOTIFICATION, NowBrowserNotificationMsgKind::SHOW) => {
+                Self::NotificationShow(NowBrowserNotificationShowMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::NOTIFICATION, NowBrowserNotificationMsgKind::CLOSE) => {
+                Self::NotificationClose(NowBrowserNotificationCloseMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::NOTIFICATION, NowBrowserNotificationMsgKind::EVENT) => {
+                Self::NotificationEvent(NowBrowserNotificationEventMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::HANDOFF, NowBrowserHandoffMsgKind::OPEN_EXTERNAL_REQ) => {
+                Self::OpenExternalReq(NowBrowserOpenExternalReqMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::HANDOFF, NowBrowserHandoffMsgKind::OPEN_EXTERNAL_RSP) => {
+                Self::OpenExternalRsp(NowBrowserOpenExternalRspMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::HANDOFF, NowBrowserHandoffMsgKind::SHARE_REQ) => {
+                Self::ShareReq(NowBrowserShareReqMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::HANDOFF, NowBrowserHandoffMsgKind::SHARE_RSP) => {
+                Self::ShareRsp(NowBrowserShareRspMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::HANDOFF, NowBrowserHandoffMsgKind::OPEN_URL) => {
+                Self::OpenUrl(NowBrowserOpenUrlMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::MEDIA, NowBrowserMediaMsgKind::SESSION) => {
+                Self::MediaSession(NowBrowserMediaSessionMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::MEDIA, NowBrowserMediaMsgKind::CLEARED) => {
+                Self::MediaCleared(NowBrowserMediaClearedMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::MEDIA, NowBrowserMediaMsgKind::ACTION) => {
+                Self::MediaAction(NowBrowserMediaActionMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::ENV, NowBrowserEnvMsgKind::UPDATE) => {
+                Self::EnvUpdate(NowBrowserEnvUpdateMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::ENV, NowBrowserEnvMsgKind::SENSOR_START) => {
+                Self::SensorStart(NowBrowserSensorStartMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::ENV, NowBrowserEnvMsgKind::SENSOR_STOP) => {
+                Self::SensorStop(NowBrowserSensorStopMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::ENV, NowBrowserEnvMsgKind::SENSOR_DATA) => {
+                Self::SensorData(NowBrowserSensorDataMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::TEXT, NowBrowserTextMsgKind::STATE) => {
+                Self::TextState(NowBrowserTextStateMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::TEXT, NowBrowserTextMsgKind::COMPOSITION) => {
+                Self::TextComposition(NowBrowserTextCompositionMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::TEXT, NowBrowserTextMsgKind::COMMIT) => {
+                Self::TextCommit(NowBrowserTextCommitMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::CRED, NowBrowserCredMsgKind::FORM) => {
+                Self::CredForm(NowBrowserCredFormMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::CRED, NowBrowserCredMsgKind::SUGGESTIONS) => {
+                Self::CredSuggestions(NowBrowserCredSuggestionsMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::CRED, NowBrowserCredMsgKind::FILL_REQ) => {
+                Self::CredFillReq(NowBrowserCredFillReqMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::CRED, NowBrowserCredMsgKind::FILL_RSP) => {
+                Self::CredFillRsp(NowBrowserCredFillRspMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::CRED, NowBrowserCredMsgKind::SAVE_REQ) => {
+                Self::CredSaveReq(NowBrowserCredSaveReqMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::CRED, NowBrowserCredMsgKind::SAVE_RSP) => {
+                Self::CredSaveRsp(NowBrowserCredSaveRspMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::CRED, NowBrowserCredMsgKind::CERT_SELECT_REQ) => {
+                Self::CertSelectReq(NowBrowserCertSelectReqMsg::decode_body(header.flags, src)?)
+            }
+            (NowBrowserMessageClass::CRED, NowBrowserCredMsgKind::CERT_SELECT_RSP) => {
+                Self::CertSelectRsp(NowBrowserCertSelectRspMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::CRED, NowBrowserCredMsgKind::CERT_SIGN_REQ) => {
+                Self::CertSignReq(NowBrowserCertSignReqMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::CRED, NowBrowserCredMsgKind::CERT_SIGN_RSP) => {
+                Self::CertSignRsp(NowBrowserCertSignRspMsg::decode_body(src)?)
+            }
+            (NowBrowserMessageClass::CRED, NowBrowserCredMsgKind::CERT_RELEASE) => {
+                Self::CertRelease(NowBrowserCertReleaseMsg::decode_body(src)?)
             }
             (class, kind) => Self::Unknown {
                 class,
@@ -185,9 +422,64 @@ impl Encode for NowBrowserMessage {
             Self::PromptReq(message) => message.encode(dst),
             Self::PromptRsp(message) => message.encode(dst),
             Self::PromptCancel(message) => message.encode(dst),
+            Self::ChooserItems(message) => message.encode(dst),
+            Self::ChooserState(message) => message.encode(dst),
+            Self::ChooserAction(message) => message.encode(dst),
+            Self::SitePermissionsReq(message) => message.encode(dst),
+            Self::SitePermissionsRsp(message) => message.encode(dst),
+            Self::SitePermissionSet(message) => message.encode(dst),
+            Self::PopupShow(message) => message.encode(dst),
+            Self::PopupUpdate(message) => message.encode(dst),
+            Self::PopupHide(message) => message.encode(dst),
+            Self::PopupRsp(message) => message.encode(dst),
+            Self::PopupEvent(message) => message.encode(dst),
+            Self::Tooltip(message) => message.encode(dst),
+            Self::PickerReq(message) => message.encode(dst),
+            Self::PickerRsp(message) => message.encode(dst),
+            Self::PickerCancel(message) => message.encode(dst),
+            Self::PickerFiles(message) => message.encode(dst),
+            Self::TransferOpen(message) => message.encode(dst),
+            Self::TransferReadReq(message) => message.encode(dst),
+            Self::TransferReadRsp(message) => message.encode(dst),
+            Self::TransferWriteReq(message) => message.encode(dst),
+            Self::TransferWriteRsp(message) => message.encode(dst),
+            Self::TransferPush(message) => message.encode(dst),
+            Self::TransferCredit(message) => message.encode(dst),
+            Self::TransferClose(message) => message.encode(dst),
+            Self::ImagePut(message) => message.encode(dst),
+            Self::ImageDelete(message) => message.encode(dst),
             Self::DownloadState(message) => message.encode(dst),
             Self::DownloadAction(message) => message.encode(dst),
             Self::DownloadRemoved(message) => message.encode(dst),
+            Self::NotificationShow(message) => message.encode(dst),
+            Self::NotificationClose(message) => message.encode(dst),
+            Self::NotificationEvent(message) => message.encode(dst),
+            Self::OpenExternalReq(message) => message.encode(dst),
+            Self::OpenExternalRsp(message) => message.encode(dst),
+            Self::ShareReq(message) => message.encode(dst),
+            Self::ShareRsp(message) => message.encode(dst),
+            Self::OpenUrl(message) => message.encode(dst),
+            Self::MediaSession(message) => message.encode(dst),
+            Self::MediaCleared(message) => message.encode(dst),
+            Self::MediaAction(message) => message.encode(dst),
+            Self::EnvUpdate(message) => message.encode(dst),
+            Self::SensorStart(message) => message.encode(dst),
+            Self::SensorStop(message) => message.encode(dst),
+            Self::SensorData(message) => message.encode(dst),
+            Self::TextState(message) => message.encode(dst),
+            Self::TextComposition(message) => message.encode(dst),
+            Self::TextCommit(message) => message.encode(dst),
+            Self::CredForm(message) => message.encode(dst),
+            Self::CredSuggestions(message) => message.encode(dst),
+            Self::CredFillReq(message) => message.encode(dst),
+            Self::CredFillRsp(message) => message.encode(dst),
+            Self::CredSaveReq(message) => message.encode(dst),
+            Self::CredSaveRsp(message) => message.encode(dst),
+            Self::CertSelectReq(message) => message.encode(dst),
+            Self::CertSelectRsp(message) => message.encode(dst),
+            Self::CertSignReq(message) => message.encode(dst),
+            Self::CertSignRsp(message) => message.encode(dst),
+            Self::CertRelease(message) => message.encode(dst),
             Self::Unknown {
                 class,
                 kind,
@@ -229,9 +521,64 @@ impl Encode for NowBrowserMessage {
             Self::PromptReq(message) => message.name(),
             Self::PromptRsp(message) => message.name(),
             Self::PromptCancel(message) => message.name(),
+            Self::ChooserItems(message) => message.name(),
+            Self::ChooserState(message) => message.name(),
+            Self::ChooserAction(message) => message.name(),
+            Self::SitePermissionsReq(message) => message.name(),
+            Self::SitePermissionsRsp(message) => message.name(),
+            Self::SitePermissionSet(message) => message.name(),
+            Self::PopupShow(message) => message.name(),
+            Self::PopupUpdate(message) => message.name(),
+            Self::PopupHide(message) => message.name(),
+            Self::PopupRsp(message) => message.name(),
+            Self::PopupEvent(message) => message.name(),
+            Self::Tooltip(message) => message.name(),
+            Self::PickerReq(message) => message.name(),
+            Self::PickerRsp(message) => message.name(),
+            Self::PickerCancel(message) => message.name(),
+            Self::PickerFiles(message) => message.name(),
+            Self::TransferOpen(message) => message.name(),
+            Self::TransferReadReq(message) => message.name(),
+            Self::TransferReadRsp(message) => message.name(),
+            Self::TransferWriteReq(message) => message.name(),
+            Self::TransferWriteRsp(message) => message.name(),
+            Self::TransferPush(message) => message.name(),
+            Self::TransferCredit(message) => message.name(),
+            Self::TransferClose(message) => message.name(),
+            Self::ImagePut(message) => message.name(),
+            Self::ImageDelete(message) => message.name(),
             Self::DownloadState(message) => message.name(),
             Self::DownloadAction(message) => message.name(),
             Self::DownloadRemoved(message) => message.name(),
+            Self::NotificationShow(message) => message.name(),
+            Self::NotificationClose(message) => message.name(),
+            Self::NotificationEvent(message) => message.name(),
+            Self::OpenExternalReq(message) => message.name(),
+            Self::OpenExternalRsp(message) => message.name(),
+            Self::ShareReq(message) => message.name(),
+            Self::ShareRsp(message) => message.name(),
+            Self::OpenUrl(message) => message.name(),
+            Self::MediaSession(message) => message.name(),
+            Self::MediaCleared(message) => message.name(),
+            Self::MediaAction(message) => message.name(),
+            Self::EnvUpdate(message) => message.name(),
+            Self::SensorStart(message) => message.name(),
+            Self::SensorStop(message) => message.name(),
+            Self::SensorData(message) => message.name(),
+            Self::TextState(message) => message.name(),
+            Self::TextComposition(message) => message.name(),
+            Self::TextCommit(message) => message.name(),
+            Self::CredForm(message) => message.name(),
+            Self::CredSuggestions(message) => message.name(),
+            Self::CredFillReq(message) => message.name(),
+            Self::CredFillRsp(message) => message.name(),
+            Self::CredSaveReq(message) => message.name(),
+            Self::CredSaveRsp(message) => message.name(),
+            Self::CertSelectReq(message) => message.name(),
+            Self::CertSelectRsp(message) => message.name(),
+            Self::CertSignReq(message) => message.name(),
+            Self::CertSignRsp(message) => message.name(),
+            Self::CertRelease(message) => message.name(),
             Self::Unknown { .. } => Self::NAME,
         }
     }
@@ -257,9 +604,64 @@ impl Encode for NowBrowserMessage {
             Self::PromptReq(message) => message.size(),
             Self::PromptRsp(message) => message.size(),
             Self::PromptCancel(message) => message.size(),
+            Self::ChooserItems(message) => message.size(),
+            Self::ChooserState(message) => message.size(),
+            Self::ChooserAction(message) => message.size(),
+            Self::SitePermissionsReq(message) => message.size(),
+            Self::SitePermissionsRsp(message) => message.size(),
+            Self::SitePermissionSet(message) => message.size(),
+            Self::PopupShow(message) => message.size(),
+            Self::PopupUpdate(message) => message.size(),
+            Self::PopupHide(message) => message.size(),
+            Self::PopupRsp(message) => message.size(),
+            Self::PopupEvent(message) => message.size(),
+            Self::Tooltip(message) => message.size(),
+            Self::PickerReq(message) => message.size(),
+            Self::PickerRsp(message) => message.size(),
+            Self::PickerCancel(message) => message.size(),
+            Self::PickerFiles(message) => message.size(),
+            Self::TransferOpen(message) => message.size(),
+            Self::TransferReadReq(message) => message.size(),
+            Self::TransferReadRsp(message) => message.size(),
+            Self::TransferWriteReq(message) => message.size(),
+            Self::TransferWriteRsp(message) => message.size(),
+            Self::TransferPush(message) => message.size(),
+            Self::TransferCredit(message) => message.size(),
+            Self::TransferClose(message) => message.size(),
+            Self::ImagePut(message) => message.size(),
+            Self::ImageDelete(message) => message.size(),
             Self::DownloadState(message) => message.size(),
             Self::DownloadAction(message) => message.size(),
             Self::DownloadRemoved(message) => message.size(),
+            Self::NotificationShow(message) => message.size(),
+            Self::NotificationClose(message) => message.size(),
+            Self::NotificationEvent(message) => message.size(),
+            Self::OpenExternalReq(message) => message.size(),
+            Self::OpenExternalRsp(message) => message.size(),
+            Self::ShareReq(message) => message.size(),
+            Self::ShareRsp(message) => message.size(),
+            Self::OpenUrl(message) => message.size(),
+            Self::MediaSession(message) => message.size(),
+            Self::MediaCleared(message) => message.size(),
+            Self::MediaAction(message) => message.size(),
+            Self::EnvUpdate(message) => message.size(),
+            Self::SensorStart(message) => message.size(),
+            Self::SensorStop(message) => message.size(),
+            Self::SensorData(message) => message.size(),
+            Self::TextState(message) => message.size(),
+            Self::TextComposition(message) => message.size(),
+            Self::TextCommit(message) => message.size(),
+            Self::CredForm(message) => message.size(),
+            Self::CredSuggestions(message) => message.size(),
+            Self::CredFillReq(message) => message.size(),
+            Self::CredFillRsp(message) => message.size(),
+            Self::CredSaveReq(message) => message.size(),
+            Self::CredSaveRsp(message) => message.size(),
+            Self::CertSelectReq(message) => message.size(),
+            Self::CertSelectRsp(message) => message.size(),
+            Self::CertSignReq(message) => message.size(),
+            Self::CertSignRsp(message) => message.size(),
+            Self::CertRelease(message) => message.size(),
             Self::Unknown { body, .. } => NowHeader::FIXED_PART_SIZE.saturating_add(body.len()),
         }
     }
@@ -310,6 +712,61 @@ impl_from_message!(OmniboxResult, NowBrowserOmniboxResultMsg);
 impl_from_message!(PromptReq, NowBrowserPromptReqMsg);
 impl_from_message!(PromptRsp, NowBrowserPromptRspMsg);
 impl_from_message!(PromptCancel, NowBrowserPromptCancelMsg);
+impl_from_message!(ChooserItems, NowBrowserChooserItemsMsg);
+impl_from_message!(ChooserState, NowBrowserChooserStateMsg);
+impl_from_message!(ChooserAction, NowBrowserChooserActionMsg);
+impl_from_message!(SitePermissionsReq, NowBrowserSitePermissionsReqMsg);
+impl_from_message!(SitePermissionsRsp, NowBrowserSitePermissionsRspMsg);
+impl_from_message!(SitePermissionSet, NowBrowserSitePermissionSetMsg);
+impl_from_message!(PopupShow, NowBrowserPopupShowMsg);
+impl_from_message!(PopupUpdate, NowBrowserPopupUpdateMsg);
+impl_from_message!(PopupHide, NowBrowserPopupHideMsg);
+impl_from_message!(PopupRsp, NowBrowserPopupRspMsg);
+impl_from_message!(PopupEvent, NowBrowserPopupEventMsg);
+impl_from_message!(Tooltip, NowBrowserTooltipMsg);
+impl_from_message!(PickerReq, NowBrowserPickerReqMsg);
+impl_from_message!(PickerRsp, NowBrowserPickerRspMsg);
+impl_from_message!(PickerCancel, NowBrowserPickerCancelMsg);
+impl_from_message!(PickerFiles, NowBrowserPickerFilesMsg);
+impl_from_message!(TransferOpen, NowBrowserTransferOpenMsg);
+impl_from_message!(TransferReadReq, NowBrowserTransferReadReqMsg);
+impl_from_message!(TransferReadRsp, NowBrowserTransferReadRspMsg);
+impl_from_message!(TransferWriteReq, NowBrowserTransferWriteReqMsg);
+impl_from_message!(TransferWriteRsp, NowBrowserTransferWriteRspMsg);
+impl_from_message!(TransferPush, NowBrowserTransferPushMsg);
+impl_from_message!(TransferCredit, NowBrowserTransferCreditMsg);
+impl_from_message!(TransferClose, NowBrowserTransferCloseMsg);
+impl_from_message!(ImagePut, NowBrowserImagePutMsg);
+impl_from_message!(ImageDelete, NowBrowserImageDeleteMsg);
 impl_from_message!(DownloadState, NowBrowserDownloadStateMsg);
 impl_from_message!(DownloadAction, NowBrowserDownloadActionMsg);
 impl_from_message!(DownloadRemoved, NowBrowserDownloadRemovedMsg);
+impl_from_message!(NotificationShow, NowBrowserNotificationShowMsg);
+impl_from_message!(NotificationClose, NowBrowserNotificationCloseMsg);
+impl_from_message!(NotificationEvent, NowBrowserNotificationEventMsg);
+impl_from_message!(OpenExternalReq, NowBrowserOpenExternalReqMsg);
+impl_from_message!(OpenExternalRsp, NowBrowserOpenExternalRspMsg);
+impl_from_message!(ShareReq, NowBrowserShareReqMsg);
+impl_from_message!(ShareRsp, NowBrowserShareRspMsg);
+impl_from_message!(OpenUrl, NowBrowserOpenUrlMsg);
+impl_from_message!(MediaSession, NowBrowserMediaSessionMsg);
+impl_from_message!(MediaCleared, NowBrowserMediaClearedMsg);
+impl_from_message!(MediaAction, NowBrowserMediaActionMsg);
+impl_from_message!(EnvUpdate, NowBrowserEnvUpdateMsg);
+impl_from_message!(SensorStart, NowBrowserSensorStartMsg);
+impl_from_message!(SensorStop, NowBrowserSensorStopMsg);
+impl_from_message!(SensorData, NowBrowserSensorDataMsg);
+impl_from_message!(TextState, NowBrowserTextStateMsg);
+impl_from_message!(TextComposition, NowBrowserTextCompositionMsg);
+impl_from_message!(TextCommit, NowBrowserTextCommitMsg);
+impl_from_message!(CredForm, NowBrowserCredFormMsg);
+impl_from_message!(CredSuggestions, NowBrowserCredSuggestionsMsg);
+impl_from_message!(CredFillReq, NowBrowserCredFillReqMsg);
+impl_from_message!(CredFillRsp, NowBrowserCredFillRspMsg);
+impl_from_message!(CredSaveReq, NowBrowserCredSaveReqMsg);
+impl_from_message!(CredSaveRsp, NowBrowserCredSaveRspMsg);
+impl_from_message!(CertSelectReq, NowBrowserCertSelectReqMsg);
+impl_from_message!(CertSelectRsp, NowBrowserCertSelectRspMsg);
+impl_from_message!(CertSignReq, NowBrowserCertSignReqMsg);
+impl_from_message!(CertSignRsp, NowBrowserCertSignRspMsg);
+impl_from_message!(CertRelease, NowBrowserCertReleaseMsg);
