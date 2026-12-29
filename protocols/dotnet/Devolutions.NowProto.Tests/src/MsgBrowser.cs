@@ -1989,31 +1989,32 @@ namespace Devolutions.NowProto.Tests
         [Fact]
         public void TransferCommitMessages()
         {
-            var req = new NowMsgBrowserTransferCommitReq(0x8000_0001);
-            byte[] reqBytes = [0x04, 0x00, 0x00, 0x00, 0x25, 0x0B, 0x00, 0x00, 0x01, 0x00, 0x00, 0x80];
+            var req = new NowMsgBrowserTransferCommitReq(9, 0x8000_0001);
+            byte[] reqBytes = [0x08, 0x00, 0x00, 0x00, 0x25, 0x0B, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x80];
             Assert.Equal(req, NowTest.MessageRoundtrip(req, reqBytes));
 
-            var okRsp = new NowMsgBrowserTransferCommitRsp(0x8000_0001);
+            var okRsp = new NowMsgBrowserTransferCommitRsp(9);
             byte[] okBytes =
             [
-                0x0E, 0x00, 0x00, 0x00, 0x25, 0x0C, 0x00, 0x00, 0x01, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00,
+                0x0E, 0x00, 0x00, 0x00, 0x25, 0x0C, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
                 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
             ];
             var decodedOk = NowTest.MessageRoundtrip(okRsp, okBytes);
             Assert.True(decodedOk.IsSuccess);
-            Assert.Equal(0x8000_0001u, decodedOk.StreamId);
+            Assert.Equal(9u, decodedOk.RequestId);
 
             var errRsp = NowMsgBrowserTransferCommitRsp.FromError(
-                0x8000_0001,
+                9,
                 new NowProtocolException(NowProtocolErrorCode.AccessDenied)
             );
             byte[] errBytes =
             [
-                0x0E, 0x00, 0x00, 0x00, 0x25, 0x0C, 0x00, 0x00, 0x01, 0x00, 0x00, 0x80, 0x01, 0x00, 0x01, 0x00,
+                0x0E, 0x00, 0x00, 0x00, 0x25, 0x0C, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
                 0x05, 0x00, 0x00, 0x00, 0x00, 0x00
             ];
             var decodedErr = NowTest.MessageRoundtrip(errRsp, errBytes);
             Assert.False(decodedErr.IsSuccess);
+            Assert.Equal(9u, decodedErr.RequestId);
             var ex = Assert.Throws<NowProtocolException>(() => decodedErr.ThrowIfError());
             Assert.Equal(NowProtocolErrorCode.AccessDenied, ex.NowProtocolError);
         }
@@ -2133,6 +2134,37 @@ namespace Devolutions.NowProto.Tests
                 NowDecodeException.ErrorKind.TransferChunkTooLarge,
                 Assert.Throws<NowDecodeException>(() => NowMessage.Read(new NowReadCursor(wire)).Deserialize<NowMsgBrowserTransferReadRsp>()).Kind
             );
+
+            // Wire WriteReq carrying 65,537 bytes must reject before allocating.
+            var writeBodySize = 16u + 3u + (NowMsgBrowserTransferReadReq.MaxChunkSize + 1);
+            var writeWire = new byte[8 + writeBodySize];
+            BitConverter.TryWriteBytes(writeWire.AsSpan(0, 4), writeBodySize);
+            writeWire[4] = NowBrowserMessageClass.Transfer;
+            writeWire[5] = (byte)BrowserTransferMessageKind.WriteReq;
+            writeWire[8] = 1; // requestId = 1
+            writeWire[12] = 2; // streamId = 2
+            writeWire[24] = 0x81;
+            writeWire[25] = 0x00;
+            writeWire[26] = 0x01;
+            Assert.Equal(
+                NowDecodeException.ErrorKind.TransferChunkTooLarge,
+                Assert.Throws<NowDecodeException>(() => NowMessage.Read(new NowReadCursor(writeWire)).Deserialize<NowMsgBrowserTransferWriteReq>()).Kind
+            );
+
+            // Wire Push carrying 65,537 bytes must reject before allocating.
+            var pushBodySize = 4u + 3u + (NowMsgBrowserTransferReadReq.MaxChunkSize + 1);
+            var pushWire = new byte[8 + pushBodySize];
+            BitConverter.TryWriteBytes(pushWire.AsSpan(0, 4), pushBodySize);
+            pushWire[4] = NowBrowserMessageClass.Transfer;
+            pushWire[5] = (byte)BrowserTransferMessageKind.Push;
+            pushWire[8] = 2; // streamId = 2
+            pushWire[12] = 0x81;
+            pushWire[13] = 0x00;
+            pushWire[14] = 0x01;
+            Assert.Equal(
+                NowDecodeException.ErrorKind.TransferChunkTooLarge,
+                Assert.Throws<NowDecodeException>(() => NowMessage.Read(new NowReadCursor(pushWire)).Deserialize<NowMsgBrowserTransferPush>()).Kind
+            );
         }
 
         [Fact]
@@ -2211,7 +2243,8 @@ namespace Devolutions.NowProto.Tests
                 Assert.Throws<NowEncodeException>(() => Encode(tooMany)).Kind
             );
 
-            byte[] actionRecord = [0x09, 0, 0, 0, 0, 0, 1, (byte)'A', 0, 0, 0];
+            byte[] actionRecord = [0x0A, 0, 0, 0, 0, 0, 1, (byte)'A', 0, 0, 0];
+            Assert.Equal(actionRecord, encoded[^actionRecord.Length..]);
             var countOffset = encoded.Length - 256 * actionRecord.Length - 2;
             Assert.Equal(0x41, encoded[countOffset]);
             Assert.Equal(0x00, encoded[countOffset + 1]);

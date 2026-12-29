@@ -1728,27 +1728,27 @@ fn picker_contacts_roundtrip_and_record_forward_compat() {
 #[test]
 fn transfer_commit_messages_roundtrip() {
     roundtrip(
-        NowBrowserTransferCommitReqMsg::new(0x8000_0001),
-        expect!["[04, 00, 00, 00, 25, 0B, 00, 00, 01, 00, 00, 80]"],
+        NowBrowserTransferCommitReqMsg::new(9, 0x8000_0001),
+        expect!["[08, 00, 00, 00, 25, 0B, 00, 00, 09, 00, 00, 00, 01, 00, 00, 80]"],
     );
-    let ok_rsp = NowBrowserTransferCommitRspMsg::new(0x8000_0001);
+    let ok_rsp = NowBrowserTransferCommitRspMsg::new(9);
     let NowBrowserMessage::TransferCommitRsp(decoded_ok) = roundtrip(
         ok_rsp,
-        expect!["[0E, 00, 00, 00, 25, 0C, 00, 00, 01, 00, 00, 80, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00]"],
+        expect!["[0E, 00, 00, 00, 25, 0C, 00, 00, 09, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00, 00]"],
     ) else {
         panic!("expected TransferCommitRsp");
     };
-    assert_eq!(decoded_ok.stream_id(), 0x8000_0001);
+    assert_eq!(decoded_ok.request_id(), 9);
     assert_eq!(decoded_ok.to_result(), Ok(()));
 
-    let err_rsp =
-        NowBrowserTransferCommitRspMsg::from_error(0x8000_0001, NowStatusError::new_proto(NowProtoError::AccessDenied));
+    let err_rsp = NowBrowserTransferCommitRspMsg::from_error(9, NowStatusError::new_proto(NowProtoError::AccessDenied));
     let NowBrowserMessage::TransferCommitRsp(decoded_err) = roundtrip(
         err_rsp,
-        expect!["[0E, 00, 00, 00, 25, 0C, 00, 00, 01, 00, 00, 80, 01, 00, 01, 00, 05, 00, 00, 00, 00, 00]"],
+        expect!["[0E, 00, 00, 00, 25, 0C, 00, 00, 09, 00, 00, 00, 01, 00, 01, 00, 05, 00, 00, 00, 00, 00]"],
     ) else {
         panic!("expected TransferCommitRsp");
     };
+    assert_eq!(decoded_err.request_id(), 9);
     assert!(decoded_err.to_result().is_err());
 }
 
@@ -1893,8 +1893,9 @@ fn notification_show_enforces_256_actions_limit() {
         vec![NowBrowserNotificationAction::button("A", 0); NowBrowserNotificationShowMsg::MAX_ACTIONS + 1];
     assert!(encode_vec(&NowBrowserMessage::from(too_many)).is_err());
 
-    // Patch wire action count from 256 (0x41, 0x00) to 257 (0x41, 0x01) and append one record.
-    let action_record = [0x09u8, 0, 0, 0, 0, 0, 1, b'A', 0, 0, 0];
+    // Patch wire action count from 256 (0x41, 0x00) to 257 (0x41, 0x01) and append one valid record.
+    let action_record = [0x0Au8, 0, 0, 0, 0, 0, 1, b'A', 0, 0, 0];
+    assert_eq!(&encoded[encoded.len() - action_record.len()..], &action_record);
     let count_offset = encoded.len() - 256 * action_record.len() - 2;
     assert_eq!(&encoded[count_offset..count_offset + 2], &[0x41, 0x00]);
     let mut over_wire = encoded;
@@ -1902,7 +1903,8 @@ fn notification_show_enforces_256_actions_limit() {
     over_wire.extend_from_slice(&action_record);
     let new_body_size = u32::try_from(over_wire.len() - 8).unwrap();
     over_wire[0..4].copy_from_slice(&new_body_size.to_le_bytes());
-    assert!(decode::<NowBrowserMessage>(&over_wire).is_err());
+    let err = decode::<NowBrowserMessage>(&over_wire).unwrap_err();
+    assert!(err.to_string().contains("256"), "unexpected error: {err}");
 }
 
 #[test]

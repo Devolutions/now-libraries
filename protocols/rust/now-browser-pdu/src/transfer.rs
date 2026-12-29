@@ -775,17 +775,21 @@ impl_encode_via_body!(NowBrowserImageDeleteMsg);
 /// NOW-BROWSER: NOW_BROWSER_TRANSFER_COMMIT_REQ_MSG
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NowBrowserTransferCommitReqMsg {
+    pub request_id: u32,
     pub stream_id: u32,
 }
 
 impl NowBrowserTransferCommitReqMsg {
-    pub fn new(stream_id: u32) -> Self {
-        Self { stream_id }
+    const SIZE: usize = 8;
+
+    pub fn new(request_id: u32, stream_id: u32) -> Self {
+        Self { request_id, stream_id }
     }
 
     pub(crate) fn decode_body(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
-        ensure_size!(ctx: "NOW_BROWSER_TRANSFER_COMMIT_REQ_MSG", in: src, size: 4);
+        ensure_size!(ctx: "NOW_BROWSER_TRANSFER_COMMIT_REQ_MSG", in: src, size: Self::SIZE);
         Ok(Self {
+            request_id: src.read_u32(),
             stream_id: src.read_u32(),
         })
     }
@@ -797,11 +801,12 @@ impl Body for NowBrowserTransferCommitReqMsg {
     const KIND: u8 = NowBrowserTransferMsgKind::COMMIT_REQ;
 
     fn body_size(&self) -> usize {
-        4
+        Self::SIZE
     }
 
     fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
-        ensure_size!(ctx: Self::NAME, in: dst, size: 4);
+        ensure_size!(ctx: Self::NAME, in: dst, size: Self::SIZE);
+        dst.write_u32(self.request_id);
         dst.write_u32(self.stream_id);
         Ok(())
     }
@@ -814,27 +819,27 @@ impl_encode_via_body!(NowBrowserTransferCommitReqMsg);
 /// NOW-BROWSER: NOW_BROWSER_TRANSFER_COMMIT_RSP_MSG
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NowBrowserTransferCommitRspMsg {
-    stream_id: u32,
+    request_id: u32,
     status: NowStatus<'static>,
 }
 
 impl NowBrowserTransferCommitRspMsg {
-    pub fn new(stream_id: u32) -> Self {
+    pub fn new(request_id: u32) -> Self {
         Self {
-            stream_id,
+            request_id,
             status: NowStatus::new_success(),
         }
     }
 
-    pub fn from_error(stream_id: u32, error: impl Into<NowStatusError>) -> Self {
+    pub fn from_error(request_id: u32, error: impl Into<NowStatusError>) -> Self {
         Self {
-            stream_id,
+            request_id,
             status: NowStatus::new_error(error),
         }
     }
 
-    pub fn stream_id(&self) -> u32 {
-        self.stream_id
+    pub fn request_id(&self) -> u32 {
+        self.request_id
     }
 
     pub fn to_result(&self) -> Result<(), NowStatusError> {
@@ -844,7 +849,7 @@ impl NowBrowserTransferCommitRspMsg {
     pub(crate) fn decode_body(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
         ensure_size!(ctx: "NOW_BROWSER_TRANSFER_COMMIT_RSP_MSG", in: src, size: 4);
         Ok(Self {
-            stream_id: src.read_u32(),
+            request_id: src.read_u32(),
             status: NowStatus::decode(src)?.into_owned(),
         })
     }
@@ -861,7 +866,7 @@ impl Body for NowBrowserTransferCommitRspMsg {
 
     fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
         ensure_size!(ctx: Self::NAME, in: dst, size: 4);
-        dst.write_u32(self.stream_id);
+        dst.write_u32(self.request_id);
         self.status.encode(dst)
     }
 }

@@ -161,13 +161,13 @@ namespace Devolutions.NowProto.Browser
             cursor.EnsureEnoughBytes(4);
             var requestId = cursor.ReadUInt32Le();
             var status = NowStatus.Deserialize(cursor);
-            var data = cursor.ReadVarBuf().ToArray();
-            if (data.Length > NowMsgBrowserTransferReadReq.MaxChunkSize)
+            var data = cursor.ReadVarBuf();
+            if (data.Count > NowMsgBrowserTransferReadReq.MaxChunkSize)
             {
                 throw new NowDecodeException(NowDecodeException.ErrorKind.TransferChunkTooLarge);
             }
 
-            return new NowMsgBrowserTransferReadRsp(requestId, status, data, (flags & EofFlag) != 0);
+            return new NowMsgBrowserTransferReadRsp(requestId, status, data.ToArray(), (flags & EofFlag) != 0);
         }
 
         ushort INowSerialize.Flags => IsEof ? EofFlag : (ushort)0;
@@ -243,13 +243,13 @@ namespace Devolutions.NowProto.Browser
             var requestId = cursor.ReadUInt32Le();
             var streamId = cursor.ReadUInt32Le();
             var offset = cursor.ReadUInt64Le();
-            var data = cursor.ReadVarBuf().ToArray();
-            if (data.Length > NowMsgBrowserTransferReadReq.MaxChunkSize)
+            var data = cursor.ReadVarBuf();
+            if (data.Count > NowMsgBrowserTransferReadReq.MaxChunkSize)
             {
                 throw new NowDecodeException(NowDecodeException.ErrorKind.TransferChunkTooLarge);
             }
 
-            return new NowMsgBrowserTransferWriteReq(requestId, streamId, offset, data, (flags & TruncateFlag) != 0);
+            return new NowMsgBrowserTransferWriteReq(requestId, streamId, offset, data.ToArray(), (flags & TruncateFlag) != 0);
         }
 
         ushort INowSerialize.Flags => Truncate ? TruncateFlag : (ushort)0;
@@ -349,13 +349,13 @@ namespace Devolutions.NowProto.Browser
         {
             cursor.EnsureEnoughBytes(4);
             var streamId = cursor.ReadUInt32Le();
-            var data = cursor.ReadVarBuf().ToArray();
-            if (data.Length > NowMsgBrowserTransferReadReq.MaxChunkSize)
+            var data = cursor.ReadVarBuf();
+            if (data.Count > NowMsgBrowserTransferReadReq.MaxChunkSize)
             {
                 throw new NowDecodeException(NowDecodeException.ErrorKind.TransferChunkTooLarge);
             }
 
-            return new NowMsgBrowserTransferPush(streamId, data, (flags & LastFlag) != 0);
+            return new NowMsgBrowserTransferPush(streamId, data.ToArray(), (flags & LastFlag) != 0);
         }
 
         ushort INowSerialize.Flags => Last ? LastFlag : (ushort)0;
@@ -508,13 +508,13 @@ namespace Devolutions.NowProto.Browser
                 throw new NowDecodeException(NowDecodeException.ErrorKind.InvalidImage);
             }
 
-            var data = cursor.ReadVarBuf().ToArray();
-            if (data.Length == 0)
+            var data = cursor.ReadVarBuf();
+            if (data.Count == 0)
             {
                 throw new NowDecodeException(NowDecodeException.ErrorKind.InvalidImage);
             }
 
-            return new NowMsgBrowserImagePut(imageId, width, height, scale, data);
+            return new NowMsgBrowserImagePut(imageId, width, height, scale, data.ToArray());
         }
 
         ushort INowSerialize.Flags => 0;
@@ -579,7 +579,7 @@ namespace Devolutions.NowProto.Browser
     ///
     /// NOW-BROWSER: NOW_BROWSER_TRANSFER_COMMIT_REQ_MSG
     /// </summary>
-    public sealed record NowMsgBrowserTransferCommitReq(uint StreamId)
+    public sealed record NowMsgBrowserTransferCommitReq(uint RequestId, uint StreamId)
         : INowSerialize, INowDeserialize<NowMsgBrowserTransferCommitReq>
     {
         public static byte TypeMessageClass => NowBrowserMessageClass.Transfer;
@@ -590,16 +590,19 @@ namespace Devolutions.NowProto.Browser
 
         static NowMsgBrowserTransferCommitReq INowDeserialize<NowMsgBrowserTransferCommitReq>.Deserialize(ushort flags, NowReadCursor cursor)
         {
-            cursor.EnsureEnoughBytes(4);
-            return new NowMsgBrowserTransferCommitReq(cursor.ReadUInt32Le());
+            cursor.EnsureEnoughBytes(8);
+            var requestId = cursor.ReadUInt32Le();
+            var streamId = cursor.ReadUInt32Le();
+            return new NowMsgBrowserTransferCommitReq(requestId, streamId);
         }
 
         ushort INowSerialize.Flags => 0;
-        uint INowSerialize.BodySize => 4;
+        uint INowSerialize.BodySize => 8;
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
-            cursor.EnsureEnoughBytes(4);
+            cursor.EnsureEnoughBytes(8);
+            cursor.WriteUint32Le(RequestId);
             cursor.WriteUint32Le(StreamId);
         }
     }
@@ -620,9 +623,9 @@ namespace Devolutions.NowProto.Browser
         static NowMsgBrowserTransferCommitRsp INowDeserialize<NowMsgBrowserTransferCommitRsp>.Deserialize(ushort flags, NowReadCursor cursor)
         {
             cursor.EnsureEnoughBytes(4);
-            var streamId = cursor.ReadUInt32Le();
+            var requestId = cursor.ReadUInt32Le();
             var status = NowStatus.Deserialize(cursor);
-            return new NowMsgBrowserTransferCommitRsp(streamId, status);
+            return new NowMsgBrowserTransferCommitRsp(requestId, status);
         }
 
         ushort INowSerialize.Flags => 0;
@@ -631,27 +634,27 @@ namespace Devolutions.NowProto.Browser
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {
             cursor.EnsureEnoughBytes(4);
-            cursor.WriteUint32Le(StreamId);
+            cursor.WriteUint32Le(RequestId);
             _status.Serialize(cursor);
         }
 
-        private NowMsgBrowserTransferCommitRsp(uint streamId, NowStatus status)
+        private NowMsgBrowserTransferCommitRsp(uint requestId, NowStatus status)
         {
-            StreamId = streamId;
+            RequestId = requestId;
             _status = status;
         }
 
-        public NowMsgBrowserTransferCommitRsp(uint streamId)
-            : this(streamId, NowStatus.Success())
+        public NowMsgBrowserTransferCommitRsp(uint requestId)
+            : this(requestId, NowStatus.Success())
         {
         }
 
-        public static NowMsgBrowserTransferCommitRsp FromError(uint streamId, NowStatusException error)
+        public static NowMsgBrowserTransferCommitRsp FromError(uint requestId, NowStatusException error)
         {
-            return new NowMsgBrowserTransferCommitRsp(streamId, NowStatus.Error(error));
+            return new NowMsgBrowserTransferCommitRsp(requestId, NowStatus.Error(error));
         }
 
-        public uint StreamId { get; }
+        public uint RequestId { get; }
         public bool IsSuccess => _status.IsSuccess;
 
         public void ThrowIfError()

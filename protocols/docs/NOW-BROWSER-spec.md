@@ -2021,8 +2021,11 @@ packet-beta
   32-39: "msgClass"
   40-47: "msgType"
   48-63: "msgFlags"
-  64-95: "streamId"
+  64-95: "requestId"
+  96-127: "streamId"
 ```
+
+**requestId (4 bytes)**: A requester-allocated NOW_BROWSER_ID matching the response.
 
 **streamId (4 bytes)**: The writable stream to commit.
 
@@ -2037,11 +2040,11 @@ packet-beta
   32-39: "msgClass"
   40-47: "msgType"
   48-63: "msgFlags"
-  64-95: "streamId"
+  64-95: "requestId"
   96-127: "status (variable)"
 ```
 
-**streamId (4 bytes)**: The stream that was committed.
+**requestId (4 bytes)**: The `requestId` from the request.
 
 **status (variable)**: A NOW_STATUS reporting success or the commit failure. After a successful
 commit, the peer closes the stream with [NOW_BROWSER_TRANSFER_CLOSE_MSG](#now_browser_transfer_close_msg)
@@ -3092,10 +3095,14 @@ Resynchronization follows these rules:
   [NOW_BROWSER_CERT_SIGN_REQ_MSG](#now_browser_cert_sign_req_msg) requests on resync, because
   private-key signing is non-idempotent and may trigger a hardware PIN prompt. In addition, the
   client ignores a duplicate `requestId` for any request it is already handling.
-- **Partial picker file batches**: On resync, the server drops any partially buffered
-  [NOW_BROWSER_PICKER_FILES_MSG](#now_browser_picker_files_msg) entries held for pickers that have
-  not yet received [NOW_BROWSER_PICKER_RSP_MSG](#now_browser_picker_rsp_msg), and the client does
-  not resume a half-sent `NOW_BROWSER_PICKER_FILES_MSG` sequence across a resync.
+- **Buffered picker file batches**: Because `NOW_BROWSER_RESYNC_MSG` keeps every outstanding picker
+  valid, the server preserves any [NOW_BROWSER_PICKER_FILES_MSG](#now_browser_picker_files_msg)
+  entries already buffered for an outstanding `pickerId` across a resync, and the client continues
+  sending any remaining batches followed by
+  [NOW_BROWSER_PICKER_RSP_MSG](#now_browser_picker_rsp_msg). Buffered entries are discarded only
+  when the picker completes, is cancelled with
+  [NOW_BROWSER_PICKER_CANCEL_MSG](#now_browser_picker_cancel_msg), its tab closes, or the channel
+  closes.
 
 # Security Considerations
 
