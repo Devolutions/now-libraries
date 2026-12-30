@@ -61,7 +61,7 @@ namespace Devolutions.NowProto.Browser
         /// </summary>
         public bool IdentifiesSite => Serialized.Length != 0 && !IsOpaque;
 
-        internal uint Size => NowVarStr.LengthOf(Serialized) + NowVarStr.LengthOf(Display);
+        internal uint Size => NowBrowserWire.CheckedSize(() => checked(NowVarStr.LengthOf(Serialized) + NowVarStr.LengthOf(Display)));
 
         internal void Serialize(NowWriteCursor cursor)
         {
@@ -234,6 +234,35 @@ namespace Devolutions.NowProto.Browser
         /// </summary>
         TabModal = 0x0004,
         Embedded = 0x0008,
+
+        /// <summary>
+        /// For LeavePage (0x0005), the navigation reloads the page rather than leaving it.
+        /// </summary>
+        Reload = 0x0010,
+    }
+
+    /// <summary>
+    /// Flags of an HTTP sign-in prompt payload.
+    /// </summary>
+    [Flags]
+    public enum NowBrowserHttpAuthFlags : byte
+    {
+        None = 0,
+        Proxy = 0x01,
+        Failed = 0x02,
+        Insecure = 0x04,
+    }
+
+    /// <summary>
+    /// Kind of confirmation prompt (0x0007).
+    /// </summary>
+    public enum NowBrowserConfirmationKind : ushort
+    {
+        FolderUpload = 0x0001,
+        DangerousSave = 0x0002,
+        BlockedLocation = 0x0003,
+        FormResubmission = 0x0004,
+        FileEditing = 0x0005,
     }
 
     /// <summary>
@@ -337,6 +366,48 @@ namespace Devolutions.NowProto.Browser
     /// </summary>
     internal static class NowBrowserWire
     {
+        private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+        /// <summary>
+        /// Runs a size calculation whose caller uses <c>checked(...)</c>, converting arithmetic overflow
+        /// into <see cref="NowEncodeException"/> with <see cref="NowEncodeException.ErrorKind.MessageTooLarge"/>.
+        /// </summary>
+        public static uint CheckedSize(Func<uint> compute)
+        {
+            try
+            {
+                return compute();
+            }
+            catch (OverflowException)
+            {
+                throw new NowEncodeException(NowEncodeException.ErrorKind.MessageTooLarge);
+            }
+        }
+
+        public static uint CheckedAdd(uint a, uint b)
+        {
+            try
+            {
+                return checked(a + b);
+            }
+            catch (OverflowException)
+            {
+                throw new NowEncodeException(NowEncodeException.ErrorKind.MessageTooLarge);
+            }
+        }
+
+        public static uint CheckedMul(uint a, uint b)
+        {
+            try
+            {
+                return checked(a * b);
+            }
+            catch (OverflowException)
+            {
+                throw new NowEncodeException(NowEncodeException.ErrorKind.MessageTooLarge);
+            }
+        }
+
         /// <summary>
         /// Reads a NOW_BROWSER_LIST count no larger than the bytes left, since every element takes
         /// at least one byte.
@@ -353,7 +424,7 @@ namespace Devolutions.NowProto.Browser
         }
 
         /// <summary>
-        /// Reads a NOW_VARSTR, refusing a terminator other than 0x00.
+        /// Reads a NOW_VARSTR, refusing invalid UTF-8, a terminator other than 0x00, or embedded U+0000.
         /// NOW-BROWSER text never contains U+0000, so that a receiver handing it to a C string API
         /// does not see it truncated.
         /// </summary>
@@ -366,7 +437,16 @@ namespace Devolutions.NowProto.Browser
                 throw new NowDecodeException(NowDecodeException.ErrorKind.InvalidStringTerminator);
             }
 
-            var value = Encoding.UTF8.GetString(data);
+            string value;
+            try
+            {
+                value = StrictUtf8.GetString(data);
+            }
+            catch (DecoderFallbackException)
+            {
+                throw new NowDecodeException(NowDecodeException.ErrorKind.InvalidUtf8);
+            }
+
             if (value.Contains('\0'))
             {
                 throw new NowDecodeException(NowDecodeException.ErrorKind.StringContainsNull);
@@ -390,7 +470,34 @@ namespace Devolutions.NowProto.Browser
         /// </summary>
         public static uint PayloadSize(uint length)
         {
-            return NowVarU32.LengthOf(length) + length;
+            return CheckedAdd(NowVarU32.LengthOf(length), length);
+        }
+
+        /// <summary>
+        /// The encoded size of one record in a NOW_BROWSER_RECORD_LIST, framed as a NOW_VARBUF.
+        /// </summary>
+        public static uint RecordSize(uint innerLength)
+        {
+            return PayloadSize(innerLength);
+        }
+
+        /// <summary>
+        /// Writes one NOW_BROWSER_RECORD_LIST record framed as a NOW_VARBUF.
+        /// </summary>
+        public static void WriteRecord(this NowWriteCursor cursor, uint innerLength, Action<NowWriteCursor> write)
+        {
+            cursor.WriteVarU32(innerLength);
+            cursor.EnsureEnoughBytes(innerLength);
+            write(cursor);
+        }
+
+        /// <summary>
+        /// Reads one NOW_BROWSER_RECORD_LIST record from its NOW_VARBUF slice, silently ignoring
+        /// any trailing bytes appended by a newer minor version.
+        /// </summary>
+        public static T ReadRecord<T>(this NowReadCursor cursor, Func<NowReadCursor, T> read)
+        {
+            return read(cursor.ReadPayload());
         }
 
         /// <summary>

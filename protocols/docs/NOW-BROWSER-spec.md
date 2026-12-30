@@ -15,6 +15,7 @@ TOC is generated in [Obsidian](obsidian.md) via
 		- [Reused NOW-PROTO Structures](#reused-now-proto-structures)
 		- [NOW_BROWSER_ID](#now_browser_id)
 		- [NOW_BROWSER_LIST](#now_browser_list)
+		- [NOW_BROWSER_RECORD_LIST](#now_browser_record_list)
 		- [NOW_BROWSER_CONTEXT](#now_browser_context)
 		- [NOW_BROWSER_ORIGIN](#now_browser_origin)
 		- [NOW_BROWSER_RECT](#now_browser_rect)
@@ -118,9 +119,11 @@ stays on that channel and NOW-BROWSER carries at most the interface around it:
 5. **Unknown is not fatal.** A client that meets a permission kind, chooser kind or property it
    does not know renders the server's fallback text or skips the entry; it does not close the
    channel.
-6. **Messages grow only at their end.** A minor version may append fields to a message or to a
-   payload, which is why every payload is length-prefixed. A receiver ignores the bytes that follow
-   the fields it knows, at the end of a message and at the end of a payload.
+6. **Messages grow only at their end.** A minor version may append fields to a message, to a
+   payload, or to any structured record carried inside a
+   [NOW_BROWSER_RECORD_LIST](#now_browser_record_list), which is why every payload and every record
+   element is length-prefixed. A receiver ignores the bytes that follow the fields it knows, at the
+   end of a message, a payload, and a record element.
 
 # Transport
 
@@ -198,7 +201,8 @@ the wrong side, is malformed.
 
 ### NOW_BROWSER_LIST
 
-A list of elements of one type.
+A list of primitive or self-framing elements of one type (such as integers, floating-point numbers,
+`NOW_VARSTR`, `NOW_VARBUF`, or `NOW_BROWSER_ENV_PROPERTY`).
 
 ```mermaid
 packet-beta
@@ -209,6 +213,24 @@ packet-beta
 **count (variable)**: A NOW_VARU32 containing the number of elements.
 
 **elements (variable)**: `count` elements, encoded one after the other.
+
+### NOW_BROWSER_RECORD_LIST
+
+A list of structured record elements of one type, each individually length-prefixed so that future
+minor versions may append fields to the record without breaking older peers.
+
+```mermaid
+packet-beta
+  0-31: "count (variable)"
+  32-63: "records (variable)"
+```
+
+**count (variable)**: A NOW_VARU32 containing the number of records.
+
+**records (variable)**: `count` records, each framed as a `NOW_VARBUF` (a `NOW_VARU32` byte length
+followed by that many bytes of the encoded record). When decoding each record, a receiver creates a
+bounded cursor over its `NOW_VARBUF` slice and silently ignores any trailing bytes beyond the fields
+it knows.
 
 ### NOW_BROWSER_CONTEXT
 
@@ -391,8 +413,8 @@ the smaller of the two.
 [NOW_BROWSER_IMAGE_PUT_MSG](#now_browser_image_put_msg)). The server echoes the client's value or
 less, and keeps the images it sends within it.
 
-**capabilities (variable)**: A NOW_BROWSER_LIST of NOW_BROWSER_CAPABILITY structures, at most one
-per class. A class missing from the list has no capabilities.
+**capabilities (variable)**: A NOW_BROWSER_RECORD_LIST of NOW_BROWSER_CAPABILITY structures, at most
+one per class. A class missing from the list has no capabilities.
 
 **languages (variable)**: A NOW_VARSTR containing the client user's interface languages as a
 comma-separated list of BCP 47 tags, most preferred first, such as `fr-CA,fr,en`. The server uses
@@ -516,11 +538,21 @@ once for each request, before the state it resends. The message has no body.
 
 Direction: both. Class 0x20, type NOW_BROWSER_CANCEL_MSG_ID (0x03).
 
-Cancels an outstanding request of a class that has no cancel message of its own, following the
-[Request Life Cycle](#request-life-cycle). Prompts and pickers are withdrawn with
-[NOW_BROWSER_PROMPT_CANCEL_MSG](#now_browser_prompt_cancel_msg) and
-[NOW_BROWSER_PICKER_CANCEL_MSG](#now_browser_picker_cancel_msg), and popups are hidden with their
-own messages; a receiver ignores this message for those classes.
+Cancels an outstanding request that has no dedicated cancel or hide message of its own, following
+the [Request Life Cycle](#request-life-cycle). Dedicated cancel/hide messages apply only to the
+three specific message pairs:
+
+- `(0x22, 0x01)` [NOW_BROWSER_PROMPT_REQ_MSG](#now_browser_prompt_req_msg) — withdrawn with
+  [NOW_BROWSER_PROMPT_CANCEL_MSG](#now_browser_prompt_cancel_msg).
+- `(0x23, 0x01)` [NOW_BROWSER_POPUP_SHOW_MSG](#now_browser_popup_show_msg) — hidden with
+  [NOW_BROWSER_POPUP_HIDE_MSG](#now_browser_popup_hide_msg).
+- `(0x24, 0x01)` [NOW_BROWSER_PICKER_REQ_MSG](#now_browser_picker_req_msg) — withdrawn with
+  [NOW_BROWSER_PICKER_CANCEL_MSG](#now_browser_picker_cancel_msg).
+
+A receiver ignores `NOW_BROWSER_CANCEL_MSG` for those three `(class, type)` pairs. Other requests in
+those classes — in particular `(0x22, 0x07)`
+[NOW_BROWSER_SITE_PERMISSIONS_REQ_MSG](#now_browser_site_permissions_req_msg) — ARE cancellable via
+`NOW_BROWSER_CANCEL_MSG`.
 
 ```mermaid
 packet-beta
@@ -655,7 +687,14 @@ view. Empty if not applicable.
 
 ### NOW_BROWSER_TAB_CLOSED_MSG
 
-Reports that a tab closed. Every outstanding request of the tab is cancelled with it.
+Reports that a tab closed. Closing a tab implicitly cancels every outstanding request bound to that
+`tabId` (prompts, choosers, popups, pickers, credential fill/save/certificate-selection requests,
+history and omnibox queries, open-external and share requests) and clears all per-tab client UI
+state (in-use indicators, fullscreen state, status text, tooltip, find results, media session,
+focused text field state, and non-persistent notifications bound to that `tabId`). The client
+removes those objects without sending responses, and the server does not need to send separate
+cancel, hide, or clear messages for them. Persistent notifications (`tabId == 0`) and downloads
+survive tab closure.
 
 ```mermaid
 packet-beta
@@ -846,11 +885,13 @@ packet-beta
 **status (variable)**: A NOW_STATUS. On error, `currentIndex` is 0 and `entries` is empty, and the
 client ignores both.
 
-**currentIndex (4 bytes)**: The index of the current entry in `entries`.
+**currentIndex (4 bytes)**: The index of the current entry in `entries`. When `entries` is empty
+(for example, a newly opened tab before any navigation commits), `currentIndex` is 0 and ignored;
+otherwise `currentIndex` MUST be less than the number of entries.
 
-**entries (variable)**: A NOW_BROWSER_LIST of entries, oldest first, each a NOW_BROWSER_IMAGE_REF
-(icon), a NOW_VARSTR (title) and a NOW_VARSTR (display URL). The Go to history entry command takes
-an offset from `currentIndex`.
+**entries (variable)**: A NOW_BROWSER_RECORD_LIST of entries, oldest first, each a
+NOW_BROWSER_IMAGE_REF (icon), a NOW_VARSTR (title) and a NOW_VARSTR (display URL). The Go to
+history entry command takes an offset from `currentIndex`.
 
 ### NOW_BROWSER_OMNIBOX_QUERY_MSG
 
@@ -896,7 +937,7 @@ request.
 
 **inlineCompletion (variable)**: A NOW_VARSTR the client may append after the typed text, selected.
 
-**suggestions (variable)**: A NOW_BROWSER_LIST of suggestions, each:
+**suggestions (variable)**: A NOW_BROWSER_RECORD_LIST of suggestions, each:
 
 ```mermaid
 packet-beta
@@ -959,6 +1000,7 @@ packet-beta
 | NOW_BROWSER_PROMPT_QUIET<br>0x0002 | The server suggests an unobtrusive presentation, such as an icon in the address bar instead of a dialog, for origins that are often refused. |
 | NOW_BROWSER_PROMPT_TAB_MODAL<br>0x0004 | The page is blocked until the answer. The client keeps the prompt visible whenever the tab is. |
 | NOW_BROWSER_PROMPT_EMBEDDED<br>0x0008 | The request comes from an embedded frame; `embedderOrigin` is set. |
+| NOW_BROWSER_PROMPT_RELOAD<br>0x0010 | For Leave page (`0x0005`), the navigation reloads the page rather than leaving it. |
 
 **requestId (4 bytes)**: A NOW_BROWSER_ID for this prompt.
 
@@ -1067,7 +1109,7 @@ packet-beta
 | NOW_BROWSER_SCOPE_SESSION<br>0x00000002 | Until the user leaves the site or the browser session ends. |
 | NOW_BROWSER_SCOPE_PERSISTENT<br>0x00000004 | Remembered in the browser profile. |
 
-**permissions (variable)**: A NOW_BROWSER_LIST of NOW_BROWSER_PERMISSION_REQUEST:
+**permissions (variable)**: A NOW_BROWSER_RECORD_LIST of NOW_BROWSER_PERMISSION_REQUEST:
 
 ```mermaid
 packet-beta
@@ -1255,10 +1297,10 @@ share the client's own screen instead, that is a function for an RDP channel, no
 
 Kind 0x0009. A federated sign-in account chooser.
 
-Request payload: a NOW_BROWSER_ORIGIN for the identity provider, followed by a NOW_BROWSER_LIST of
-accounts, each a NOW_VARSTR identifier, NOW_VARSTR name, NOW_VARSTR email, NOW_BROWSER_IMAGE_REF
-picture, and a flags byte (0x01: returning user). Answer payload, required when ALLOW: the chosen
-account's NOW_VARSTR identifier.
+Request payload: a NOW_BROWSER_ORIGIN for the identity provider, followed by a
+NOW_BROWSER_RECORD_LIST of accounts, each a NOW_VARSTR identifier, NOW_VARSTR name, NOW_VARSTR
+email, NOW_BROWSER_IMAGE_REF picture, and a flags byte (0x01: returning user). Answer payload,
+required when ALLOW: the chosen account's NOW_VARSTR identifier.
 
 ### App installation
 
@@ -1284,7 +1326,7 @@ packet-beta
 
 **msgFlags (2 bytes)**: NOW_BROWSER_CHOOSER_REPLACE (0x0001): the list replaces every item shown.
 
-**items (variable)**: A NOW_BROWSER_LIST of items:
+**items (variable)**: A NOW_BROWSER_RECORD_LIST of items:
 
 ```mermaid
 packet-beta
@@ -1378,9 +1420,10 @@ packet-beta
   128-159: "entries (variable)"
 ```
 
-**entries (variable)**: A NOW_BROWSER_LIST of entries, each a NOW_BROWSER_ORIGIN, a permission
-(2 bytes, as in [Permission prompts](#permission-prompts)), a setting (1 byte: 0 ask, 1 allow,
-2 block), a flags byte (0x01: set by policy, so the client shows it read-only) and a NOW_VARSTR label.
+**entries (variable)**: A NOW_BROWSER_RECORD_LIST of entries, each a NOW_BROWSER_ORIGIN, a
+permission (2 bytes, as in [Permission prompts](#permission-prompts)), a setting (1 byte: 0 ask,
+1 allow, 2 block; unknown values are preserved for forward compatibility), a flags byte (0x01: set
+by policy, so the client shows it read-only) and a NOW_VARSTR label.
 
 ### NOW_BROWSER_SITE_PERMISSION_SET_MSG
 
@@ -1461,8 +1504,8 @@ autofill and datalist, a zero-size rectangle at the pointer for a context menu.
 **fontSize (4 bytes)**: A size hint in pixels at the desktop scale, for `<select>` popups whose
 page sets it; 0 for the client's default.
 
-**items (variable)**: A NOW_BROWSER_LIST of NOW_BROWSER_POPUP_ITEM in display order. An item of a
-submenu names the submenu item in `parentId`; items of one submenu appear in the list in their
+**items (variable)**: A NOW_BROWSER_RECORD_LIST of NOW_BROWSER_POPUP_ITEM in display order. An item
+of a submenu names the submenu item in `parentId`; items of one submenu appear in the list in their
 display order, anywhere after their parent.
 
 #### NOW_BROWSER_POPUP_ITEM
@@ -1629,7 +1672,7 @@ packet-beta
 | 0x04 | Folder open | [File request](#file-requests). | [File answer](#file-answers). |
 | 0x05 | File save | [File request](#file-requests). | [File answer](#file-answers) with one entry. |
 | 0x06 | Eyedropper | None. | The color under the pointer (4 bytes). |
-| 0x07 | Contacts | Properties (1 byte: 0x01 name, 0x02 email, 0x04 telephone, 0x08 address), then a flags byte (0x01 several contacts). | A NOW_BROWSER_LIST of contacts, each four NOW_BROWSER_LISTs of NOW_VARSTR: names, emails, telephones and addresses, in that order; a list is empty when its property was not requested. |
+| 0x07 | Contacts | Properties (1 byte: 0x01 name, 0x02 email, 0x04 telephone, 0x08 address), then a flags byte (0x01 several contacts). | A NOW_BROWSER_RECORD_LIST of contacts, each four NOW_BROWSER_LISTs of NOW_VARSTR: names, emails, telephones and addresses, in that order; a list is empty when its property was not requested. |
 
 **anchor (16 bytes)**: A NOW_BROWSER_RECT of the element that opened the picker, for clients that
 attach pickers to elements; zero for file pickers.
@@ -1663,8 +1706,9 @@ packet-beta
 **startIn (1 byte)**: The folder to open in: 0 the client's choice, 1 documents, 2 downloads,
 3 desktop, 4 pictures, 5 music, 6 videos.
 
-**accept (variable)**: A NOW_BROWSER_LIST of file types, each a NOW_VARSTR description, followed by
-a NOW_VARSTR comma-separated list of media types and extensions such as `image/png,.png,.apng`.
+**accept (variable)**: A NOW_BROWSER_RECORD_LIST of file types, each a NOW_VARSTR description,
+followed by a NOW_VARSTR comma-separated list of media types and extensions such as
+`image/png,.png,.apng`.
 
 **suggestedName (variable)**: A NOW_VARSTR file name for saves; empty otherwise. Page-controlled.
 
@@ -1682,7 +1726,7 @@ When the entries do not fit in one message, the client sends the first ones in
 [NOW_BROWSER_PICKER_FILES_MSG](#now_browser_picker_files_msg) messages before the response, and the
 response's list holds the last ones; the answer is every entry, in the order sent.
 
-A NOW_BROWSER_LIST of NOW_BROWSER_PICKED_FILE:
+A NOW_BROWSER_RECORD_LIST of NOW_BROWSER_PICKED_FILE:
 
 ```mermaid
 packet-beta
@@ -1714,11 +1758,13 @@ holds no handle per file. 0x02 drive: the file is `drivePath` on the MS-RDPEFS d
 
 **driveDeviceId (4 bytes)**: The MS-RDPEFS DeviceId for drive delivery, otherwise 0.
 
-**name (variable)**: A NOW_VARSTR file name without folders.
+**name (variable)**: A NOW_VARSTR file name without folders. It MUST NOT contain `/`, `\`, or `:`,
+and MUST NOT be `.` or `..`; a message breaking this rule is malformed.
 
 **relativePath (variable)**: A NOW_VARSTR path with `/` separators for folder picks; empty otherwise.
-Each of its segments is a file or folder name: it is not empty, `.` or `..`, and contains no `\`, so
-the path never leads outside the folder. The server rejects an answer whose path breaks this rule.
+Each of its segments is a file or folder name: it is not empty, `.` or `..`, and contains no `\` or
+`:`, so the path never leads outside the folder or names a drive or alternate data stream. A message
+breaking this rule is malformed.
 
 **mediaType (variable)**: A NOW_VARSTR media type if the client knows it, otherwise empty.
 
@@ -1764,7 +1810,8 @@ packet-beta
   96-127: "files (variable)"
 ```
 
-**files (variable)**: A NOW_BROWSER_LIST of NOW_BROWSER_PICKED_FILE, the next entries of the answer.
+**files (variable)**: A NOW_BROWSER_RECORD_LIST of NOW_BROWSER_PICKED_FILE, the next entries of
+the answer.
 
 ### NOW_BROWSER_PICKER_CANCEL_MSG
 
@@ -1798,6 +1845,8 @@ the other side reads, writes or receives.
 | 0x08 | [NOW_BROWSER_TRANSFER_CLOSE_MSG](#now_browser_transfer_close_msg) | both |
 | 0x09 | [NOW_BROWSER_IMAGE_PUT_MSG](#now_browser_image_put_msg) | S→C |
 | 0x0A | [NOW_BROWSER_IMAGE_DELETE_MSG](#now_browser_image_delete_msg) | S→C |
+| 0x0B | [NOW_BROWSER_TRANSFER_COMMIT_REQ_MSG](#now_browser_transfer_commit_req_msg) | both |
+| 0x0C | [NOW_BROWSER_TRANSFER_COMMIT_RSP_MSG](#now_browser_transfer_commit_rsp_msg) | both |
 
 The **owner** opens a stream and holds its data: the client for files its user picked, the server
 for downloads, print documents and shared files. The **peer** uses it. Positioned reads and writes
@@ -1866,7 +1915,8 @@ packet-beta
 
 **msgFlags (2 bytes)**: NOW_BROWSER_TRANSFER_EOF (0x0001) when `data` ends at the end of the stream.
 
-**data (variable)**: A NOW_VARBUF of at most the requested length; shorter only at the end.
+**data (variable)**: A NOW_VARBUF of at most the requested length (at most 65 536 bytes); shorter
+only at the end.
 
 ### NOW_BROWSER_TRANSFER_WRITE_REQ_MSG
 
@@ -1955,6 +2005,50 @@ packet-beta
 **msgFlags (2 bytes)**: NOW_BROWSER_TRANSFER_COMMIT (0x0001), sent by the peer after writing: keep
 the written data. Without it, written data is discarded. The owner SHOULD make a committed save
 replace the target at once, as File System Access writes to a swap file and moves it into place.
+When the peer needs confirmation that the commit succeeded (for example to report disk-full,
+locked-file, or permission errors back to a web page), it sends
+[NOW_BROWSER_TRANSFER_COMMIT_REQ_MSG](#now_browser_transfer_commit_req_msg) before closing instead
+of relying on a fire-and-forget commit flag.
+
+### NOW_BROWSER_TRANSFER_COMMIT_REQ_MSG
+
+Asks the owner of a writable stream to flush and atomically commit the written data, reporting the
+outcome in [NOW_BROWSER_TRANSFER_COMMIT_RSP_MSG](#now_browser_transfer_commit_rsp_msg).
+
+```mermaid
+packet-beta
+  0-31: "msgSize"
+  32-39: "msgClass"
+  40-47: "msgType"
+  48-63: "msgFlags"
+  64-95: "requestId"
+  96-127: "streamId"
+```
+
+**requestId (4 bytes)**: A requester-allocated NOW_BROWSER_ID matching the response.
+
+**streamId (4 bytes)**: The writable stream to commit.
+
+### NOW_BROWSER_TRANSFER_COMMIT_RSP_MSG
+
+Reports whether committing a writable stream succeeded or failed (for example due to disk full, a
+sharing violation, or access denied).
+
+```mermaid
+packet-beta
+  0-31: "msgSize"
+  32-39: "msgClass"
+  40-47: "msgType"
+  48-63: "msgFlags"
+  64-95: "requestId"
+  96-127: "status (variable)"
+```
+
+**requestId (4 bytes)**: The `requestId` from the request.
+
+**status (variable)**: A NOW_STATUS reporting success or the commit failure. After a successful
+commit, the peer closes the stream with [NOW_BROWSER_TRANSFER_CLOSE_MSG](#now_browser_transfer_close_msg)
+(without needing `NOW_BROWSER_TRANSFER_COMMIT`).
 
 ### NOW_BROWSER_IMAGE_PUT_MSG
 
@@ -1977,13 +2071,14 @@ packet-beta
 **imageId (4 bytes)**: A NOW_BROWSER_ID. Putting an image under an identifier already stored
 replaces that image, which stays the same object.
 
-**width (2 bytes)**, **height (2 bytes)**: The image size in pixels, at most 1024 each.
+**width (2 bytes)**, **height (2 bytes)**: The image size in pixels, each in `1..=1024`.
 
 **scale (4 bytes)**: The density the image was made for, in percent: 100 for one image pixel per
-desktop pixel, 200 for two.
+desktop pixel, 200 for two. MUST be non-zero.
 
-**data (variable)**: A NOW_VARBUF holding a PNG image. The server MUST decode and re-encode
-page-supplied images before sending them, so the client never parses an image as the page wrote it.
+**data (variable)**: A non-empty NOW_VARBUF holding a PNG image. The server MUST decode and
+re-encode page-supplied images before sending them, so the client never parses an image as the page
+wrote it.
 
 The server keeps the total size of stored images within the negotiated `maxImageCacheSize`,
 deleting images to make room, and scales down an image whose message would exceed `maxMessageSize`.
@@ -2139,8 +2234,10 @@ packet-beta
 
 **lang (variable)**: A NOW_VARSTR BCP 47 tag, or empty.
 
-**actions (variable)**: A NOW_BROWSER_LIST of actions, each a type byte (0 button, 1 text reply),
-a NOW_BROWSER_IMAGE_REF icon, a NOW_VARSTR title and a NOW_VARSTR reply placeholder.
+**actions (variable)**: A NOW_BROWSER_RECORD_LIST of at most 256 actions (bounded by the 1-byte
+`actionIndex` in [NOW_BROWSER_NOTIFICATION_EVENT_MSG](#now_browser_notification_event_msg)), each a
+type byte (0 button, 1 text reply), a NOW_BROWSER_IMAGE_REF icon, a NOW_VARSTR title and a
+NOW_VARSTR reply placeholder.
 
 ### NOW_BROWSER_NOTIFICATION_CLOSE_MSG
 
@@ -2418,7 +2515,7 @@ identifier (2 bytes) followed by a NOW_VARBUF value, so a receiver skips propert
 | 0x0008 Battery | ENV_POWER | 1 byte charging (0 or 1), 1 byte level in percent, 4 bytes seconds until full, 4 bytes seconds until empty; 0xFFFFFFFF when unknown. |
 | 0x0009 Network | ENV_NETWORK | 1 byte online, 1 byte type (0 unknown, 1 ethernet, 2 wifi, 3 cellular, 4 none), 1 byte effective type (0 slow-2g, 1 2g, 2 3g, 3 4g), 1 byte save-data, 4 bytes downlink in kbit/s, 4 bytes round-trip time in ms. |
 | 0x000A Idle | ENV_IDLE | 1 byte user idle (0 or 1), 1 byte screen locked (0 or 1). |
-| 0x000B Screens | ENV_SCREENS | A NOW_BROWSER_LIST of screens, each a NOW_BROWSER_RECT in client screen coordinates, a NOW_BROWSER_RECT work area, 4 bytes scale in percent, 1 byte flags (0x01 primary, 0x02 internal, 0x04 holds the RDP window) and a NOW_VARSTR label. |
+| 0x000B Screens | ENV_SCREENS | A NOW_BROWSER_RECORD_LIST of screens, each a NOW_BROWSER_RECT in client screen coordinates, a NOW_BROWSER_RECT work area, 4 bytes scale in percent, 1 byte flags (0x01 primary, 0x02 internal, 0x04 holds the RDP window) and a NOW_VARSTR label. |
 
 The server exposes the client's screens to the Window Management API only after the page was granted
 that permission, and keeps its desktop layout on MS-RDPEDISP.
@@ -2577,8 +2674,8 @@ packet-beta
 
 **text (variable)**: A NOW_VARSTR with the composed text.
 
-**spans (variable)**: A NOW_BROWSER_LIST of underline spans, each a start and end (4 bytes each,
-UTF-16 code units) and a style byte (0 thin, 1 thick for the clause being converted, 2 selected).
+**spans (variable)**: A NOW_BROWSER_RECORD_LIST of underline spans, each a start and end (4 bytes
+each, UTF-16 code units) and a style byte (0 thin, 1 thick for the clause being converted, 2 selected).
 
 ### NOW_BROWSER_TEXT_COMMIT_MSG
 
@@ -2672,12 +2769,13 @@ for a form in a frame of another origin than its top-level page, nor anything fo
 NOW_BROWSER_CRED_NOT_SECURE without warning their user, and they show `embedderOrigin` when they
 suggest for an embedded form.
 
-**fields (variable)**: A NOW_BROWSER_LIST of fields, each a field identifier (4 bytes), a field type
-(2 bytes) and a NOW_VARSTR label as the page shows it. Field types: 0x0001 user name, 0x0002 email,
-0x0003 current password, 0x0004 new password, 0x0005 one-time code, 0x0010 full name, 0x0011 given
-name, 0x0012 family name, 0x0013 organization, 0x0014 street address, 0x0015 city, 0x0016 region,
-0x0017 postal code, 0x0018 country, 0x0019 telephone, 0x0020 card holder, 0x0021 card number,
-0x0022 card expiry month, 0x0023 card expiry year, 0x0024 card security code, 0xFFFF unknown.
+**fields (variable)**: A NOW_BROWSER_RECORD_LIST of fields, each a field identifier (4 bytes), a
+field type (2 bytes) and a NOW_VARSTR label as the page shows it. Field types: 0x0001 user name,
+0x0002 email, 0x0003 current password, 0x0004 new password, 0x0005 one-time code, 0x0010 full name,
+0x0011 given name, 0x0012 family name, 0x0013 organization, 0x0014 street address, 0x0015 city,
+0x0016 region, 0x0017 postal code, 0x0018 country, 0x0019 telephone, 0x0020 card holder, 0x0021
+card number, 0x0022 card expiry month, 0x0023 card expiry year, 0x0024 card security code, 0xFFFF
+unknown.
 
 ### NOW_BROWSER_CRED_SUGGESTIONS_MSG
 
@@ -2694,7 +2792,7 @@ packet-beta
   160-191: "suggestions (variable)"
 ```
 
-**suggestions (variable)**: A NOW_BROWSER_LIST of suggestions, each a NOW_VARSTR credential
+**suggestions (variable)**: A NOW_BROWSER_RECORD_LIST of suggestions, each a NOW_VARSTR credential
 identifier the client chooses (opaque to the server), a NOW_VARSTR label (such as the user name), a
 NOW_VARSTR sublabel (such as the store or entry name) and a NOW_BROWSER_IMAGE_REF icon, which is 0
 because the client sends no images.
@@ -2737,8 +2835,8 @@ packet-beta
   128-159: "values (variable)"
 ```
 
-**values (variable)**: A NOW_BROWSER_LIST of field values, each a field identifier (4 bytes) and a
-NOW_VARSTR value. Sensitive.
+**values (variable)**: A NOW_BROWSER_RECORD_LIST of field values, each a field identifier (4 bytes)
+and a NOW_VARSTR value. Sensitive.
 
 The server fills the values only if the form's document is still the one in the request.
 
@@ -2921,8 +3019,14 @@ Prompts, popups, pickers and every message pair named `*_REQ`/`*_RSP` follow one
    popup. Address bar queries are the other exception: a query gets
    [NOW_BROWSER_OMNIBOX_RESULT_MSG](#now_browser_omnibox_result_msg) messages without a status until
    one carries NOW_BROWSER_OMNIBOX_FINAL, and a newer query ends it without one.
-3. The requester MAY cancel at any time before the answer: prompts and pickers with their class's
-   cancel message, popups by hiding them, and every other request with
+3. The requester MAY cancel at any time before the answer:
+   [NOW_BROWSER_PROMPT_REQ_MSG](#now_browser_prompt_req_msg) (`0x22, 0x01`) with
+   [NOW_BROWSER_PROMPT_CANCEL_MSG](#now_browser_prompt_cancel_msg),
+   [NOW_BROWSER_POPUP_SHOW_MSG](#now_browser_popup_show_msg) (`0x23, 0x01`) with
+   [NOW_BROWSER_POPUP_HIDE_MSG](#now_browser_popup_hide_msg),
+   [NOW_BROWSER_PICKER_REQ_MSG](#now_browser_picker_req_msg) (`0x24, 0x01`) with
+   [NOW_BROWSER_PICKER_CANCEL_MSG](#now_browser_picker_cancel_msg), and every other request
+   (including [NOW_BROWSER_SITE_PERMISSIONS_REQ_MSG](#now_browser_site_permissions_req_msg)) with
    [NOW_BROWSER_CANCEL_MSG](#now_browser_cancel_msg). After a cancel, the answering side sends
    nothing for the request, and the requester ignores an answer that crossed the cancel.
 4. An answer for an identifier that is not outstanding is ignored.
@@ -2963,13 +3067,42 @@ the same, so the client replaces a notification it still shows instead of showin
 client discards everything else it held for the previous channel, including cached images.
 
 [NOW_BROWSER_RESYNC_MSG](#now_browser_resync_msg) does not start a new channel: every identifier
-stays valid and every outstanding request stays outstanding. The server resends the same state with
-the identifiers it already uses, including the requests the client has not answered, and the client
-replaces what it holds for those identifiers instead of adding to it. The server answers the
-request with a NOW_BROWSER_RESYNC_MSG of its own and then resends. Messages the server sent before
-its NOW_BROWSER_RESYNC_MSG, which may arrive after the client asked, still apply to the client's
-state as usual. Both sides treat the image cache as empty from the server's NOW_BROWSER_RESYNC_MSG
-on, so the server resends the images the state refers to.
+stays valid and every outstanding request stays outstanding. The server answers the client's
+`NOW_BROWSER_RESYNC_MSG` with a `NOW_BROWSER_RESYNC_MSG` of its own and then resends the current
+rendered state with the identifiers it already uses. Messages the server sent before its
+`NOW_BROWSER_RESYNC_MSG`, which may arrive after the client asked, still apply to the client's state
+as usual.
+
+Resynchronization follows these rules:
+
+- **Image cache ordering**: Both sides treat the image cache as empty starting at the server's
+  `NOW_BROWSER_RESYNC_MSG`. The server MUST resend [NOW_BROWSER_IMAGE_PUT_MSG](#now_browser_image_put_msg)
+  for every referenced image **before** the state, popup, prompt, notification, or media messages
+  that reference it.
+- **Complete UI state**: The server resends all current tab states, in-use indicators, fullscreen
+  state, non-empty status text ([NOW_BROWSER_TAB_STATUS_TEXT_MSG](#now_browser_tab_status_text_msg)),
+  active find results ([NOW_BROWSER_TAB_FIND_RESULT_MSG](#now_browser_tab_find_result_msg)), active
+  tooltip ([NOW_BROWSER_TOOLTIP_MSG](#now_browser_tooltip_msg)), media sessions, download states,
+  shown notifications, focused text field state, open popups
+  ([NOW_BROWSER_POPUP_SHOW_MSG](#now_browser_popup_show_msg)), outstanding prompts
+  ([NOW_BROWSER_PROMPT_REQ_MSG](#now_browser_prompt_req_msg)) followed by their current chooser
+  items ([NOW_BROWSER_CHOOSER_ITEMS_MSG](#now_browser_chooser_items_msg) with
+  `NOW_BROWSER_CHOOSER_REPLACE`) and chooser state
+  ([NOW_BROWSER_CHOOSER_STATE_MSG](#now_browser_chooser_state_msg)), and outstanding pickers
+  ([NOW_BROWSER_PICKER_REQ_MSG](#now_browser_picker_req_msg)). The client replaces what it holds for
+  those identifiers instead of duplicating them.
+- **Non-duplication for signing requests**: The server MUST NOT resend in-flight
+  [NOW_BROWSER_CERT_SIGN_REQ_MSG](#now_browser_cert_sign_req_msg) requests on resync, because
+  private-key signing is non-idempotent and may trigger a hardware PIN prompt. In addition, the
+  client ignores a duplicate `requestId` for any request it is already handling.
+- **Buffered picker file batches**: Because `NOW_BROWSER_RESYNC_MSG` keeps every outstanding picker
+  valid, the server preserves any [NOW_BROWSER_PICKER_FILES_MSG](#now_browser_picker_files_msg)
+  entries already buffered for an outstanding `pickerId` across a resync, and the client continues
+  sending any remaining batches followed by
+  [NOW_BROWSER_PICKER_RSP_MSG](#now_browser_picker_rsp_msg). Buffered entries are discarded only
+  when the picker completes, is cancelled with
+  [NOW_BROWSER_PICKER_CANCEL_MSG](#now_browser_picker_cancel_msg), its tab closes, or the channel
+  closes.
 
 # Security Considerations
 

@@ -35,6 +35,15 @@
         /// NOW-BROWSER: NOW_BROWSER_ID
         /// </summary>
         public const uint ClientAllocatedId = 0x8000_0000;
+
+        /// <summary>
+        /// Returns whether <paramref name="message"/> is a NOW-PROTO channel capset
+        /// (<c>NOW_CHANNEL_CAPSET_MSG</c>, class <c>0x10</c>, kind <c>0x01</c>), which is forbidden on
+        /// the NOW-BROWSER channel.
+        /// </summary>
+        public static bool IsForbiddenChannelCapset(this NowMessage.NowMessageView message) =>
+            message.MessageClass == NowMessage.ClassChannel
+            && message.MessageKind == (byte)ChannelMessageKind.Capset;
     }
 
     /// <summary>
@@ -94,6 +103,67 @@
         Req = 0x01,
         Rsp = 0x02,
         Cancel = 0x03,
+        ChooserItems = 0x04,
+        ChooserState = 0x05,
+        ChooserAction = 0x06,
+        SitePermissionsReq = 0x07,
+        SitePermissionsRsp = 0x08,
+        SitePermissionSet = 0x09,
+    }
+
+    /// <summary>
+    /// Message types of the NOW-BROWSER popup class.
+    /// </summary>
+    public enum BrowserPopupMessageKind : byte
+    {
+        Show = 0x01,
+        Update = 0x02,
+        Hide = 0x03,
+        Rsp = 0x04,
+        Event = 0x05,
+        Tooltip = 0x06,
+    }
+
+    /// <summary>
+    /// Message types of the NOW-BROWSER transfer class.
+    /// </summary>
+    public enum BrowserTransferMessageKind : byte
+    {
+        Open = 0x01,
+        ReadReq = 0x02,
+        ReadRsp = 0x03,
+        WriteReq = 0x04,
+        WriteRsp = 0x05,
+        Push = 0x06,
+        Credit = 0x07,
+        Close = 0x08,
+        ImagePut = 0x09,
+        ImageDelete = 0x0A,
+        CommitReq = 0x0B,
+        CommitRsp = 0x0C,
+    }
+
+    /// <summary>
+    /// Message types of the NOW-BROWSER handoff class.
+    /// </summary>
+    public enum BrowserHandoffMessageKind : byte
+    {
+        OpenExternalReq = 0x01,
+        OpenExternalRsp = 0x02,
+        ShareReq = 0x03,
+        ShareRsp = 0x04,
+        OpenUrl = 0x05,
+    }
+
+    /// <summary>
+    /// Message types of the NOW-BROWSER environment class.
+    /// </summary>
+    public enum BrowserEnvMessageKind : byte
+    {
+        Update = 0x01,
+        SensorStart = 0x02,
+        SensorStop = 0x03,
+        SensorData = 0x04,
     }
 
     /// <summary>
@@ -104,5 +174,64 @@
         State = 0x01,
         Action = 0x02,
         Removed = 0x03,
+    }
+
+    /// <summary>
+    /// Message types of the NOW-BROWSER picker class.
+    /// </summary>
+    public enum BrowserPickerMessageKind : byte
+    {
+        Req = 0x01,
+        Rsp = 0x02,
+        Cancel = 0x03,
+        Files = 0x04,
+    }
+
+    /// <summary>
+    /// Message types of the NOW-BROWSER notification class.
+    /// </summary>
+    public enum BrowserNotificationMessageKind : byte
+    {
+        Show = 0x01,
+        Close = 0x02,
+        Event = 0x03,
+    }
+
+    /// <summary>
+    /// Message types of the NOW-BROWSER media class.
+    /// </summary>
+    public enum BrowserMediaMessageKind : byte
+    {
+        Session = 0x01,
+        Cleared = 0x02,
+        Action = 0x03,
+    }
+
+    /// <summary>
+    /// Message types of the NOW-BROWSER text input class.
+    /// </summary>
+    public enum BrowserTextMessageKind : byte
+    {
+        State = 0x01,
+        Composition = 0x02,
+        Commit = 0x03,
+    }
+
+    /// <summary>
+    /// Message types of the NOW-BROWSER credential class.
+    /// </summary>
+    public enum BrowserCredMessageKind : byte
+    {
+        Form = 0x01,
+        Suggestions = 0x02,
+        FillReq = 0x03,
+        FillRsp = 0x04,
+        SaveReq = 0x05,
+        SaveRsp = 0x06,
+        CertSelectReq = 0x07,
+        CertSelectRsp = 0x08,
+        CertSignReq = 0x09,
+        CertSignRsp = 0x0A,
+        CertRelease = 0x0B,
     }
 }

@@ -1,12 +1,21 @@
 //! Encoding helpers shared by the messages.
 
 use alloc::string::String;
+use alloc::vec::Vec;
 
 use ironrdp_core::{
     cast_length, ensure_size, invalid_field_err, Decode as _, DecodeResult, Encode as _, EncodeResult, ReadCursor,
     WriteCursor,
 };
 use now_proto_pdu::{NowHeader, NowMessageClass, NowVarStr, VarU32};
+
+/// Allocates a payload buffer of `len` bytes, rejecting sizes that do not fit in a `NOW_VARU32`
+/// (including `usize::MAX / 2` overflow sentinels from size helpers) before allocating.
+pub(crate) fn alloc_payload_buf(len: usize) -> EncodeResult<Vec<u8>> {
+    let len_u32 = u32::try_from(len).map_err(|_| invalid_field_err!("payload", "payload too large"))?;
+    let _ = VarU32::new(len_u32)?;
+    Ok(alloc::vec![0u8; len])
+}
 
 /// The encoded size of `value` as a NOW_VARSTR. A string too long for the encoding reports a size
 /// that fails the encode instead.
@@ -64,6 +73,36 @@ pub(crate) fn read_payload<'a>(src: &mut ReadCursor<'a>) -> DecodeResult<&'a [u8
         .map_err(|_| invalid_field_err!("payload", "payload length does not fit"))?;
     ensure_size!(ctx: "payload", in: src, size: len);
     Ok(src.read_slice(len))
+}
+
+/// The encoded size of one record in a `NOW_BROWSER_RECORD_LIST`, framed as a `NOW_VARBUF`.
+pub(crate) fn record_size(inner_len: usize) -> usize {
+    payload_size(inner_len)
+}
+
+/// Writes one `NOW_BROWSER_RECORD_LIST` record framed as a `NOW_VARBUF`.
+pub(crate) fn write_record(
+    dst: &mut WriteCursor<'_>,
+    inner_len: usize,
+    write: impl FnOnce(&mut WriteCursor<'_>) -> EncodeResult<()>,
+) -> EncodeResult<()> {
+    write_payload_len(dst, inner_len)?;
+    ensure_size!(ctx: "record", in: dst, size: inner_len);
+    let before = dst.len();
+    write(dst)?;
+    debug_assert_eq!(before - dst.len(), inner_len);
+    Ok(())
+}
+
+/// Reads one `NOW_BROWSER_RECORD_LIST` record from its `NOW_VARBUF` slice, silently ignoring any
+/// trailing bytes appended by a newer minor version.
+pub(crate) fn read_record<T>(
+    src: &mut ReadCursor<'_>,
+    read: impl FnOnce(&mut ReadCursor<'_>) -> DecodeResult<T>,
+) -> DecodeResult<T> {
+    let bytes = read_payload(src)?;
+    let mut record = ReadCursor::new(bytes);
+    read(&mut record)
 }
 
 /// The encoded size of a NOW_BROWSER_LIST count.

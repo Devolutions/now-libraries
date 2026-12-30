@@ -392,7 +392,7 @@ impl Encode for NowStatus<'_> {
     fn encode(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
         ensure_fixed_part_size!(in: dst);
         dst.write_u16(self.flags.bits());
-        dst.write_u16(self.kind.0);
+        dst.write_u16(self.kind.0 & 0x00FF);
         dst.write_u32(self.code);
 
         self.message.encode(dst)?;
@@ -413,7 +413,8 @@ impl<'de> Decode<'de> for NowStatus<'de> {
     fn decode(src: &mut ReadCursor<'de>) -> DecodeResult<Self> {
         ensure_fixed_part_size!(in: src);
         let flags = NowStatusFlags::from_bits_retain(src.read_u16());
-        let kind = RawNowStatusKind(src.read_u16());
+        // NOW_STATUS carries a 1-byte kind followed by a 1-byte reserved field; ignore the reserved byte.
+        let kind = RawNowStatusKind(src.read_u16() & 0x00FF);
         let code = src.read_u32();
 
         let message = NowVarStr::decode(src)?;

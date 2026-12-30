@@ -7,8 +7,15 @@ use bitflags::bitflags;
 use ironrdp_core::{ensure_size, invalid_field_err, DecodeResult, EncodeResult, ReadCursor, WriteCursor};
 use now_proto_pdu::{NowMessageClass, NowProtoError};
 
-use crate::wire::{count_size, impl_encode_via_body, read_count, read_str, str_size, write_count, write_str, Body};
-use crate::{NowBrowserCancelReason, NowBrowserDownloadCaps, NowBrowserMessageClass, NowBrowserTabCaps};
+use crate::wire::{
+    count_size, impl_encode_via_body, read_count, read_record, read_str, record_size, str_size, write_count,
+    write_record, write_str, Body,
+};
+use crate::{
+    NowBrowserCancelReason, NowBrowserCredCaps, NowBrowserDownloadCaps, NowBrowserEnvCaps, NowBrowserHandoffCaps,
+    NowBrowserMediaCaps, NowBrowserMessageClass, NowBrowserNotificationCaps, NowBrowserPickerCaps, NowBrowserPopupCaps,
+    NowBrowserTabCaps, NowBrowserTextCaps, NowBrowserTransferCaps,
+};
 
 /// The protocol version this crate implements.
 pub const NOW_BROWSER_VERSION_MAJOR: u16 = 1;
@@ -114,6 +121,57 @@ impl NowBrowserCapsetMsg {
     }
 
     #[must_use]
+    pub fn with_popup_caps(self, caps: NowBrowserPopupCaps) -> Self {
+        self.with_capability(NowBrowserMessageClass::POPUP, caps.bits())
+    }
+
+    #[must_use]
+    pub fn with_transfer_caps(self, caps: NowBrowserTransferCaps) -> Self {
+        self.with_capability(NowBrowserMessageClass::TRANSFER, caps.bits())
+    }
+
+    #[must_use]
+    pub fn with_handoff_caps(self, caps: NowBrowserHandoffCaps) -> Self {
+        self.with_capability(NowBrowserMessageClass::HANDOFF, caps.bits())
+    }
+
+    #[must_use]
+    pub fn with_env_caps(self, caps: NowBrowserEnvCaps) -> Self {
+        self.with_capability(NowBrowserMessageClass::ENV, caps.bits())
+    }
+
+    #[must_use]
+    pub fn with_picker_caps(self, caps: NowBrowserPickerCaps) -> Self {
+        self.with_capability(NowBrowserMessageClass::PICKER, caps.bits())
+    }
+
+    #[must_use]
+    pub fn with_notification_caps(self, caps: NowBrowserNotificationCaps) -> Self {
+        self.with_capability(NowBrowserMessageClass::NOTIFICATION, caps.bits())
+    }
+
+    #[must_use]
+    pub fn with_media_caps(self, caps: NowBrowserMediaCaps) -> Self {
+        self.with_capability(NowBrowserMessageClass::MEDIA, caps.bits())
+    }
+
+    #[must_use]
+    pub fn with_text_caps(self, caps: NowBrowserTextCaps) -> Self {
+        self.with_capability(NowBrowserMessageClass::TEXT, caps.bits())
+    }
+
+    #[must_use]
+    pub fn with_cred_caps(self, caps: NowBrowserCredCaps) -> Self {
+        self.with_capability(NowBrowserMessageClass::CRED, caps.bits())
+    }
+
+    #[must_use]
+    pub fn with_max_image_cache_size(mut self, max_image_cache_size: u32) -> Self {
+        self.max_image_cache_size = max_image_cache_size;
+        self
+    }
+
+    #[must_use]
     pub fn with_languages(mut self, languages: impl Into<String>) -> Self {
         self.languages = languages.into();
         self
@@ -140,6 +198,51 @@ impl NowBrowserCapsetMsg {
     /// The download class flags, with unknown ones dropped.
     pub fn download_caps(&self) -> NowBrowserDownloadCaps {
         NowBrowserDownloadCaps::from_bits_truncate(self.flags(NowBrowserMessageClass::DOWNLOAD))
+    }
+
+    /// The popup class flags, with unknown ones dropped.
+    pub fn popup_caps(&self) -> NowBrowserPopupCaps {
+        NowBrowserPopupCaps::from_bits_truncate(self.flags(NowBrowserMessageClass::POPUP))
+    }
+
+    /// The transfer class flags, with unknown ones dropped.
+    pub fn transfer_caps(&self) -> NowBrowserTransferCaps {
+        NowBrowserTransferCaps::from_bits_truncate(self.flags(NowBrowserMessageClass::TRANSFER))
+    }
+
+    /// The handoff class flags, with unknown ones dropped.
+    pub fn handoff_caps(&self) -> NowBrowserHandoffCaps {
+        NowBrowserHandoffCaps::from_bits_truncate(self.flags(NowBrowserMessageClass::HANDOFF))
+    }
+
+    /// The environment class flags, with unknown ones dropped.
+    pub fn env_caps(&self) -> NowBrowserEnvCaps {
+        NowBrowserEnvCaps::from_bits_truncate(self.flags(NowBrowserMessageClass::ENV))
+    }
+
+    /// The picker class flags, with unknown ones dropped.
+    pub fn picker_caps(&self) -> NowBrowserPickerCaps {
+        NowBrowserPickerCaps::from_bits_truncate(self.flags(NowBrowserMessageClass::PICKER))
+    }
+
+    /// The notification class flags, with unknown ones dropped.
+    pub fn notification_caps(&self) -> NowBrowserNotificationCaps {
+        NowBrowserNotificationCaps::from_bits_truncate(self.flags(NowBrowserMessageClass::NOTIFICATION))
+    }
+
+    /// The media class flags, with unknown ones dropped.
+    pub fn media_caps(&self) -> NowBrowserMediaCaps {
+        NowBrowserMediaCaps::from_bits_truncate(self.flags(NowBrowserMessageClass::MEDIA))
+    }
+
+    /// The text input class flags, with unknown ones dropped.
+    pub fn text_caps(&self) -> NowBrowserTextCaps {
+        NowBrowserTextCaps::from_bits_truncate(self.flags(NowBrowserMessageClass::TEXT))
+    }
+
+    /// The credential class flags, with unknown ones dropped.
+    pub fn cred_caps(&self) -> NowBrowserCredCaps {
+        NowBrowserCredCaps::from_bits_truncate(self.flags(NowBrowserMessageClass::CRED))
     }
 
     /// The server's reply to this capset from a client: the client's major version and the smaller
@@ -232,13 +335,22 @@ struct CapabilityDependency {
     requires: &'static [&'static [(NowMessageClass, u32)]],
 }
 
-const TRANSFER_READ: (NowMessageClass, u32) = (NowBrowserMessageClass::TRANSFER, 0x0000_0001);
-const TRANSFER_WRITE: (NowMessageClass, u32) = (NowBrowserMessageClass::TRANSFER, 0x0000_0002);
-const TRANSFER_PUSH: (NowMessageClass, u32) = (NowBrowserMessageClass::TRANSFER, 0x0000_0004);
-const PICKER_DELIVER_STREAM: (NowMessageClass, u32) = (NowBrowserMessageClass::PICKER, 0x0000_1000);
-const PICKER_DELIVER_DRIVE: (NowMessageClass, u32) = (NowBrowserMessageClass::PICKER, 0x0000_2000);
-const HANDOFF_SHARE: (NowMessageClass, u32) = (NowBrowserMessageClass::HANDOFF, 0x0000_0004);
-const NOTIFICATION_SHOW: (NowMessageClass, u32) = (NowBrowserMessageClass::NOTIFICATION, 0x0000_0001);
+const TRANSFER_READ: (NowMessageClass, u32) = (NowBrowserMessageClass::TRANSFER, NowBrowserTransferCaps::READ.bits());
+const TRANSFER_WRITE: (NowMessageClass, u32) = (NowBrowserMessageClass::TRANSFER, NowBrowserTransferCaps::WRITE.bits());
+const TRANSFER_PUSH: (NowMessageClass, u32) = (NowBrowserMessageClass::TRANSFER, NowBrowserTransferCaps::PUSH.bits());
+const PICKER_DELIVER_STREAM: (NowMessageClass, u32) = (
+    NowBrowserMessageClass::PICKER,
+    NowBrowserPickerCaps::DELIVER_STREAM.bits(),
+);
+const PICKER_DELIVER_DRIVE: (NowMessageClass, u32) = (
+    NowBrowserMessageClass::PICKER,
+    NowBrowserPickerCaps::DELIVER_DRIVE.bits(),
+);
+const HANDOFF_SHARE: (NowMessageClass, u32) = (NowBrowserMessageClass::HANDOFF, NowBrowserHandoffCaps::SHARE.bits());
+const NOTIFICATION_SHOW: (NowMessageClass, u32) = (
+    NowBrowserMessageClass::NOTIFICATION,
+    NowBrowserNotificationCaps::SHOW.bits(),
+);
 
 /// NOW-BROWSER: Capability Dependencies
 const CAPABILITY_DEPENDENCIES: &[CapabilityDependency] = &[
@@ -251,19 +363,19 @@ const CAPABILITY_DEPENDENCIES: &[CapabilityDependency] = &[
     // NOW_BROWSER_CAP_PICKER_DELIVER_STREAM needs NOW_BROWSER_CAP_TRANSFER_READ.
     CapabilityDependency {
         class: NowBrowserMessageClass::PICKER,
-        flag: PICKER_DELIVER_STREAM.1,
+        flag: NowBrowserPickerCaps::DELIVER_STREAM.bits(),
         requires: &[&[TRANSFER_READ]],
     },
     // NOW_BROWSER_CAP_PICKER_FILE_OPEN and NOW_BROWSER_CAP_PICKER_FOLDER need a delivery:
     // NOW_BROWSER_CAP_PICKER_DELIVER_STREAM or NOW_BROWSER_CAP_PICKER_DELIVER_DRIVE.
     CapabilityDependency {
         class: NowBrowserMessageClass::PICKER,
-        flag: 0x0000_0004,
+        flag: NowBrowserPickerCaps::FILE_OPEN.bits(),
         requires: &[&[PICKER_DELIVER_STREAM], &[PICKER_DELIVER_DRIVE]],
     },
     CapabilityDependency {
         class: NowBrowserMessageClass::PICKER,
-        flag: 0x0000_0008,
+        flag: NowBrowserPickerCaps::FOLDER.bits(),
         requires: &[&[PICKER_DELIVER_STREAM], &[PICKER_DELIVER_DRIVE]],
     },
     // NOW_BROWSER_CAP_PICKER_FILE_SAVE and NOW_BROWSER_CAP_PICKER_WRITE need a writable delivery:
@@ -271,31 +383,31 @@ const CAPABILITY_DEPENDENCIES: &[CapabilityDependency] = &[
     // NOW_BROWSER_CAP_PICKER_DELIVER_DRIVE.
     CapabilityDependency {
         class: NowBrowserMessageClass::PICKER,
-        flag: 0x0000_0010,
+        flag: NowBrowserPickerCaps::FILE_SAVE.bits(),
         requires: &[&[PICKER_DELIVER_STREAM, TRANSFER_WRITE], &[PICKER_DELIVER_DRIVE]],
     },
     CapabilityDependency {
         class: NowBrowserMessageClass::PICKER,
-        flag: 0x0000_4000,
+        flag: NowBrowserPickerCaps::WRITE.bits(),
         requires: &[&[PICKER_DELIVER_STREAM, TRANSFER_WRITE], &[PICKER_DELIVER_DRIVE]],
     },
     // NOW_BROWSER_CAP_HANDOFF_SHARE_FILES needs NOW_BROWSER_CAP_HANDOFF_SHARE and
     // NOW_BROWSER_CAP_TRANSFER_READ.
     CapabilityDependency {
         class: NowBrowserMessageClass::HANDOFF,
-        flag: 0x0000_0008,
+        flag: NowBrowserHandoffCaps::SHARE_FILES.bits(),
         requires: &[&[HANDOFF_SHARE, TRANSFER_READ]],
     },
     // NOW_BROWSER_CAP_NOTIFICATION_ACTIONS and NOW_BROWSER_CAP_NOTIFICATION_REPLY need
     // NOW_BROWSER_CAP_NOTIFICATION_SHOW.
     CapabilityDependency {
         class: NowBrowserMessageClass::NOTIFICATION,
-        flag: 0x0000_0002,
+        flag: NowBrowserNotificationCaps::ACTIONS.bits(),
         requires: &[&[NOTIFICATION_SHOW]],
     },
     CapabilityDependency {
         class: NowBrowserMessageClass::NOTIFICATION,
-        flag: 0x0000_0004,
+        flag: NowBrowserNotificationCaps::REPLY.bits(),
         requires: &[&[NOTIFICATION_SHOW]],
     },
 ];
@@ -316,7 +428,11 @@ impl Body for NowBrowserCapsetMsg {
     fn body_size(&self) -> usize {
         Self::FIXED_PART_SIZE
             .saturating_add(count_size(self.capabilities.len()))
-            .saturating_add(self.capabilities.len().saturating_mul(NowBrowserCapability::SIZE))
+            .saturating_add(
+                self.capabilities
+                    .len()
+                    .saturating_mul(record_size(NowBrowserCapability::SIZE)),
+            )
             .saturating_add(str_size(&self.languages))
             .saturating_add(str_size(&self.client_name))
     }
@@ -342,9 +458,12 @@ impl Body for NowBrowserCapsetMsg {
         dst.write_u32(self.max_image_cache_size);
         write_count(dst, self.capabilities.len())?;
         for capability in &self.capabilities {
-            ensure_size!(ctx: Self::NAME, in: dst, size: NowBrowserCapability::SIZE);
-            dst.write_u8(capability.class.0);
-            dst.write_u32(capability.flags);
+            write_record(dst, NowBrowserCapability::SIZE, |dst| {
+                ensure_size!(ctx: "NOW_BROWSER_CAPABILITY", in: dst, size: NowBrowserCapability::SIZE);
+                dst.write_u8(capability.class.0);
+                dst.write_u32(capability.flags);
+                Ok(())
+            })?;
         }
         write_str(dst, &self.languages)?;
         write_str(dst, &self.client_name)
@@ -367,16 +486,19 @@ impl NowBrowserCapsetMsg {
         let count = read_count(src)?;
         let mut capabilities = Vec::new();
         for _ in 0..count {
-            ensure_size!(ctx: "NOW_BROWSER_CAPABILITY", in: src, size: NowBrowserCapability::SIZE);
-            let class = NowMessageClass(src.read_u8());
-            let flags = src.read_u32();
+            let capability = read_record(src, |src| {
+                ensure_size!(ctx: "NOW_BROWSER_CAPABILITY", in: src, size: NowBrowserCapability::SIZE);
+                let class = NowMessageClass(src.read_u8());
+                let flags = src.read_u32();
+                Ok(NowBrowserCapability { class, flags })
+            })?;
             if capabilities
                 .iter()
-                .any(|capability: &NowBrowserCapability| capability.class == class)
+                .any(|existing: &NowBrowserCapability| existing.class == capability.class)
             {
                 return Err(invalid_field_err!("capabilities", "class listed twice"));
             }
-            capabilities.push(NowBrowserCapability { class, flags });
+            capabilities.push(capability);
         }
         Ok(Self {
             version_major,
@@ -414,8 +536,10 @@ impl Body for NowBrowserResyncMsg {
 
 impl_encode_via_body!(NowBrowserResyncMsg);
 
-/// Cancels an outstanding request of a class that has no cancel message of its own; prompts and
-/// pickers use theirs.
+/// Cancels an outstanding request that has no dedicated cancel/hide message of its own
+/// (`PromptReq` `(0x22, 0x01)`, `PopupShow` `(0x23, 0x01)`, and `PickerReq` `(0x24, 0x01)` use
+/// their own cancel/hide messages; other requests such as `SitePermissionsReq` `(0x22, 0x07)` use
+/// this message).
 ///
 /// NOW-BROWSER: NOW_BROWSER_CANCEL_MSG
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

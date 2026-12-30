@@ -11,8 +11,8 @@ use ironrdp_core::{
 use now_proto_pdu::{NowMessageClass, NowStatus, NowStatusError};
 
 use crate::wire::{
-    count_size, impl_encode_via_body, payload_size, read_count, read_payload, read_str, str_size, write_count,
-    write_payload_len, write_str, Body,
+    alloc_payload_buf, count_size, impl_encode_via_body, payload_size, read_count, read_payload, read_record, read_str,
+    record_size, str_size, write_count, write_payload_len, write_record, write_str, Body,
 };
 use crate::{NowBrowserContext, NowBrowserDecision, NowBrowserMessageClass, NowBrowserOrigin};
 
@@ -23,6 +23,12 @@ impl NowBrowserPromptMsgKind {
     pub const REQ: u8 = 0x01;
     pub const RSP: u8 = 0x02;
     pub const CANCEL: u8 = 0x03;
+    pub const CHOOSER_ITEMS: u8 = 0x04;
+    pub const CHOOSER_STATE: u8 = 0x05;
+    pub const CHOOSER_ACTION: u8 = 0x06;
+    pub const SITE_PERMISSIONS_REQ: u8 = 0x07;
+    pub const SITE_PERMISSIONS_RSP: u8 = 0x08;
+    pub const SITE_PERMISSION_SET: u8 = 0x09;
 }
 
 /// What a prompt asks, which defines its payloads.
@@ -60,7 +66,31 @@ bitflags! {
         /// The page waits for the answer.
         const TAB_MODAL = 0x0004;
         const EMBEDDED = 0x0008;
+        /// For Leave page (`0x0005`), the navigation reloads the page rather than leaving it.
+        const RELOAD = 0x0010;
     }
+}
+
+bitflags! {
+    /// Flags of an HTTP sign-in prompt payload.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+    pub struct NowBrowserHttpAuthFlags: u8 {
+        const PROXY = 0x01;
+        const FAILED = 0x02;
+        const INSECURE = 0x04;
+    }
+}
+
+/// Kind of confirmation prompt (`0x0007`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NowBrowserConfirmationKind(pub u16);
+
+impl NowBrowserConfirmationKind {
+    pub const FOLDER_UPLOAD: Self = Self(0x0001);
+    pub const DANGEROUS_SAVE: Self = Self(0x0002);
+    pub const BLOCKED_LOCATION: Self = Self(0x0003);
+    pub const FORM_RESUBMISSION: Self = Self(0x0004);
+    pub const FILE_EDITING: Self = Self(0x0005);
 }
 
 bitflags! {
@@ -127,6 +157,34 @@ pub struct NowBrowserPermissionRequest {
     pub detail: String,
 }
 
+impl NowBrowserPermissionRequest {
+    fn size(&self) -> usize {
+        4usize
+            .saturating_add(str_size(&self.label))
+            .saturating_add(str_size(&self.detail))
+    }
+
+    fn encode(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: "NOW_BROWSER_PERMISSION_REQUEST", in: dst, size: 4);
+        dst.write_u16(self.permission.0);
+        dst.write_u16(u16::from(self.optional));
+        write_str(dst, &self.label)?;
+        write_str(dst, &self.detail)
+    }
+
+    fn decode(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_PERMISSION_REQUEST", in: src, size: 4);
+        let permission = NowBrowserPermission(src.read_u16());
+        let optional = src.read_u16() & 0x0001 != 0;
+        Ok(Self {
+            permission,
+            optional,
+            label: read_str(src)?,
+            detail: read_str(src)?,
+        })
+    }
+}
+
 /// Which JavaScript dialog a page opened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NowBrowserJsDialog {
@@ -145,6 +203,98 @@ impl NowBrowserJsDialog {
             Self::Prompt => NowBrowserPromptKind::JS_PROMPT,
             Self::LeavePage => NowBrowserPromptKind::LEAVE_PAGE,
         }
+    }
+}
+
+/// Kind of device or capture chooser in [`NowBrowserPromptPayload::Chooser`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NowBrowserChooserKind(pub u8);
+
+impl NowBrowserChooserKind {
+    pub const USB: Self = Self(0x01);
+    pub const HID: Self = Self(0x02);
+    pub const SERIAL: Self = Self(0x03);
+    pub const BLUETOOTH: Self = Self(0x04);
+    pub const CAPTURE: Self = Self(0x05);
+}
+
+bitflags! {
+    /// Flags of [`NowBrowserPromptPayload::Chooser`].
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+    pub struct NowBrowserChooserFlags: u8 {
+        const MULTIPLE = 0x01;
+        const RESCAN = 0x02;
+        const AUDIO = 0x04;
+    }
+}
+
+bitflags! {
+    /// Flags of [`NowBrowserIdentityAccount`].
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+    pub struct NowBrowserIdentityAccountFlags: u8 {
+        const RETURNING = 0x01;
+    }
+}
+
+/// One federated sign-in account in [`NowBrowserPromptPayload::Identity`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowBrowserIdentityAccount {
+    pub account_id: String,
+    pub name: String,
+    pub email: String,
+    /// NOW_BROWSER_IMAGE_REF, 0 for none.
+    pub picture: u32,
+    pub flags: NowBrowserIdentityAccountFlags,
+}
+
+impl NowBrowserIdentityAccount {
+    pub fn new(
+        account_id: impl Into<String>,
+        name: impl Into<String>,
+        email: impl Into<String>,
+        picture: u32,
+        flags: NowBrowserIdentityAccountFlags,
+    ) -> Self {
+        Self {
+            account_id: account_id.into(),
+            name: name.into(),
+            email: email.into(),
+            picture,
+            flags,
+        }
+    }
+
+    fn size(&self) -> usize {
+        str_size(&self.account_id)
+            .saturating_add(str_size(&self.name))
+            .saturating_add(str_size(&self.email))
+            .saturating_add(5)
+    }
+
+    fn encode(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        write_str(dst, &self.account_id)?;
+        write_str(dst, &self.name)?;
+        write_str(dst, &self.email)?;
+        ensure_size!(ctx: "identity account", in: dst, size: 5);
+        dst.write_u32(self.picture);
+        dst.write_u8(self.flags.bits());
+        Ok(())
+    }
+
+    fn decode(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        let account_id = read_str(src)?;
+        let name = read_str(src)?;
+        let email = read_str(src)?;
+        ensure_size!(ctx: "identity account", in: src, size: 5);
+        let picture = src.read_u32();
+        let flags = NowBrowserIdentityAccountFlags::from_bits_retain(src.read_u8());
+        Ok(Self {
+            account_id,
+            name,
+            email,
+            picture,
+            flags,
+        })
     }
 }
 
@@ -175,6 +325,21 @@ pub enum NowBrowserPromptPayload {
         subject: String,
         message: String,
     },
+    Chooser {
+        chooser: NowBrowserChooserKind,
+        flags: NowBrowserChooserFlags,
+        message: String,
+    },
+    Identity {
+        provider: NowBrowserOrigin,
+        accounts: Vec<NowBrowserIdentityAccount>,
+    },
+    AppInstall {
+        name: String,
+        start_url: String,
+        /// NOW_BROWSER_IMAGE_REF, 0 for none.
+        icon: u32,
+    },
     /// A kind this crate does not model, as its payload encodes it.
     Other {
         kind: NowBrowserPromptKind,
@@ -189,6 +354,9 @@ impl NowBrowserPromptPayload {
             Self::JsDialog { dialog, .. } => dialog.kind(),
             Self::HttpAuth { .. } => NowBrowserPromptKind::HTTP_AUTH,
             Self::Confirmation { .. } => NowBrowserPromptKind::CONFIRMATION,
+            Self::Chooser { .. } => NowBrowserPromptKind::CHOOSER,
+            Self::Identity { .. } => NowBrowserPromptKind::IDENTITY,
+            Self::AppInstall { .. } => NowBrowserPromptKind::APP_INSTALL,
             Self::Other { kind, .. } => *kind,
         }
     }
@@ -197,11 +365,7 @@ impl NowBrowserPromptPayload {
         match self {
             Self::Permission { permissions, .. } => permissions.iter().fold(
                 4usize.saturating_add(count_size(permissions.len())),
-                |size, permission| {
-                    size.saturating_add(4)
-                        .saturating_add(str_size(&permission.label))
-                        .saturating_add(str_size(&permission.detail))
-                },
+                |size, permission| size.saturating_add(record_size(permission.size())),
             ),
             Self::JsDialog {
                 message, default_value, ..
@@ -212,6 +376,18 @@ impl NowBrowserPromptPayload {
             Self::Confirmation { subject, message, .. } => 6usize
                 .saturating_add(str_size(subject))
                 .saturating_add(str_size(message)),
+            Self::Chooser { message, .. } => 2usize.saturating_add(str_size(message)),
+            Self::Identity { provider, accounts } => provider
+                .size()
+                .saturating_add(count_size(accounts.len()))
+                .saturating_add(
+                    accounts
+                        .iter()
+                        .fold(0usize, |acc, a| acc.saturating_add(record_size(a.size()))),
+                ),
+            Self::AppInstall { name, start_url, .. } => {
+                str_size(name).saturating_add(str_size(start_url)).saturating_add(4)
+            }
             Self::Other { payload, .. } => payload.len(),
         }
     }
@@ -223,11 +399,7 @@ impl NowBrowserPromptPayload {
                 dst.write_u32(scopes.bits());
                 write_count(dst, permissions.len())?;
                 for permission in permissions {
-                    ensure_size!(ctx: "NOW_BROWSER_PERMISSION_REQUEST", in: dst, size: 4);
-                    dst.write_u16(permission.permission.0);
-                    dst.write_u16(u16::from(permission.optional));
-                    write_str(dst, &permission.label)?;
-                    write_str(dst, &permission.detail)?;
+                    write_record(dst, permission.size(), |dst| permission.encode(dst))?;
                 }
                 Ok(())
             }
@@ -255,6 +427,31 @@ impl NowBrowserPromptPayload {
                 write_str(dst, subject)?;
                 write_str(dst, message)
             }
+            Self::Chooser {
+                chooser,
+                flags,
+                message,
+            } => {
+                ensure_size!(ctx: "chooser prompt", in: dst, size: 2);
+                dst.write_u8(chooser.0);
+                dst.write_u8(flags.bits());
+                write_str(dst, message)
+            }
+            Self::Identity { provider, accounts } => {
+                provider.encode(dst)?;
+                write_count(dst, accounts.len())?;
+                for account in accounts {
+                    write_record(dst, account.size(), |dst| account.encode(dst))?;
+                }
+                Ok(())
+            }
+            Self::AppInstall { name, start_url, icon } => {
+                write_str(dst, name)?;
+                write_str(dst, start_url)?;
+                ensure_size!(ctx: "app install prompt", in: dst, size: 4);
+                dst.write_u32(*icon);
+                Ok(())
+            }
             Self::Other { payload, .. } => {
                 ensure_size!(ctx: "prompt payload", in: dst, size: payload.len());
                 dst.write_slice(payload);
@@ -270,15 +467,7 @@ impl NowBrowserPromptPayload {
             let count = read_count(src)?;
             let mut permissions = Vec::new();
             for _ in 0..count {
-                ensure_size!(ctx: "NOW_BROWSER_PERMISSION_REQUEST", in: src, size: 4);
-                let permission = NowBrowserPermission(src.read_u16());
-                let optional = src.read_u16() & 0x0001 != 0;
-                permissions.push(NowBrowserPermissionRequest {
-                    permission,
-                    optional,
-                    label: read_str(src)?,
-                    detail: read_str(src)?,
-                });
+                permissions.push(read_record(src, NowBrowserPermissionRequest::decode)?);
             }
             Ok(Self::Permission { scopes, permissions })
         } else if kind.is_js_dialog() {
@@ -311,6 +500,29 @@ impl NowBrowserPromptPayload {
                 subject: read_str(src)?,
                 message: read_str(src)?,
             })
+        } else if kind == NowBrowserPromptKind::CHOOSER {
+            ensure_size!(ctx: "chooser prompt", in: src, size: 2);
+            let chooser = NowBrowserChooserKind(src.read_u8());
+            let flags = NowBrowserChooserFlags::from_bits_retain(src.read_u8());
+            Ok(Self::Chooser {
+                chooser,
+                flags,
+                message: read_str(src)?,
+            })
+        } else if kind == NowBrowserPromptKind::IDENTITY {
+            let provider = NowBrowserOrigin::decode(src)?;
+            let count = read_count(src)?;
+            let mut accounts = Vec::new();
+            for _ in 0..count {
+                accounts.push(read_record(src, NowBrowserIdentityAccount::decode)?);
+            }
+            Ok(Self::Identity { provider, accounts })
+        } else if kind == NowBrowserPromptKind::APP_INSTALL {
+            let name = read_str(src)?;
+            let start_url = read_str(src)?;
+            ensure_size!(ctx: "app install prompt", in: src, size: 4);
+            let icon = src.read_u32();
+            Ok(Self::AppInstall { name, start_url, icon })
         } else {
             Ok(Self::Other {
                 kind,
@@ -427,7 +639,7 @@ impl Body for NowBrowserPromptReqMsg {
 impl_encode_via_body!(NowBrowserPromptReqMsg);
 
 /// What the user answered beyond the decision.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum NowBrowserPromptAnswer {
     None,
     /// A permission prompt's answer: the scope chosen and one decision per requested permission.
@@ -437,7 +649,7 @@ pub enum NowBrowserPromptAnswer {
     },
     /// The text entered in a JavaScript prompt.
     Text(String),
-    /// HTTP sign-in credentials. Sensitive.
+    /// HTTP sign-in credentials. Sensitive: passwords are redacted in `Debug` output.
     Credentials {
         username: String,
         password: String,
@@ -452,6 +664,32 @@ pub enum NowBrowserPromptAnswer {
     Account(String),
     /// The answer to a prompt of a kind this crate does not know, as its payload encodes it.
     Other(Vec<u8>),
+}
+
+impl core::fmt::Debug for NowBrowserPromptAnswer {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::None => f.write_str("None"),
+            Self::Permission { scope, answers } => f
+                .debug_struct("Permission")
+                .field("scope", scope)
+                .field("answers", answers)
+                .finish(),
+            Self::Text(text) => f.debug_tuple("Text").field(text).finish(),
+            Self::Credentials { username, .. } => f
+                .debug_struct("Credentials")
+                .field("username", username)
+                .field("password", &"<redacted>")
+                .finish(),
+            Self::Chooser { items, flags } => f
+                .debug_struct("Chooser")
+                .field("items", items)
+                .field("flags", flags)
+                .finish(),
+            Self::Account(account) => f.debug_tuple("Account").field(account).finish(),
+            Self::Other(payload) => f.debug_struct("Other").field("payload_len", &payload.len()).finish(),
+        }
+    }
 }
 
 impl NowBrowserPromptAnswer {
@@ -570,7 +808,7 @@ impl NowBrowserPromptAnswer {
 /// The client's one answer to a prompt.
 ///
 /// NOW-BROWSER: NOW_BROWSER_PROMPT_RSP_MSG
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct NowBrowserPromptRspMsg {
     suppress: bool,
     request_id: u32,
@@ -579,12 +817,24 @@ pub struct NowBrowserPromptRspMsg {
     payload: Vec<u8>,
 }
 
+impl core::fmt::Debug for NowBrowserPromptRspMsg {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("NowBrowserPromptRspMsg")
+            .field("suppress", &self.suppress)
+            .field("request_id", &self.request_id)
+            .field("status", &self.status)
+            .field("decision", &self.decision)
+            .field("payload_len", &self.payload.len())
+            .finish()
+    }
+}
+
 impl NowBrowserPromptRspMsg {
     const SUPPRESS: u16 = 0x0001;
 
     /// A successful answer.
     pub fn new(request_id: u32, decision: NowBrowserDecision, answer: &NowBrowserPromptAnswer) -> EncodeResult<Self> {
-        let mut payload = alloc::vec![0; answer.size()];
+        let mut payload = alloc_payload_buf(answer.size())?;
         answer.encode(&mut WriteCursor::new(&mut payload))?;
         Ok(Self {
             suppress: false,
@@ -740,3 +990,584 @@ impl Body for NowBrowserPromptCancelMsg {
 }
 
 impl_encode_via_body!(NowBrowserPromptCancelMsg);
+
+/// Stored setting for a site permission. Unknown values are preserved for forward compatibility.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NowBrowserSitePermissionSetting(pub u8);
+
+impl NowBrowserSitePermissionSetting {
+    pub const ASK: Self = Self(0);
+    pub const ALLOW: Self = Self(1);
+    pub const BLOCK: Self = Self(2);
+
+    fn decode(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "site permission setting", in: src, size: 1);
+        Ok(Self(src.read_u8()))
+    }
+}
+
+bitflags! {
+    /// Flags of a [`NowBrowserSitePermissionEntry`].
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+    pub struct NowBrowserSitePermissionFlags: u8 {
+        /// The setting is fixed by policy and shown read-only on the client.
+        const POLICY = 0x01;
+    }
+}
+
+/// One stored permission entry returned by [`NowBrowserSitePermissionsRspMsg`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowBrowserSitePermissionEntry {
+    pub origin: NowBrowserOrigin,
+    pub permission: NowBrowserPermission,
+    pub setting: NowBrowserSitePermissionSetting,
+    pub flags: NowBrowserSitePermissionFlags,
+    pub label: String,
+}
+
+impl NowBrowserSitePermissionEntry {
+    const FIXED_PART_SIZE: usize = 4;
+
+    pub fn new(
+        origin: NowBrowserOrigin,
+        permission: NowBrowserPermission,
+        setting: NowBrowserSitePermissionSetting,
+        flags: NowBrowserSitePermissionFlags,
+        label: impl Into<String>,
+    ) -> Self {
+        Self {
+            origin,
+            permission,
+            setting,
+            flags,
+            label: label.into(),
+        }
+    }
+
+    fn size(&self) -> usize {
+        Self::FIXED_PART_SIZE
+            .saturating_add(self.origin.size())
+            .saturating_add(str_size(&self.label))
+    }
+
+    fn encode(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        self.origin.encode(dst)?;
+        ensure_size!(ctx: "NOW_BROWSER_SITE_PERMISSION_ENTRY", in: dst, size: Self::FIXED_PART_SIZE);
+        dst.write_u16(self.permission.0);
+        dst.write_u8(self.setting.0);
+        dst.write_u8(self.flags.bits());
+        write_str(dst, &self.label)
+    }
+
+    fn decode(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        let origin = NowBrowserOrigin::decode(src)?;
+        ensure_size!(ctx: "NOW_BROWSER_SITE_PERMISSION_ENTRY", in: src, size: Self::FIXED_PART_SIZE);
+        let permission = NowBrowserPermission(src.read_u16());
+        let setting = NowBrowserSitePermissionSetting::decode(src)?;
+        let flags = NowBrowserSitePermissionFlags::from_bits_retain(src.read_u8());
+        let label = read_str(src)?;
+        Ok(Self {
+            origin,
+            permission,
+            setting,
+            flags,
+            label,
+        })
+    }
+}
+
+/// Asks for stored permissions of one origin, or all origins when `origin` is empty.
+///
+/// NOW-BROWSER: NOW_BROWSER_SITE_PERMISSIONS_REQ_MSG
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowBrowserSitePermissionsReqMsg {
+    pub request_id: u32,
+    /// Serialized origin, or empty for all stored origins.
+    pub origin: String,
+}
+
+impl NowBrowserSitePermissionsReqMsg {
+    pub fn new(request_id: u32, origin: impl Into<String>) -> Self {
+        Self {
+            request_id,
+            origin: origin.into(),
+        }
+    }
+
+    pub(crate) fn decode_body(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_SITE_PERMISSIONS_REQ_MSG", in: src, size: 4);
+        Ok(Self {
+            request_id: src.read_u32(),
+            origin: read_str(src)?,
+        })
+    }
+}
+
+impl Body for NowBrowserSitePermissionsReqMsg {
+    const NAME: &'static str = "NOW_BROWSER_SITE_PERMISSIONS_REQ_MSG";
+    const CLASS: NowMessageClass = NowBrowserMessageClass::PROMPT;
+    const KIND: u8 = NowBrowserPromptMsgKind::SITE_PERMISSIONS_REQ;
+
+    fn body_size(&self) -> usize {
+        4usize.saturating_add(str_size(&self.origin))
+    }
+
+    fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: Self::NAME, in: dst, size: 4);
+        dst.write_u32(self.request_id);
+        write_str(dst, &self.origin)
+    }
+}
+
+impl_encode_via_body!(NowBrowserSitePermissionsReqMsg);
+
+/// Answer to [`NowBrowserSitePermissionsReqMsg`], or unsolicited update when `request_id` is 0.
+///
+/// NOW-BROWSER: NOW_BROWSER_SITE_PERMISSIONS_RSP_MSG
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowBrowserSitePermissionsRspMsg {
+    request_id: u32,
+    status: NowStatus<'static>,
+    entries: Vec<NowBrowserSitePermissionEntry>,
+}
+
+impl NowBrowserSitePermissionsRspMsg {
+    pub fn new(request_id: u32, entries: Vec<NowBrowserSitePermissionEntry>) -> Self {
+        Self {
+            request_id,
+            status: NowStatus::new_success(),
+            entries,
+        }
+    }
+
+    pub fn from_error(request_id: u32, error: impl Into<NowStatusError>) -> Self {
+        Self {
+            request_id,
+            status: NowStatus::new_error(error),
+            entries: Vec::new(),
+        }
+    }
+
+    pub fn to_result(&self) -> Result<(), NowStatusError> {
+        self.status.to_result()
+    }
+
+    pub fn request_id(&self) -> u32 {
+        self.request_id
+    }
+
+    pub fn entries(&self) -> &[NowBrowserSitePermissionEntry] {
+        &self.entries
+    }
+
+    pub(crate) fn decode_body(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_SITE_PERMISSIONS_RSP_MSG", in: src, size: 4);
+        let request_id = src.read_u32();
+        let status = NowStatus::decode(src)?.into_owned();
+        let count = read_count(src)?;
+        let mut entries = Vec::new();
+        for _ in 0..count {
+            entries.push(read_record(src, NowBrowserSitePermissionEntry::decode)?);
+        }
+        if status.to_result().is_err() {
+            return Ok(Self {
+                request_id,
+                status,
+                entries: Vec::new(),
+            });
+        }
+        Ok(Self {
+            request_id,
+            status,
+            entries,
+        })
+    }
+}
+
+impl Body for NowBrowserSitePermissionsRspMsg {
+    const NAME: &'static str = "NOW_BROWSER_SITE_PERMISSIONS_RSP_MSG";
+    const CLASS: NowMessageClass = NowBrowserMessageClass::PROMPT;
+    const KIND: u8 = NowBrowserPromptMsgKind::SITE_PERMISSIONS_RSP;
+
+    fn body_size(&self) -> usize {
+        self.entries.iter().fold(
+            4usize
+                .saturating_add(self.status.size())
+                .saturating_add(count_size(self.entries.len())),
+            |size, entry| size.saturating_add(record_size(entry.size())),
+        )
+    }
+
+    fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: Self::NAME, in: dst, size: 4);
+        dst.write_u32(self.request_id);
+        self.status.encode(dst)?;
+        write_count(dst, self.entries.len())?;
+        for entry in &self.entries {
+            write_record(dst, entry.size(), |dst| entry.encode(dst))?;
+        }
+        Ok(())
+    }
+}
+
+impl_encode_via_body!(NowBrowserSitePermissionsRspMsg);
+
+/// Changes a stored permission for a non-empty, non-opaque origin.
+///
+/// NOW-BROWSER: NOW_BROWSER_SITE_PERMISSION_SET_MSG
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowBrowserSitePermissionSetMsg {
+    pub origin: String,
+    pub permission: NowBrowserPermission,
+    pub setting: NowBrowserSitePermissionSetting,
+}
+
+impl NowBrowserSitePermissionSetMsg {
+    pub fn new(
+        origin: impl Into<String>,
+        permission: NowBrowserPermission,
+        setting: NowBrowserSitePermissionSetting,
+    ) -> EncodeResult<Self> {
+        let origin = origin.into();
+        if origin.is_empty() || origin == NowBrowserOrigin::OPAQUE {
+            return Err(invalid_field_err!(
+                "origin",
+                "site permission origin must identify a site"
+            ));
+        }
+        Ok(Self {
+            origin,
+            permission,
+            setting,
+        })
+    }
+
+    pub(crate) fn decode_body(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        let origin = read_str(src)?;
+        if origin.is_empty() || origin == NowBrowserOrigin::OPAQUE {
+            return Err(invalid_field_err!(
+                "origin",
+                "site permission origin must identify a site"
+            ));
+        }
+        ensure_size!(ctx: "NOW_BROWSER_SITE_PERMISSION_SET_MSG", in: src, size: 3);
+        let permission = NowBrowserPermission(src.read_u16());
+        let setting = NowBrowserSitePermissionSetting::decode(src)?;
+        Ok(Self {
+            origin,
+            permission,
+            setting,
+        })
+    }
+}
+
+impl Body for NowBrowserSitePermissionSetMsg {
+    const NAME: &'static str = "NOW_BROWSER_SITE_PERMISSION_SET_MSG";
+    const CLASS: NowMessageClass = NowBrowserMessageClass::PROMPT;
+    const KIND: u8 = NowBrowserPromptMsgKind::SITE_PERMISSION_SET;
+
+    fn body_size(&self) -> usize {
+        str_size(&self.origin).saturating_add(3)
+    }
+
+    fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        if self.origin.is_empty() || self.origin == NowBrowserOrigin::OPAQUE {
+            return Err(invalid_field_err!(
+                "origin",
+                "site permission origin must identify a site"
+            ));
+        }
+        write_str(dst, &self.origin)?;
+        ensure_size!(ctx: Self::NAME, in: dst, size: 3);
+        dst.write_u16(self.permission.0);
+        dst.write_u8(self.setting.0);
+        Ok(())
+    }
+}
+
+impl_encode_via_body!(NowBrowserSitePermissionSetMsg);
+
+/// Operation on an item in [`NowBrowserChooserItemsMsg`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NowBrowserChooserItemOp(pub u8);
+
+impl NowBrowserChooserItemOp {
+    pub const UPSERT: Self = Self(0);
+    pub const REMOVE: Self = Self(1);
+}
+
+bitflags! {
+    /// Flags of a [`NowBrowserChooserItem`].
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+    pub struct NowBrowserChooserItemFlags: u8 {
+        const PAIRED = 0x01;
+        const CONNECTED = 0x02;
+        const WINDOW = 0x04;
+        const SCREEN = 0x08;
+        const TAB = 0x10;
+    }
+}
+
+/// One item in [`NowBrowserChooserItemsMsg`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowBrowserChooserItem {
+    pub item_id: u32,
+    pub operation: NowBrowserChooserItemOp,
+    pub flags: NowBrowserChooserItemFlags,
+    /// Signal strength 0..=4 for wireless devices, or `0xFF` when not applicable.
+    pub signal: u8,
+    /// NOW_BROWSER_IMAGE_REF, 0 for none.
+    pub image: u32,
+    pub label: String,
+    pub detail: String,
+}
+
+impl NowBrowserChooserItem {
+    const FIXED_PART_SIZE: usize = 11;
+    pub const NO_SIGNAL: u8 = 0xFF;
+
+    pub fn upsert(item_id: u32, label: impl Into<String>, detail: impl Into<String>) -> Self {
+        Self {
+            item_id,
+            operation: NowBrowserChooserItemOp::UPSERT,
+            flags: NowBrowserChooserItemFlags::empty(),
+            signal: Self::NO_SIGNAL,
+            image: 0,
+            label: label.into(),
+            detail: detail.into(),
+        }
+    }
+
+    pub fn remove(item_id: u32) -> Self {
+        Self {
+            item_id,
+            operation: NowBrowserChooserItemOp::REMOVE,
+            flags: NowBrowserChooserItemFlags::empty(),
+            signal: Self::NO_SIGNAL,
+            image: 0,
+            label: String::new(),
+            detail: String::new(),
+        }
+    }
+
+    fn size(&self) -> usize {
+        Self::FIXED_PART_SIZE
+            .saturating_add(str_size(&self.label))
+            .saturating_add(str_size(&self.detail))
+    }
+
+    fn encode(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: "chooser item", in: dst, size: Self::FIXED_PART_SIZE);
+        dst.write_u32(self.item_id);
+        dst.write_u8(self.operation.0);
+        dst.write_u8(self.flags.bits());
+        dst.write_u8(self.signal);
+        dst.write_u32(self.image);
+        write_str(dst, &self.label)?;
+        write_str(dst, &self.detail)
+    }
+
+    fn decode(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "chooser item", in: src, size: Self::FIXED_PART_SIZE);
+        Ok(Self {
+            item_id: src.read_u32(),
+            operation: NowBrowserChooserItemOp(src.read_u8()),
+            flags: NowBrowserChooserItemFlags::from_bits_retain(src.read_u8()),
+            signal: src.read_u8(),
+            image: src.read_u32(),
+            label: read_str(src)?,
+            detail: read_str(src)?,
+        })
+    }
+}
+
+/// Adds, updates, or removes items in an open chooser prompt.
+///
+/// NOW-BROWSER: NOW_BROWSER_CHOOSER_ITEMS_MSG
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowBrowserChooserItemsMsg {
+    pub replace: bool,
+    pub request_id: u32,
+    pub items: Vec<NowBrowserChooserItem>,
+}
+
+impl NowBrowserChooserItemsMsg {
+    const REPLACE: u16 = 0x0001;
+
+    pub fn new(request_id: u32, replace: bool, items: Vec<NowBrowserChooserItem>) -> Self {
+        Self {
+            replace,
+            request_id,
+            items,
+        }
+    }
+
+    pub(crate) fn decode_body(flags: u16, src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_CHOOSER_ITEMS_MSG", in: src, size: 4);
+        let request_id = src.read_u32();
+        let count = read_count(src)?;
+        let mut items = Vec::new();
+        for _ in 0..count {
+            items.push(read_record(src, NowBrowserChooserItem::decode)?);
+        }
+        Ok(Self {
+            replace: flags & Self::REPLACE != 0,
+            request_id,
+            items,
+        })
+    }
+}
+
+impl Body for NowBrowserChooserItemsMsg {
+    const NAME: &'static str = "NOW_BROWSER_CHOOSER_ITEMS_MSG";
+    const CLASS: NowMessageClass = NowBrowserMessageClass::PROMPT;
+    const KIND: u8 = NowBrowserPromptMsgKind::CHOOSER_ITEMS;
+
+    fn flags(&self) -> u16 {
+        if self.replace {
+            Self::REPLACE
+        } else {
+            0
+        }
+    }
+
+    fn body_size(&self) -> usize {
+        4usize.saturating_add(count_size(self.items.len())).saturating_add(
+            self.items
+                .iter()
+                .fold(0usize, |acc, item| acc.saturating_add(record_size(item.size()))),
+        )
+    }
+
+    fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: Self::NAME, in: dst, size: 4);
+        dst.write_u32(self.request_id);
+        write_count(dst, self.items.len())?;
+        for item in &self.items {
+            write_record(dst, item.size(), |dst| item.encode(dst))?;
+        }
+        Ok(())
+    }
+}
+
+impl_encode_via_body!(NowBrowserChooserItemsMsg);
+
+/// Discovery state reported in [`NowBrowserChooserStateMsg`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NowBrowserChooserState(pub u8);
+
+impl NowBrowserChooserState {
+    pub const IDLE: Self = Self(0);
+    pub const SCANNING: Self = Self(1);
+    pub const ADAPTER_OFF: Self = Self(2);
+    pub const NO_PERMISSION: Self = Self(3);
+    pub const ADAPTER_MISSING: Self = Self(4);
+}
+
+/// Reports scanning or adapter state for an open chooser prompt.
+///
+/// NOW-BROWSER: NOW_BROWSER_CHOOSER_STATE_MSG
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowBrowserChooserStateMsg {
+    pub request_id: u32,
+    pub state: NowBrowserChooserState,
+    pub message: String,
+}
+
+impl NowBrowserChooserStateMsg {
+    pub fn new(request_id: u32, state: NowBrowserChooserState, message: impl Into<String>) -> Self {
+        Self {
+            request_id,
+            state,
+            message: message.into(),
+        }
+    }
+
+    pub(crate) fn decode_body(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_CHOOSER_STATE_MSG", in: src, size: 5);
+        Ok(Self {
+            request_id: src.read_u32(),
+            state: NowBrowserChooserState(src.read_u8()),
+            message: read_str(src)?,
+        })
+    }
+}
+
+impl Body for NowBrowserChooserStateMsg {
+    const NAME: &'static str = "NOW_BROWSER_CHOOSER_STATE_MSG";
+    const CLASS: NowMessageClass = NowBrowserMessageClass::PROMPT;
+    const KIND: u8 = NowBrowserPromptMsgKind::CHOOSER_STATE;
+
+    fn body_size(&self) -> usize {
+        5usize.saturating_add(str_size(&self.message))
+    }
+
+    fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: Self::NAME, in: dst, size: 5);
+        dst.write_u32(self.request_id);
+        dst.write_u8(self.state.0);
+        write_str(dst, &self.message)
+    }
+}
+
+impl_encode_via_body!(NowBrowserChooserStateMsg);
+
+/// Client action on an open chooser prompt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NowBrowserChooserAction(pub u8);
+
+impl NowBrowserChooserAction {
+    pub const RESCAN: Self = Self(0);
+    pub const HIGHLIGHT: Self = Self(1);
+}
+
+/// Asks the server to rescan or highlight an item in an open chooser prompt.
+///
+/// NOW-BROWSER: NOW_BROWSER_CHOOSER_ACTION_MSG
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NowBrowserChooserActionMsg {
+    pub request_id: u32,
+    pub action: NowBrowserChooserAction,
+    pub item_id: u32,
+}
+
+impl NowBrowserChooserActionMsg {
+    const SIZE: usize = 9;
+
+    pub fn new(request_id: u32, action: NowBrowserChooserAction, item_id: u32) -> Self {
+        Self {
+            request_id,
+            action,
+            item_id,
+        }
+    }
+
+    pub(crate) fn decode_body(src: &mut ReadCursor<'_>) -> DecodeResult<Self> {
+        ensure_size!(ctx: "NOW_BROWSER_CHOOSER_ACTION_MSG", in: src, size: Self::SIZE);
+        Ok(Self {
+            request_id: src.read_u32(),
+            action: NowBrowserChooserAction(src.read_u8()),
+            item_id: src.read_u32(),
+        })
+    }
+}
+
+impl Body for NowBrowserChooserActionMsg {
+    const NAME: &'static str = "NOW_BROWSER_CHOOSER_ACTION_MSG";
+    const CLASS: NowMessageClass = NowBrowserMessageClass::PROMPT;
+    const KIND: u8 = NowBrowserPromptMsgKind::CHOOSER_ACTION;
+
+    fn body_size(&self) -> usize {
+        Self::SIZE
+    }
+
+    fn encode_body(&self, dst: &mut WriteCursor<'_>) -> EncodeResult<()> {
+        ensure_size!(ctx: Self::NAME, in: dst, size: Self::SIZE);
+        dst.write_u32(self.request_id);
+        dst.write_u8(self.action.0);
+        dst.write_u32(self.item_id);
+        Ok(())
+    }
+}
+
+impl_encode_via_body!(NowBrowserChooserActionMsg);

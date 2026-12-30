@@ -152,10 +152,12 @@ namespace Devolutions.NowProto.Browser
 
         ushort INowSerialize.Flags => 0;
 
-        uint INowSerialize.BodySize => FixedPartSize
+        uint INowSerialize.BodySize => NowBrowserWire.CheckedSize(() => checked(
+            FixedPartSize
             + NowVarStr.LengthOf(FileName)
             + Origin.Size
-            + NowVarStr.LengthOf(DangerText);
+            + NowVarStr.LengthOf(DangerText)
+        ));
 
         void INowSerialize.SerializeBody(NowWriteCursor cursor)
         {

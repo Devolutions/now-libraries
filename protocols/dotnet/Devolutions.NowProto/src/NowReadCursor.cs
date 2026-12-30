@@ -58,6 +58,7 @@ namespace Devolutions.NowProto
 
         public void Advance(uint count)
         {
+            EnsureEnoughBytes(count);
             var remaining = _buffer.Slice((int)count, _buffer.Count - (int)count);
             _buffer = remaining;
         }
